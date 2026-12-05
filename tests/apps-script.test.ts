@@ -13,6 +13,8 @@ type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-exp
 
 function makeScript(passwords = { STAFF_PASSWORD: 'kopi-banner-harimau-77', ADMIN_PASSWORD: 'admin-very-secret-99' }) {
   const props = new Map<string, string>(Object.entries(passwords))
+  const mails: Json[] = []
+  let mailFails = false
   const cache = new Map<string, string>()
   let clock = Date.UTC(2026, 11, 5, 9)
   const sheets: Record<string, unknown[][]> = {
@@ -52,26 +54,36 @@ function makeScript(passwords = { STAFF_PASSWORD: 'kopi-banner-harimau-77', ADMI
       remove: (k: string) => void cache.delete(k),
     }) },
     Utilities: {
+      formatDate: (d: Date) => d.toISOString().slice(0, 16).replace('T', ' '),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (_a: string, s: string) => [...createHash('sha256').update(s, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
       getUuid: () => randomUUID(),
     },
     SpreadsheetApp: { getActive: () => ({
+      getUrl: () => 'https://docs.google.com/spreadsheets/d/TEST',
       getSheetByName: (n: string) => (sheets[n] ? sheetApi(n) : null),
       insertSheet: (n: string) => { sheets[n] = []; return sheetApi(n) },
     }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t: string) => ({ setMimeType: () => ({ text: t }) }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getScriptTimeZone: () => 'Asia/Kuala_Lumpur' },
+    MailApp: { sendEmail: (a: Json | string, subject?: string, body?: string) => {
+      if (mailFails) throw new Error('Service invoked too many times for one day: email.')
+      mails.push(typeof a === 'string' ? { to: a, subject, body } : a)
+    } },
+    Logger: { log() {} },
   }
   vm.createContext(g)
   vm.runInContext(SRC, g)
   const get = (p: Json): Json => JSON.parse(g.doGet({ parameter: p }).text)
   const post = (b: Json): Json => JSON.parse(g.doPost({ postData: { contents: JSON.stringify(b) } }).text)
   return {
-    get, post, props, sheets,
+    get, post, props, sheets, mails,
+    failMail: () => { mailFails = true },
+    run: (fn: string) => g[fn](),
     advance: (ms: number) => { clock += ms },
     // Cache entries expire in real Apps Script; emulate it for the lock/fail keys.
-    expireCache: () => cache.clear(),
+    expireCache: (prefix = '') => { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k) },
     logResults: () => (sheets.Logins ?? []).slice(1).map((r) => r[2]),
   }
 }
@@ -165,5 +177,61 @@ describe('admin', () => {
     s.get({ login: '1', key: 'wrong', name: 'X' })
     const logins = s.post({ action: 'logins', token: admin }).logins
     expect(logins.map((l: Json) => [l.result, l.ok])).toEqual([['❌ Wrong password', false], ['🔑 Admin login', true]])
+  })
+})
+
+describe('email alert on lockout', () => {
+  const guess10 = (name = 'Hacker') => { for (let i = 0; i < 10; i++) s.get({ login: '1', key: 'g' + i, name, device: 'Windows · Chrome' }) }
+
+  it('emails the script owner once when logins lock, listing the wrong attempts', () => {
+    for (let i = 0; i < 9; i++) s.get({ login: '1', key: 'g' + i, name: 'Hacker', device: 'Windows · Chrome' })
+    expect(s.mails).toHaveLength(0) // 9 wrong is not enough
+    s.get({ login: '1', key: 'g9', name: 'Hacker', device: 'Windows · Chrome' })
+    expect(s.mails).toHaveLength(1)
+    const m = s.mails[0]
+    expect(m.to).toBe('owner@example.com')
+    expect(m.subject).toMatch(/10 wrong passwords\. Staff login locked/)
+    expect(m.body).toContain('Hacker')
+    expect(m.body).toContain('Windows · Chrome')
+    expect(m.body).toContain('STAFF_PASSWORD')
+    expect(m.body).toContain('https://docs.google.com/spreadsheets/d/TEST')
+    expect(m.body.split('\n').filter((l: string) => l.includes('Hacker'))).toHaveLength(10)
+  })
+  it('sends at most one email per hour per login type', () => {
+    guess10()
+    s.advance(16 * 60_000); s.expireCache('lock_') // the 15-min lock ends, the 1-hour email flag does not
+    guess10()
+    expect(s.logResults().filter((r) => String(r).startsWith('🚫'))).toHaveLength(2)
+    expect(s.mails).toHaveLength(1)
+    s.advance(60 * 60_000); s.expireCache() // an hour later, a new lockout emails again
+    guess10()
+    expect(s.mails).toHaveLength(2)
+  })
+  it('admin lockouts send their own email', () => {
+    guess10()
+    for (let i = 0; i < 10; i++) s.post({ action: 'login', password: 'nope' + i })
+    expect(s.mails.map((m) => m.subject)).toEqual([
+      expect.stringMatching(/Staff login locked/),
+      expect.stringMatching(/Admin page locked/),
+    ])
+    expect(s.mails[1].body).toContain('ADMIN_PASSWORD')
+  })
+  it('ALERT_EMAIL chooses the recipients, "off" disables', () => {
+    s.props.set('ALERT_EMAIL', 'boss@example.com, it@example.com')
+    guess10()
+    expect(s.mails[0].to).toBe('boss@example.com, it@example.com')
+    const t = makeScript(); t.props.set('ALERT_EMAIL', 'off')
+    for (let i = 0; i < 10; i++) t.get({ login: '1', key: 'g' + i })
+    expect(t.mails).toHaveLength(0)
+    expect(t.get({ login: '1', key: 'x' })).toMatchObject({ code: 'locked' })
+  })
+  it('a failing email (quota) never breaks the lockout', () => {
+    s.failMail()
+    guess10()
+    expect(s.get({ login: '1', key: STAFF })).toMatchObject({ code: 'locked' })
+  })
+  it('testAlertEmail sends a test message to the owner', () => {
+    s.run('testAlertEmail')
+    expect(s.mails[0]).toMatchObject({ to: 'owner@example.com', subject: expect.stringMatching(/alerts are working/) })
   })
 })

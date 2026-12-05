@@ -6,6 +6,9 @@
  * 2. Set the passwords in Project Settings (gear icon) -> Script Properties -> Add script property:
  *      STAFF_PASSWORD  = password staff type to open the calculator (shared by all staff)
  *      ADMIN_PASSWORD  = password for the Admin page (edit prices); it also works as a staff password
+ *      ALERT_EMAIL     = (optional) who gets an email when logins are locked after many wrong passwords.
+ *                        Default: your own Gmail (the script owner). Comma-separate several; "off" disables.
+ *    Then pick testAlertEmail in the toolbar and press ▶ Run once, to allow sending email.
  * 3. Deploy -> New deployment -> Web app
  *      Execute as: Me
  *      Who has access: Anyone
@@ -189,9 +192,73 @@ function recordFailure(bucket, name, device) {
     cache.put('lock_' + bucket, String(Date.now() + LOCK_SEC * 1000), LOCK_SEC);
     cache.remove('fail_' + bucket);
     logLogin(bucket === 'admin' ? 'Admin page' : 'Staff login', RESULT.LOCKED, MAX_FAILS + ' wrong passwords');
+    sendLockoutAlert(bucket);
   } else {
     cache.put('fail_' + bucket, String(n), FAIL_WINDOW_SEC);
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Email alert when login is locked (many wrong passwords)
+ * ------------------------------------------------------------------ */
+const ALERT_EVERY_SEC = 60 * 60; // at most one email per hour for staff, and one for admin
+
+/** Where alerts go: Script Property ALERT_EMAIL (comma-separated), else the script owner's Gmail. */
+function alertRecipient() {
+  const set = (PropertiesService.getScriptProperties().getProperty('ALERT_EMAIL') || '').trim();
+  if (set) return set;
+  try { return Session.getEffectiveUser().getEmail(); } catch (e) { return ''; }
+}
+
+/** Emails the owner that password logins were locked; never blocks the login flow. */
+function sendLockoutAlert(bucket) {
+  try {
+    if ((PropertiesService.getScriptProperties().getProperty('ALERT_EMAIL') || '').trim().toLowerCase() === 'off') return;
+    const cache = CacheService.getScriptCache();
+    if (cache.get('alerted_' + bucket)) return;
+    const to = alertRecipient();
+    if (!to) return;
+    cache.put('alerted_' + bucket, '1', ALERT_EVERY_SEC);
+
+    const what = bucket === 'admin' ? 'Admin page' : 'Staff login';
+    const tz = Session.getScriptTimeZone();
+    const fmt = function (t) { return Utilities.formatDate(new Date(t), tz, 'd MMM yyyy, HH:mm'); };
+    const recent = readLogins(40)
+      .filter(function (l) { return !l.ok && l.result.indexOf('🚫') !== 0; })
+      .slice(0, MAX_FAILS)
+      .map(function (l) { return '  ' + fmt(l.time) + '  ·  ' + (l.name || '(no name)') + '  ·  ' + (l.device || 'unknown device'); });
+    const sheetUrl = SpreadsheetApp.getActive().getUrl();
+
+    MailApp.sendEmail({
+      to: to,
+      subject: '⚠️ WAN Calculator: ' + MAX_FAILS + ' wrong passwords. ' + what + ' locked for 15 min',
+      body: [
+        'Someone typed a wrong password ' + MAX_FAILS + ' times in 15 minutes on the ' + what + ' of calculator.wanadvertising.com.',
+        'Password logins are paused for 15 minutes. Staff who are already logged in can keep working.',
+        '',
+        'Recent wrong passwords (time · name typed · device):',
+        recent.join('\n') || '  (see the Logins tab)',
+        '',
+        'If this was not one of your staff:',
+        '  1. Change ' + (bucket === 'admin' ? 'ADMIN_PASSWORD' : 'STAFF_PASSWORD') + ' in Apps Script → Project Settings → Script Properties' + (bucket === 'admin' ? '.' : ' (this also logs out every device).'),
+        '  2. Check Admin → Staff Logins on the calculator.',
+        '',
+        'Login history: ' + sheetUrl,
+        '',
+        'You get at most one of these emails per hour. To turn them off, set the Script Property ALERT_EMAIL to "off".',
+      ].join('\n'),
+    });
+  } catch (err) {
+    // Alerts must never block logins (e.g. daily email quota reached).
+  }
+}
+
+/** Run this once from the Apps Script editor (▶ Run) to allow sending email and to test the alert. */
+function testAlertEmail() {
+  const to = alertRecipient();
+  MailApp.sendEmail(to, '✅ WAN Calculator: login alerts are working',
+    'This is a test. You will get an email here when someone types a wrong password ' + MAX_FAILS + ' times in 15 minutes.');
+  Logger.log('Test email sent to ' + to);
 }
 
 function newToken() {

@@ -48,6 +48,7 @@ Staff can **override** any rate with the switch next to it. Overrides are rememb
 - The whole app is behind a staff password. Google Apps Script checks it (`STAFF_PASSWORD`), so the price sheet link returns nothing without it.
 - Each device stays logged in for 30 days with its own random login token (the password is not stored on the device). **Log out** is in the footer.
 - **Brute-force protection:** after 10 wrong passwords within 15 minutes, password logins pause for 15 minutes (staff and admin are counted separately). Devices that are already logged in keep working. During a lockout, attempts are not logged, so the history can't be flooded.
+- **Email alert:** when a lockout happens you get an email (to the Google account that owns the script, or to the `ALERT_EMAIL` Script Property; set it to `off` to disable). It lists the wrong attempts, and you get at most one per hour each for staff and admin. After pasting the script, run `testAlertEmail` once in the Apps Script editor (▶ Run) to allow sending email.
 - Use a **strong** `STAFF_PASSWORD` and `ADMIN_PASSWORD`: 4 random words or 14+ characters (e.g. `kopi-banner-harimau-77`), never a single word or `wan2024`.
 - To log out one person or everyone: **Admin → Staff Logins → Logged-in devices**. To lock everyone out for good (e.g. a staff member leaves), change `STAFF_PASSWORD` in Script Properties. That also logs out every device.
 - The Admin page unlocks with `ADMIN_PASSWORD` and then uses a 12-hour admin token.
