@@ -64,9 +64,11 @@ export function AppHeader({ back, activeRoute }: { back?: boolean; activeRoute?:
           </Button>
         )}
         <a href="#/" className="flex items-center gap-2.5">
-          <span className="hidden size-8 place-items-center rounded-lg bg-brand-foreground text-xs font-extrabold tracking-tight text-brand sm:grid dark:bg-brand dark:text-brand-foreground">
-            WA
-          </span>
+          <img
+            src="/favicon.svg"
+            alt=""
+            className="size-8 shrink-0 rounded-lg ring-1 ring-black/15 dark:ring-white/10"
+          />
           <span className="flex flex-col leading-none">
             <span className="text-base font-extrabold tracking-tight sm:text-lg dark:text-brand">WAN ADVERTISING</span>
             <span className="mt-0.5 text-[10px] font-medium tracking-[0.24em] text-black/60 dark:text-muted-foreground">PRINT &amp; SIGNS</span>
