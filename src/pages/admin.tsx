@@ -13,6 +13,7 @@ import {
   ADMIN_CATEGORIES, adminDeleteRow, adminLogin, adminSaveRows, diffRows, loadAdminSession, parseRateInput, rowFullKey,
   saveAdminSession, type AdminRow,
 } from '@/lib/admin'
+import { LoginHistory } from '@/components/admin/login-history'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL } from '@/lib/prices'
 import { cn } from '@/lib/utils'
@@ -63,6 +64,7 @@ export default function AdminPage() {
   const [newLabel, setNewLabel] = useState('')
   const [newRate, setNewRate] = useState('')
   const [newNote, setNewNote] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
 
   const unlock = useCallback(async (endpoint: string, pw: string, silent = false) => {
     setBusy(true)
@@ -130,7 +132,10 @@ export default function AdminPage() {
 
   const reloadSheet = async () => {
     const ok = await unlock(url, password, false)
-    if (ok) toast.success('Reloaded latest rates from Google Sheet')
+    if (ok) {
+      setReloadKey((k) => k + 1)
+      toast.success('Reloaded latest rates from Google Sheet')
+    }
   }
 
   const updateRow = (id: string, patch: Partial<DraftRow>) => {
@@ -540,6 +545,8 @@ export default function AdminPage() {
           })}
         </div>
       </Card>
+
+      <LoginHistory url={url} password={password} reloadKey={reloadKey} />
 
       {overrideEntries.length > 0 && (
         <Card className="mt-6 gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">

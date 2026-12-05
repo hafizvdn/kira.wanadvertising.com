@@ -8,8 +8,16 @@ export interface AdminRow {
   note: string
 }
 
+export interface LoginEntry {
+  time: number
+  name: string
+  ok: boolean
+  device: string
+}
+
 export interface AdminResponse {
   ok: boolean
+  logins?: LoginEntry[]
   rows?: AdminRow[]
   prices?: Prices
   updatedAt?: number
@@ -122,3 +130,65 @@ export const adminSaveRows = (url: string, password: string, rows: AdminRow[]) =
 
 export const adminDeleteRow = (url: string, password: string, calculator: string, key: string) =>
   adminPost(url, { action: 'delete', password, calculator, key })
+
+export async function adminLogins(url: string, password: string, limit = 200): Promise<AdminResponse> {
+  const res = await adminPost(url, { action: 'logins', password, limit })
+  if (!res.ok) {
+    if (/unknown action/i.test(res.error ?? '')) {
+      return { ok: false, error: 'Login history needs the latest Apps Script. Paste docs/apps-script.gs and deploy a New version.' }
+    }
+    return res
+  }
+  if (!Array.isArray(res.logins)) {
+    return { ok: false, error: 'Login history needs the latest Apps Script. Paste docs/apps-script.gs and deploy a New version.' }
+  }
+  return { ...res, logins: res.logins.map((l) => ({
+    time: Number(l.time) || 0,
+    name: String(l.name ?? ''),
+    ok: Boolean(l.ok),
+    device: String(l.device ?? ''),
+  })) }
+}
+
+export interface StaffSummary {
+  name: string
+  lastLogin: number | null
+  lastDevice: string
+  successes: number
+  failures: number
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/** Groups login entries by name (case-insensitive) and counts recent wrong passwords. */
+export function summarizeLogins(entries: LoginEntry[], now = Date.now()): { staff: StaffSummary[]; failedLastWeek: number } {
+  const byName = new Map<string, StaffSummary>()
+  let failedLastWeek = 0
+  for (const e of entries) {
+    if (!e.ok && now - e.time <= WEEK_MS) failedLastWeek++
+    const id = e.name.trim().toLowerCase()
+    let s = byName.get(id)
+    if (!s) {
+      s = { name: e.name.trim() || '(no name)', lastLogin: null, lastDevice: '', successes: 0, failures: 0 }
+      byName.set(id, s)
+    }
+    if (e.ok) {
+      s.successes++
+      if (s.lastLogin === null || e.time > s.lastLogin) { s.lastLogin = e.time; s.lastDevice = e.device }
+    } else {
+      s.failures++
+    }
+  }
+  const staff = [...byName.values()].sort((a, b) => (b.lastLogin ?? -1) - (a.lastLogin ?? -1))
+  return { staff, failedLastWeek }
+}
+
+export function timeAgo(t: number, now = Date.now()): string {
+  const m = Math.round((now - t) / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h}h ago`
+  const d = Math.round(h / 24)
+  return d < 30 ? `${d}d ago` : new Date(t).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })
+}

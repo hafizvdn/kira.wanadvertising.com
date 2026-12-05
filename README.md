@@ -49,7 +49,7 @@ Staff can **override** any rate with the switch next to it. Overrides are rememb
 - Each device stays logged in for 30 days; **Log out** is in the footer.
 - To lock everyone out (e.g. a staff member leaves), change `STAFF_PASSWORD` in Script Properties. Devices are asked for the new password the next time they load prices.
 - The `ADMIN_PASSWORD` also works as a staff password.
-- Staff type their **name** when logging in. Every attempt (success or wrong password) is added to a **Logins** tab in the sheet (Time | Name | Result | Device). The tab is created on the first login and keeps the newest 5000 rows.
+- Staff type their **name** when logging in. Every attempt (success or wrong password) is added to a **Logins** tab in the sheet (Time | Name | Result | Device). The tab is created on the first login and keeps the newest 5000 rows. You can view it on the **Admin page → Staff Logins** (who's using it, recent activity, and a warning about wrong-password attempts).
 - Limits: the name is typed by the user (not verified), no IP address is recorded, and a device that stays logged in for 30 days is only logged again when it logs in next time.
 
 ### Admin page

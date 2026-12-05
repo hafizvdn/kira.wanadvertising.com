@@ -145,6 +145,21 @@ function logLogin(name, ok, device) {
   }
 }
 
+/** Newest-first login entries for the Admin page: [{ time, name, ok, device }]. */
+function readLogins(limit) {
+  const n = Math.max(1, Math.min(1000, Number(limit) || 200));
+  const log = SpreadsheetApp.getActive().getSheetByName(LOG_SHEET_NAME);
+  if (!log) return [];
+  const last = log.getLastRow();
+  if (last < 2) return [];
+  const count = Math.min(n, last - 1);
+  const values = log.getRange(last - count + 1, 1, count, 4).getValues();
+  return values.reverse().map(function (r) {
+    const t = r[0] instanceof Date ? r[0].getTime() : Date.parse(r[0]) || 0;
+    return { time: t, name: String(r[1] || ''), ok: String(r[2] || '').indexOf('✅') === 0, device: String(r[3] || '') };
+  });
+}
+
 /**
  * Read endpoint for the calculators: GET ?key=<staff password>[&name=&device=&login=1]
  * Returns a flat { "sticker.white": 6, ... } map, or { ok: false, code, error } without a valid key.
@@ -170,6 +185,7 @@ function doGet(e) {
  *   - { action: "login", password }
  *   - { action: "save",  password, rows: [{ calculator, key, label, rate, note }] }
  *   - { action: "delete", password, calculator, key }
+ *   - { action: "logins", password, limit? }   (staff login history, newest first)
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -184,6 +200,10 @@ function doPost(e) {
     if (action === 'login' || action === 'list') {
       const list = readAllRows(sheet);
       return jsonOut({ ok: true, rows: list, prices: rowsToPricesMap(list), updatedAt: Date.now() });
+    }
+
+    if (action === 'logins') {
+      return jsonOut({ ok: true, logins: readLogins(body.limit) });
     }
 
     lock.waitLock(10000);
