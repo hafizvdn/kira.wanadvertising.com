@@ -47,8 +47,8 @@ export const CALCULATORS = [
     id: 'signboard',
     name: 'Signboard',
     icon: SignpostBig,
-    desc: 'Lightbox, 3D, ACP',
-    rateKey: 'signboard.lightbox',
+    desc: 'Standard, lightboard, road, 2D LED',
+    rateKey: 'signboard.lightbox_uv_package',
     accent: {
       icon: 'bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:bg-rose-400/15 dark:text-rose-300 dark:ring-rose-400/30',
       cardHover: 'group-hover:border-rose-500/70 dark:group-hover:border-rose-400/60',

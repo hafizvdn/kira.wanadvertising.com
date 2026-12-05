@@ -1,5 +1,4 @@
 import { ArrowUpRight } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { CALCULATORS } from '@/lib/calculators'
 import { usePrices } from '@/lib/price-context'
@@ -23,7 +22,6 @@ export default function Home() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
         {CALCULATORS.map((c) => {
           const from = prices[c.rateKey]
-          const isDraft = c.id === 'signboard'
           return (
             <a
               key={c.id}
@@ -42,19 +40,12 @@ export default function Home() {
                     )}>
                       <c.icon className="size-6" strokeWidth={1.75} />
                     </div>
-                    <div className="flex items-center gap-2">
-                      {isDraft && (
-                        <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">
-                          Draft
-                        </Badge>
-                      )}
-                      <span className={cn(
-                        'grid size-9 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors',
-                        c.accent.arrowHover,
-                      )}>
-                        <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                      </span>
-                    </div>
+                    <span className={cn(
+                      'grid size-9 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors',
+                      c.accent.arrowHover,
+                    )}>
+                      <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </span>
                   </div>
 
                   <div className="mt-5">

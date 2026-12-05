@@ -16,12 +16,13 @@ sticker,minimum,Minimum charge (RM),0,
 board,uv,UV printed sticker on board (RM/sqft),6,
 board,acrylic.3,Acrylic 3mm (RM/sqft),,key = board.<acrylic|high_impact|pvc|acp>.<2-10>
 board,pvc.5,PVC 5mm (RM/sqft),,example
-signboard,lightbox,Lightbox 1-side (RM/sqft),,draft
-signboard,lightbox2,Lightbox 2-side (RM/sqft),,draft
-signboard,boxup,3D box-up letters (RM/sqft),,draft
-signboard,acp,ACP signboard + frame (RM/sqft),,draft
-signboard,plain,Flat signboard (RM/sqft),,draft
-signboard,light.led,LED module lighting (RM/sqft),,draft
-signboard,light.spot,Spotlight lighting (RM/sqft),,draft
-signboard,minimum,Minimum charge (RM),0,draft
+signboard,base.acp,ACP Board (RM/sqft),,
+signboard,base.metal,Metal Sheet (RM/sqft),,
+signboard,base.acrylic,Acrylic Board (RM/sqft),,
+signboard,base.pvc,PVC Foam Board (RM/sqft),,
+signboard,base.tarpaulin,Tarpaulin (RM/sqft),,
+signboard,base.polycarbonate,Polycarbonate (RM/sqft),,
+signboard,base.poly_lightbox,Polycarbonate Lightbox 6mm (RM/sqft),,used for Lightboard Plain/Vinyl
+signboard,lightbox_uv_package,Lightboard UV 1200dpi package (RM/sqft),30,frame & lighting included
+signboard,minimum,Minimum charge per unit (RM),0,
 quote,validity_days,Quotation validity (days),14,

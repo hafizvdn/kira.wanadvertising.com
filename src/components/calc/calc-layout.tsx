@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Route } from '@/lib/router'
+import { cn } from '@/lib/utils'
 import { CalcNav } from './calc-nav'
 
 export function Section({ n, title, children, action }: { n: string; title: string; children: ReactNode; action?: ReactNode }) {
@@ -24,8 +25,8 @@ export function Section({ n, title, children, action }: { n: string; title: stri
  * Mobile: nav → title → sticky compact total → form → stats/preview, actions fixed at bottom.
  * Desktop (lg): title + nav bar on top; form on left, sticky summary + stats + preview rail on right.
  */
-export function CalcLayout({ route, title, subtitle, form, total, visuals, actions }: {
-  route: Route; title: string; subtitle: string; form: ReactNode; total: ReactNode; visuals: ReactNode; actions: ReactNode
+export function CalcLayout({ route, title, subtitle, form, total, visuals, actions, stickyRight = true }: {
+  route: Route; title: string; subtitle: string; form: ReactNode; total: ReactNode; visuals: ReactNode; actions: ReactNode; stickyRight?: boolean
 }) {
   return (
     <main className="mx-auto max-w-6xl px-4 pt-4 pb-32 sm:px-6 lg:pt-6 lg:pb-12">
@@ -43,7 +44,7 @@ export function CalcLayout({ route, title, subtitle, form, total, visuals, actio
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(370px,5fr)_7fr] lg:gap-7">
         <div className="grid gap-4">{form}</div>
-        <div className="grid min-w-0 gap-4 lg:sticky lg:top-20">
+        <div className={cn('grid min-w-0 gap-4', stickyRight && 'lg:sticky lg:top-20')}>
           <div className="hidden lg:block">{total}</div>
           {visuals}
         </div>

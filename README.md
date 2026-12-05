@@ -59,6 +59,5 @@ Every push to `main` deploys automatically.
 
 ## Still to do
 
-- Signboard pricing rules (the current calculator is a draft: area × rate + lighting, minimum, installation, transport).
-- Real rates for Banner, Board, Mirrorkote, Vinyl, Reverse UV, Plotting and cutting.
+- Real rates for Banner, Board (per material/thickness), Mirrorkote, Vinyl, Reverse UV, Plotting, cutting, and Signboard base rates (`signboard.base.<acp|metal|acrylic|pvc|tarpaulin|polycarbonate|poly_lightbox>`, plus `signboard.lightbox_uv_package` = 30 and `signboard.minimum` = 0).
 - Logo and company details in `src/lib/quote.ts`.

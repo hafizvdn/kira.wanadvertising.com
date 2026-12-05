@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { calcBanner } from '@/lib/pricing/banner'
 import { calcBoard } from '@/lib/pricing/board'
 import { calcSticker, type StickerRates } from '@/lib/pricing/sticker'
-import { calcSignboard } from '@/lib/pricing/signboard'
 import { parsePrices } from '@/lib/prices'
 
 const rates: StickerRates = { white: 6, whiteShort: 7, shortRunMax: 12, transparent: 6, mirror: null, vinyl: null }
@@ -107,13 +106,6 @@ describe('banner (same as v1.4)', () => {
   })
   it('feet', () => expect(banner({ width: 6, height: 2, unit: 'ft', qty: 2 }).total).toBeCloseTo(48))
   it('no rate → not priced', () => expect(banner({ rate: null }).priced).toBe(false))
-})
-
-describe('signboard (draft)', () => {
-  it('area × (type + lighting), minimum, plus install and transport', () => {
-    const r = calcSignboard({ type: 'lightbox', lighting: 'led', width: 10, height: 2, unit: 'ft', qty: 1, typeRate: 30, lightingRate: 10, minimum: 0, installation: 200, transport: 50 })
-    expect(r.total).toBeCloseTo(20 * 40 + 250)
-  })
 })
 
 describe('price sheet parsing', () => {

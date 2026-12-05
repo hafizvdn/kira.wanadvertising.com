@@ -262,9 +262,9 @@ export interface SizePreset { label: string; w: number; h: number; unit: Unit }
 const UNIT_STEP: Record<Unit, number> = { ft: 1, in: 1, cm: 1, mm: 10 }
 
 export function DimensionFields({
-  dims, onChange, units = ['in', 'ft', 'cm', 'mm'], sizePresets,
+  dims, onChange, units = ['in', 'ft', 'cm', 'mm'], sizePresets, widthLabel = 'Width', heightLabel = 'Height',
 }: {
-  dims: Dims; onChange: (d: Dims) => void; units?: Unit[]; sizePresets?: readonly SizePreset[]
+  dims: Dims; onChange: (d: Dims) => void; units?: Unit[]; sizePresets?: readonly SizePreset[]; widthLabel?: string; heightLabel?: string
 }) {
   const changeUnit = (u: Unit) => {
     const conv = (s: string) => (Number.isFinite(num(s)) ? String(convertUnit(num(s), dims.unit, u)) : s)
@@ -339,8 +339,8 @@ export function DimensionFields({
         </div>
       )}
 
-      <NumberField id="w" label="Width" value={dims.w} onChange={(w) => onChange({ ...dims, w })} step={step} suffix={UNITS[dims.unit].short} />
-      <NumberField id="h" label="Height" value={dims.h} onChange={(h) => onChange({ ...dims, h })} step={step} suffix={UNITS[dims.unit].short} />
+      <NumberField id="w" label={widthLabel} value={dims.w} onChange={(w) => onChange({ ...dims, w })} step={step} suffix={UNITS[dims.unit].short} />
+      <NumberField id="h" label={heightLabel} value={dims.h} onChange={(h) => onChange({ ...dims, h })} step={step} suffix={UNITS[dims.unit].short} />
     </>
   )
 }

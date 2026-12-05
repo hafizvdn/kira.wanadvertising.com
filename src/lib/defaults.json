@@ -19,13 +19,14 @@
   "board.uv": 6,
   "board.acrylic.3": null,
 
-  "signboard.lightbox": null,
-  "signboard.lightbox2": null,
-  "signboard.boxup": null,
-  "signboard.acp": null,
-  "signboard.plain": null,
-  "signboard.light.led": null,
-  "signboard.light.spot": null,
+  "signboard.base.acp": null,
+  "signboard.base.metal": null,
+  "signboard.base.acrylic": null,
+  "signboard.base.pvc": null,
+  "signboard.base.tarpaulin": null,
+  "signboard.base.polycarbonate": null,
+  "signboard.base.poly_lightbox": null,
+  "signboard.lightbox_uv_package": 30,
   "signboard.minimum": 0,
 
   "quote.validity_days": 14
