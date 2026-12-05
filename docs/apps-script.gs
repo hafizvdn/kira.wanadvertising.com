@@ -116,13 +116,45 @@ function verifyStaff(key) {
   return { ok: false, code: 'staff_auth', error: 'Incorrect staff password.' };
 }
 
+const LOG_SHEET_NAME = 'Logins';
+const LOG_MAX_ROWS = 5000;
+
+/** Plain text for the log: short, and never treated as a spreadsheet formula. */
+function logText(v, max) {
+  let t = String(v || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+  if (/^[=+\-@]/.test(t)) t = "'" + t;
+  return t;
+}
+
+/** Appends one row to the "Logins" tab (created on first use): Time | Name | Result | Device. */
+function logLogin(name, ok, device) {
+  try {
+    const ss = SpreadsheetApp.getActive();
+    let log = ss.getSheetByName(LOG_SHEET_NAME);
+    if (!log) {
+      log = ss.insertSheet(LOG_SHEET_NAME);
+      log.appendRow(['Time', 'Name', 'Result', 'Device']);
+      log.setFrozenRows(1);
+      log.getRange('A:A').setNumberFormat('d mmm yyyy hh:mm');
+    }
+    log.appendRow([new Date(), logText(name, 60) || '(no name)', ok ? '✅ Success' : '❌ Wrong password', logText(device, 120)]);
+    const extra = log.getLastRow() - 1 - LOG_MAX_ROWS;
+    if (extra > 0) log.deleteRows(2, extra); // keep the newest LOG_MAX_ROWS entries
+  } catch (err) {
+    // Logging must never block prices.
+  }
+}
+
 /**
- * Read endpoint for the calculators: GET ?key=<staff password>
+ * Read endpoint for the calculators: GET ?key=<staff password>[&name=&device=&login=1]
  * Returns a flat { "sticker.white": 6, ... } map, or { ok: false, code, error } without a valid key.
+ * Login attempts (login=1) and every wrong password are written to the "Logins" tab.
  */
 function doGet(e) {
   try {
-    const auth = verifyStaff(e && e.parameter ? e.parameter.key : '');
+    const p = (e && e.parameter) || {};
+    const auth = verifyStaff(p.key);
+    if (p.login === '1' || (!auth.ok && auth.code === 'staff_auth')) logLogin(p.name, auth.ok, p.device);
     if (!auth.ok) return jsonOut(auth);
     const sheet = getSheet();
     const list = readAllRows(sheet);

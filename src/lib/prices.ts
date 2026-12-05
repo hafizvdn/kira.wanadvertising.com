@@ -100,12 +100,24 @@ export function clearCachedPrices() {
   try { localStorage.removeItem(CACHE_KEY) } catch { /* ignore */ }
 }
 
+export interface StaffInfo {
+  /** Staff name typed at login (shown in the Logins tab). */
+  name?: string
+  /** Short device label, e.g. "iPhone · Safari". */
+  device?: string
+  /** True for a login attempt: the sheet writes it to the Logins tab. */
+  login?: boolean
+}
+
 /** Loads prices from the sheet. The Apps Script only answers with the staff password (`?key=`). */
-export async function fetchPrices(url = PRICES_URL, staffKey = ''): Promise<PriceState> {
+export async function fetchPrices(url = PRICES_URL, staffKey = '', info: StaffInfo = {}): Promise<PriceState> {
   if (!url) return { ...loadCached(), error: 'No price sheet connected (VITE_PRICES_URL not set)' }
   try {
     const u = new URL(url)
     if (staffKey) u.searchParams.set('key', staffKey)
+    if (info.name) u.searchParams.set('name', info.name)
+    if (info.device) u.searchParams.set('device', info.device)
+    if (info.login) u.searchParams.set('login', '1')
     const res = await fetch(u.toString(), { cache: 'no-store' })
     if (!res.ok) throw new Error('HTTP ' + res.status)
     const text = await res.text()

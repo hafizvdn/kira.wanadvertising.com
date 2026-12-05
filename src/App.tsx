@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useState } from 'react'
 import { AppHeader } from '@/components/app-header'
 import { PricesProvider } from '@/lib/price-context'
 import { useRoute } from '@/lib/router'
-import { clearStaff, loadStaffKey, saveStaffKey } from '@/lib/staff'
+import { clearStaff, loadStaffKey, loadStaffName, saveStaffKey } from '@/lib/staff'
 import Home from '@/pages/home'
 import StaffLogin from '@/pages/staff-login'
 
@@ -27,7 +27,7 @@ export default function App() {
   const onAuthFailed = useCallback((message: string) => logout(message), [logout])
 
   if (!staffKey) {
-    return <StaffLogin message={loginMessage} onSuccess={(key) => { saveStaffKey(key); setLoginMessage(null); setStaffKey(key) }} />
+    return <StaffLogin message={loginMessage} onSuccess={(key, name) => { saveStaffKey(key, name); setLoginMessage(null); setStaffKey(key) }} />
   }
 
   const Page = route === 'home' ? Home : pages[route]
@@ -43,7 +43,7 @@ export default function App() {
         <footer className="no-print border-t border-border/60 py-5 pb-28 text-center text-xs text-muted-foreground lg:pb-6">
           <span>WAN ADVERTISING © {new Date().getFullYear()} · Internal Quotation Tool · </span>
           <a href="#/admin" className="underline-offset-4 hover:text-foreground hover:underline">Admin</a>
-          <span> · </span>
+          <span> · {loadStaffName() ? `Logged in as ${loadStaffName()} · ` : ''}</span>
           <button type="button" onClick={() => logout()} className="underline-offset-4 hover:text-foreground hover:underline">Log out</button>
         </footer>
       </div>

@@ -1,14 +1,15 @@
-import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { fetchPrices } from '@/lib/prices'
-import { STAFF_SESSION_DAYS } from '@/lib/staff'
+import { currentDevice, loadStaffName, STAFF_SESSION_DAYS } from '@/lib/staff'
 
 /** Full-screen staff login shown before the calculators. The password is checked by the Google Apps Script. */
-export default function StaffLogin({ onSuccess, message }: { onSuccess: (key: string) => void; message?: string | null }) {
+export default function StaffLogin({ onSuccess, message }: { onSuccess: (key: string, name: string) => void; message?: string | null }) {
+  const [name, setName] = useState(loadStaffName)
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -16,13 +17,15 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (key: st
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    const who = name.trim().replace(/\s+/g, ' ')
     const pw = password.trim()
+    if (!who) { setError('Enter your name.'); return }
     if (!pw) { setError('Enter the staff password.'); return }
     setBusy(true)
     setError(null)
-    const res = await fetchPrices(undefined, pw)
+    const res = await fetchPrices(undefined, pw, { name: who, device: currentDevice(), login: true })
     setBusy(false)
-    if (res.source === 'sheet') onSuccess(pw)
+    if (res.source === 'sheet') onSuccess(pw, who)
     else setError(res.authFailed ? res.error ?? 'Incorrect staff password.' : 'Could not reach the price sheet. Check your internet and try again.')
   }
 
@@ -49,11 +52,22 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (key: st
           <CardContent className="p-6">
             <form onSubmit={submit} className="grid gap-4">
               <div className="grid gap-1.5">
+                <Label htmlFor="staff-name" className="text-[13px] font-medium text-muted-foreground">Your name</Label>
+                <div className="relative">
+                  <UserRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="staff-name" autoComplete="name" autoCapitalize="words" maxLength={40} autoFocus={!name}
+                    value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ali"
+                    className="h-11 bg-card pl-9 text-base dark:bg-input/30"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-1.5">
                 <Label htmlFor="staff-pw" className="text-[13px] font-medium text-muted-foreground">Staff password</Label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    id="staff-pw" type={show ? 'text' : 'password'} autoComplete="current-password" autoFocus
+                    id="staff-pw" type={show ? 'text' : 'password'} autoComplete="current-password" autoFocus={!!name}
                     value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password"
                     className="h-11 bg-card pr-11 pl-9 text-base dark:bg-input/30"
                   />

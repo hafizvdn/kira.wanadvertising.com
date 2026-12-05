@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { currentDevice, loadStaffName } from './staff'
 import { cachePrices, fetchPrices, loadCached, loadOverrides, saveOverrides, type Prices, type PriceState } from './prices'
 
 interface Ctx extends PriceState {
@@ -25,7 +26,7 @@ export function PricesProvider({ children, staffKey, onAuthFailed }: {
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    const next = await fetchPrices(undefined, staffKey)
+    const next = await fetchPrices(undefined, staffKey, { name: loadStaffName(), device: currentDevice() })
     setLoading(false)
     if (next.authFailed) { onAuthFailed(next.error ?? 'Please log in again.'); return }
     setState(next)
