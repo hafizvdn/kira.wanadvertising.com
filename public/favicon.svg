@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ffcc08"/><text x="32" y="42" font-family="Arial, sans-serif" font-size="26" font-weight="900" text-anchor="middle" fill="#242424">WAN</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#ffcc08"/>
+  <rect x="126" y="72" width="260" height="368" rx="44" fill="#242424"/>
+  <rect x="158" y="106" width="196" height="92" rx="18" fill="#fff8dc"/>
+  <text x="334" y="173" text-anchor="end" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="58" fill="#242424">RM</text>
+  <g fill="#fff8dc">
+    <rect x="158" y="226" width="52" height="52" rx="12"/><rect x="230" y="226" width="52" height="52" rx="12"/><rect x="302" y="226" width="52" height="52" rx="12"/>
+    <rect x="158" y="298" width="52" height="52" rx="12"/><rect x="230" y="298" width="52" height="52" rx="12"/>
+    <rect x="158" y="370" width="52" height="40" rx="12"/><rect x="230" y="370" width="52" height="40" rx="12"/>
+  </g>
+  <rect x="302" y="298" width="52" height="112" rx="12" fill="#ffcc08"/>
+</svg>
