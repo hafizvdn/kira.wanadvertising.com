@@ -2,6 +2,8 @@
 
 Staff price calculator for **calculator.wanadvertising.com**: Banner, Sticker, Board and Signboard (draft).
 
+**→ Full step-by-step setup: [docs/SETUP.md](docs/SETUP.md)** (Google Sheet prices + Cloudflare + domain)
+
 Stack: Vite + React + TypeScript + Tailwind CSS v4 + shadcn/ui. Static site, no server.
 
 ## Develop
