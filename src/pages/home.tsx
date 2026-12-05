@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { CALCULATORS } from '@/lib/calculators'
 import { usePrices } from '@/lib/price-context'
+import { cn } from '@/lib/utils'
 
 export default function Home() {
   const { prices } = usePrices()
@@ -29,10 +30,16 @@ export default function Home() {
               href={'#/' + c.id}
               className="group rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
             >
-              <Card className="relative h-full gap-0 overflow-hidden border border-border/80 bg-card p-0 shadow-2xs ring-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-brand/70 group-hover:shadow-md group-active:translate-y-0">
+              <Card className={cn(
+                'relative h-full gap-0 overflow-hidden border border-border/80 bg-card p-0 shadow-2xs ring-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md group-active:translate-y-0',
+                c.accent.cardHover,
+              )}>
                 <div className="flex flex-1 flex-col p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="grid size-12 place-items-center rounded-xl bg-cream text-cream-foreground ring-1 ring-brand/40 transition-transform duration-200 group-hover:scale-105 dark:ring-brand/25">
+                    <div className={cn(
+                      'grid size-12 place-items-center rounded-xl ring-1 transition-transform duration-200 group-hover:scale-105',
+                      c.accent.icon,
+                    )}>
                       <c.icon className="size-6" strokeWidth={1.75} />
                     </div>
                     <div className="flex items-center gap-2">
@@ -41,7 +48,10 @@ export default function Home() {
                           Draft
                         </Badge>
                       )}
-                      <span className="grid size-9 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors group-hover:border-brand group-hover:bg-brand group-hover:text-brand-foreground">
+                      <span className={cn(
+                        'grid size-9 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors',
+                        c.accent.arrowHover,
+                      )}>
                         <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                       </span>
                     </div>
@@ -54,7 +64,7 @@ export default function Home() {
                 </div>
 
                 <div className="flex items-center justify-between border-t border-border/60 bg-muted/35 px-5 py-3 text-xs sm:px-6">
-                  <span className="font-semibold text-cream-foreground">
+                  <span className={cn('font-semibold', c.accent.rate)}>
                     {from != null ? `From RM ${from.toFixed(2)} / sqft` : 'Custom rate'}
                   </span>
                   <span className="font-semibold text-muted-foreground transition-colors group-hover:text-foreground">

@@ -1,6 +1,7 @@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CALCULATORS } from '@/lib/calculators'
 import { go, type Route } from '@/lib/router'
+import { cn } from '@/lib/utils'
 
 export function CalcNav({ current }: { current: Route }) {
   return (
@@ -11,7 +12,10 @@ export function CalcNav({ current }: { current: Route }) {
             <TabsTrigger
               key={c.id}
               value={c.id}
-              className="h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium data-[state=active]:bg-brand data-[state=active]:font-semibold data-[state=active]:text-brand-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand dark:data-[state=active]:text-brand-foreground"
+              className={cn(
+                'h-9 gap-1.5 rounded-lg px-3.5 text-sm font-medium data-[state=active]:font-semibold data-[state=active]:shadow-none dark:data-[state=active]:border-transparent',
+                c.accent.tabActive,
+              )}
             >
               <c.icon className="size-4" />{c.name}
             </TabsTrigger>
