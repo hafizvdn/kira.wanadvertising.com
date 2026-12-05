@@ -35,7 +35,7 @@ function RollSvg({ r, qty, expanded }: { r: StickerResult; qty: number; expanded
         rects.push(<rect key={row + '-' + c} x={55 + (offset + c * (b.a + g)) * s + 0.2} y={100 + row * (b.b + g) * s + 0.2}
           width={Math.max(0.1, b.a * s - 0.4)} height={Math.max(0.1, b.b * s - 0.4)} fill="#fde047" stroke="#a16207" strokeWidth=".6" />)
   return (
-    <svg viewBox={`0 0 610 ${Math.max(200, L + 150)}`} className={expanded ? 'mx-auto block h-auto max-h-[75vh] w-full' : 'mx-auto block h-auto max-h-[42vh] w-full'} role="img" aria-label="Roll layout">
+    <svg viewBox={`0 0 610 ${Math.max(210, L + 160)}`} className={expanded ? 'mx-auto block h-auto max-h-[75vh] w-full' : 'mx-auto block h-auto max-h-[42vh] w-full'} role="img" aria-label="Roll layout">
       <defs>
         <linearGradient id="roll" x2="0" y2="1"><stop stopColor="#9ca3af" /><stop offset=".45" stopColor="white" /><stop offset="1" stopColor="#a1a1aa" /></linearGradient>
         <pattern id="waste" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#eeeeeb" /><path d="M0 0V7" stroke="#d0d0cb" /></pattern>
@@ -52,7 +52,7 @@ function RollSvg({ r, qty, expanded }: { r: StickerResult; qty: number; expanded
       <ellipse cx="545" cy="81" rx="12" ry="19" fill="#b8bdc3" stroke="#8b9299" /><ellipse cx="545" cy="81" rx="6" ry="11" fill="#53606b" />
       <path d={`M562 100H574M568 100V${100 + L}M562 ${100 + L}H574`} stroke="var(--muted-foreground)" fill="none" />
       <text x="585" y={100 + L / 2} transform={`rotate(-90 585 ${100 + L / 2})`} textAnchor="middle" fontSize="13" fill="var(--cream-foreground)">{b.length.toFixed(2)}″</text>
-      <text x="295" y={125 + L} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">{L < b.length * s ? 'Roll continues…' : 'End of print layout'}</text>
+      <text x="295" y={128 + L} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">{L < b.length * s ? 'Roll continues…' : 'End of print layout'}</text>
     </svg>
   )
 }

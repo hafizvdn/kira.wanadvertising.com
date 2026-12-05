@@ -50,9 +50,10 @@ function StepButton({ onStep, label, side, children, disabled }: {
       onPointerCancel={stop}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onStep() } }}
       className={cn(
-        'flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-muted-foreground transition-colors select-none',
-        'hover:bg-muted hover:text-foreground active:bg-brand active:text-brand-foreground disabled:pointer-events-none disabled:opacity-40',
-        side === 'left' ? 'border-r border-input' : 'border-l border-input',
+        'flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-muted-foreground transition-colors select-none disabled:pointer-events-none disabled:opacity-40',
+        side === 'left'
+          ? 'border-r border-input hover:bg-red-500/15 hover:text-red-600 active:bg-red-600 active:text-white dark:hover:bg-red-500/20 dark:hover:text-red-400'
+          : 'border-l border-input hover:bg-emerald-500/15 hover:text-emerald-600 active:bg-emerald-600 active:text-white dark:hover:bg-emerald-500/20 dark:hover:text-emerald-400',
       )}
     >
       {children}
@@ -176,8 +177,8 @@ export function NumberField({
                 className={cn(
                   'h-7 cursor-pointer rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
                   active
-                    ? 'border-brand bg-brand font-semibold text-brand-foreground'
-                    : 'border-border/80 bg-muted/40 text-muted-foreground hover:border-brand/60 hover:bg-muted hover:text-foreground',
+                    ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
+                    : 'border-border/80 bg-muted/40 text-muted-foreground hover:border-brand/50 hover:bg-muted hover:text-foreground',
                 )}
               >
                 {lbl}
@@ -327,8 +328,8 @@ export function DimensionFields({
                 className={cn(
                   'h-7 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors',
                   active
-                    ? 'border-brand bg-brand font-semibold text-brand-foreground'
-                    : 'border-border/80 bg-muted/40 text-muted-foreground hover:border-brand/60 hover:bg-muted hover:text-foreground',
+                    ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
+                    : 'border-border/80 bg-muted/40 text-muted-foreground hover:border-brand/50 hover:bg-muted hover:text-foreground',
                 )}
               >
                 {p.label}
