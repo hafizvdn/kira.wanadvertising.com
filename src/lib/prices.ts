@@ -4,7 +4,10 @@ export type Prices = Record<string, number | null>
 
 const CACHE_KEY = 'wan-prices-v1'
 const OVERRIDE_KEY = 'wan-rate-overrides-v1'
-export const PRICES_URL: string = import.meta.env.VITE_PRICES_URL ?? ''
+/** WAN price sheet (Google Apps Script web app). VITE_PRICES_URL overrides it, e.g. for testing another sheet. */
+export const DEFAULT_PRICES_URL =
+  'https://script.google.com/macros/s/AKfycbyRPP3ULbA0XKmVLMySsMKAHoIGot-NVAZRdkcd1W_7sYjliUWMSVq8zXd8178vJNoz6Q/exec'
+export const PRICES_URL: string = import.meta.env.VITE_PRICES_URL || DEFAULT_PRICES_URL
 
 export const DEFAULT_PRICES: Prices = Object.fromEntries(
   Object.entries(defaults).filter(([k]) => !k.startsWith('_')) as [string, number | null][],

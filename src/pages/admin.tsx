@@ -40,8 +40,7 @@ export default function AdminPage() {
   const { applyPrices, overrides, clearOverrides } = usePrices()
   const savedSession = useMemo(() => loadAdminSession(), [])
 
-  const [url, setUrl] = useState(savedSession?.url || PRICES_URL)
-  const [showCustomUrl, setShowCustomUrl] = useState(!PRICES_URL)
+  const url = PRICES_URL
   const [password, setPassword] = useState(savedSession?.password || '')
   const [showPassword, setShowPassword] = useState(false)
 
@@ -90,9 +89,9 @@ export default function AdminPage() {
 
   // Auto-resume active tab session if present
   useEffect(() => {
-    if (!savedSession?.url || !savedSession?.password) return
+    if (!savedSession?.password) return
     let cancelled = false
-    adminLogin(savedSession.url, savedSession.password).then((res) => {
+    adminLogin(url, savedSession.password).then((res) => {
       if (cancelled) return
       if (!res.ok) {
         saveAdminSession(null)
@@ -106,7 +105,7 @@ export default function AdminPage() {
       if (res.prices) applyPrices(res.prices, res.updatedAt)
     })
     return () => { cancelled = true }
-  }, [savedSession, applyPrices])
+  }, [savedSession, applyPrices, url])
 
   const onLoginSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -270,28 +269,12 @@ export default function AdminPage() {
             </div>
             <CardTitle className="text-xl font-extrabold tracking-tight">Admin Access</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              Enter the password configured in Google Apps Script to manage live prices.
+              Enter the admin password to manage live prices.
             </p>
           </CardHeader>
 
           <CardContent className="p-6">
             <form onSubmit={onLoginSubmit} className="grid gap-4">
-              {showCustomUrl && (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="admin-url" className="text-[13px] font-medium text-muted-foreground">
-                    Apps Script Web App URL
-                  </Label>
-                  <Input
-                    id="admin-url"
-                    type="url"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://script.google.com/macros/s/.../exec"
-                    className="h-11 bg-card text-sm dark:bg-input/30"
-                    required
-                  />
-                </div>
-              )}
 
               <div className="grid gap-1.5">
                 <Label htmlFor="admin-pw" className="text-[13px] font-medium text-muted-foreground">
@@ -331,27 +314,8 @@ export default function AdminPage() {
                 {busy ? <><Loader2 className="size-4 animate-spin" /> Verifying…</> : 'Unlock Admin'}
               </Button>
 
-              {PRICES_URL && (
-                <button
-                  type="button"
-                  onClick={() => setShowCustomUrl((v) => !v)}
-                  className="text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {showCustomUrl ? 'Hide custom Apps Script URL' : 'Use a different Apps Script URL'}
-                </button>
-              )}
             </form>
 
-            {!PRICES_URL && (
-              <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-50 p-3.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                <p className="font-semibold">Quick Apps Script Setup</p>
-                <ol className="mt-1.5 list-decimal space-y-1 pl-4 leading-relaxed">
-                  <li>Open your Google Sheet → <b>Extensions → Apps Script</b> and paste <code>docs/apps-script.gs</code>.</li>
-                  <li>Go to <b>Project Settings → Script Properties</b> and add <code>ADMIN_PASSWORD</code>.</li>
-                  <li>Deploy as <b>Web app</b> (Execute as: Me, Access: Anyone) and set <code>VITE_PRICES_URL</code>.</li>
-                </ol>
-              </div>
-            )}
           </CardContent>
         </Card>
       </main>
