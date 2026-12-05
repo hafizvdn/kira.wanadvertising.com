@@ -11,6 +11,7 @@ import {
   redoHistory,
   undoHistory,
 } from '@/components/signboard/design-model'
+import { hitTestFrontHandle } from '@/components/signboard/render'
 
 describe('signboard design model', () => {
   it('defaultTemplate creates two starter text layers on #252525', () => {
@@ -75,5 +76,15 @@ describe('signboard design model', () => {
     expect(normalizeAngle(0)).toBe(0)
     expect(normalizeAngle(270)).toBe(-90)
     expect(normalizeAngle(-270)).toBe(90)
+  })
+
+  it('hitTestFrontHandle detects corner resize and top rotate handles accurately', () => {
+    const obj = createObject('shape', { x: 0.5, y: 0.5, rot: 0, bounds: [200, 100] })
+    // Canvas 1000x500 → center (500, 250), top-right corner (600, 200) → nx=0.6, ny=0.4
+    expect(hitTestFrontHandle(0.6, 0.4, 1000, 500, obj)).toBe('resize')
+    // Top rotate knob is at (500, 250 - 50 - stem) where stem = max(26, 500*0.065) = 32.5 → y = 167.5 → ny = 0.335
+    expect(hitTestFrontHandle(0.5, 167.5 / 500, 1000, 500, obj)).toBe('rotate')
+    // Center of object is not a handle
+    expect(hitTestFrontHandle(0.5, 0.5, 1000, 500, obj)).toBeNull()
   })
 })

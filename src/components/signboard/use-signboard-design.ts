@@ -75,6 +75,22 @@ export function useSignboardDesign() {
     })
   }, [])
 
+  const duplicateSelected = useCallback(() => {
+    setHistory((h) => {
+      if (sel < 0 || sel >= h.present.objects.length) return h
+      const src = h.present.objects[sel]
+      const copy: DesignObject = {
+        ...src,
+        x: Math.min(0.95, src.x + 0.03),
+        y: Math.min(0.92, src.y + 0.05),
+        bounds: undefined,
+      }
+      const nextObjects = [...h.present.objects, copy]
+      setSel(nextObjects.length - 1)
+      return commitHistory(h, { ...h.present, objects: nextObjects })
+    })
+  }, [sel])
+
   const updateSelected = useCallback((patch: Partial<DesignObject>, recordHistory = true) => {
     const fn = recordHistory ? commit : updateLive
     fn((cur) => {
@@ -191,6 +207,7 @@ export function useSignboardDesign() {
     canRedo: history.future.length > 0,
     addObject,
     deleteObjectAt,
+    duplicateSelected,
     updateSelected,
     moveObjectPos,
     snapshotBeforeDrag,

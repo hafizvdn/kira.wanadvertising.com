@@ -323,7 +323,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:pt-7 lg:pb-16">
+    <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:pt-7 lg:pb-16 xl:max-w-[1380px] xl:px-8 2xl:max-w-[1760px]">
       <div className="mb-6 flex flex-col gap-3 border-b border-border/60 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">

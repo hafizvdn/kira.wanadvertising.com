@@ -71,19 +71,21 @@ export default function BannerPage() {
         formula={`${r.areaEach.toFixed(2)} sqft × ${money(rate.value ?? 0)}${finish !== 'none' ? ` + ${money(finishRate.value ?? 0)} finishing` : ''} × ${q}`}
         notices={r.minApplied ? ['Minimum charge applied'] : []} actions={actions} />}
       actions={actions}
-      form={<>
+      form={
         <Section n="01" title="Specification">
           <ChoiceField label="Material" value={material} onChange={setMaterial} options={MATERIALS} cols={3} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} sizePresets={BANNER_PRESETS} />
           <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20]} className="col-span-2" />
           <ChoiceField label="Finishing" value={finish} onChange={setFinish} options={FINISHES} cols={2} className="col-span-2" />
         </Section>
+      }
+      pricing={
         <Section n="02" title="Pricing">
           <RateField rate={rate} label={MATERIALS[material] + ' rate'} className="col-span-2" />
           <RateField rate={minimum} label="Minimum charge / pc" suffix="RM" className="col-span-2" />
           {finish !== 'none' && <RateField rate={finishRate} label={FINISHES[finish] + ' charge / pc'} suffix="RM/pc" className="col-span-2" />}
         </Section>
-      </>}
+      }
       visuals={r.valid ? <>
         <Stats items={[
           ['Area / pc', r.areaEach.toFixed(2) + ' sqft'],

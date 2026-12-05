@@ -27,6 +27,13 @@ export interface ThreeHit {
   ey: number
 }
 
+export interface SnapGuides {
+  x?: boolean
+  y?: boolean
+}
+
+export type HandleHit = 'resize' | 'rotate' | null
+
 const VIEW_ANGLE = 0.35
 
 const fmt = (v: number) => Number(v.toFixed(2)).toString()
@@ -77,6 +84,8 @@ export function drawFront(
   images: Record<string, HTMLImageElement>,
   onImageLoad: () => void,
   clean = false,
+  showCallouts = true,
+  snapGuides?: SnapGuides,
 ): [number, number][] {
   const ctx = canvas.getContext('2d')
   if (!ctx) return []
@@ -87,6 +96,33 @@ export function drawFront(
 
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
+
+  if (!clean && spec.isLightboard && spec.ledOn) {
+    const grad = ctx.createRadialGradient(W / 2, H / 2, base * 0.1, W / 2, H / 2, Math.max(W, H) * 0.65)
+    grad.addColorStop(0, 'rgba(255, 248, 220, 0.12)')
+    grad.addColorStop(1, 'rgba(255, 248, 220, 0)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, W, H)
+  }
+
+  // Magnetic center alignment guides (shown while dragging near center)
+  if (!clean && (snapGuides?.x || snapGuides?.y)) {
+    ctx.save()
+    ctx.strokeStyle = '#ffcc08'
+    ctx.lineWidth = Math.max(2, base / 240)
+    ctx.setLineDash([Math.max(8, base / 45), Math.max(6, base / 65)])
+    ctx.beginPath()
+    if (snapGuides.x) {
+      ctx.moveTo(W / 2, 0)
+      ctx.lineTo(W / 2, H)
+    }
+    if (snapGuides.y) {
+      ctx.moveTo(0, H / 2)
+      ctx.lineTo(W, H / 2)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
 
   const computedBounds: [number, number][] = []
 
@@ -137,20 +173,112 @@ export function drawFront(
     const bounds: [number, number] = [ww * sx, hh * sy]
     o.bounds = bounds
     computedBounds.push(bounds)
-
-    if (i === sel && !clean) {
-      ctx.strokeStyle = '#38bdf8'
-      ctx.lineWidth = Math.max(2, base / 200)
-      ctx.strokeRect(-ww / 2, -hh / 2, ww, hh)
-    }
     ctx.restore()
+
+    // Draw un-scaled crisp selection box + corner resize handles + top rotate knob
+    if (i === sel && !clean) {
+      drawSelectionChrome(ctx, o, W, H, base, bounds)
+    }
   })
 
-  if (!clean && spec.width > 0 && spec.height > 0) {
-    drawFrontCallouts(ctx, W, H, canvas.getBoundingClientRect().width || 600, objects, spec)
+  if (!clean && showCallouts && spec.width > 0 && spec.height > 0) {
+    drawFrontCallouts(ctx, W, H, canvas.getBoundingClientRect().width || 600, objects, sel, spec)
   }
 
   return computedBounds
+}
+
+function handleMetrics(base: number) {
+  const r = Math.max(9, base * 0.022)
+  const stem = Math.max(26, base * 0.065)
+  return { r, stem }
+}
+
+function drawSelectionChrome(
+  ctx: CanvasRenderingContext2D,
+  o: DesignObject,
+  W: number,
+  H: number,
+  base: number,
+  bounds: [number, number],
+) {
+  const [bw, bh] = bounds
+  const { r, stem } = handleMetrics(base)
+  const lw = Math.max(2, base / 220)
+
+  ctx.save()
+  ctx.translate(o.x * W, o.y * H)
+  ctx.rotate((o.rot * Math.PI) / 180)
+
+  // Dashed bounding box
+  ctx.strokeStyle = '#38bdf8'
+  ctx.lineWidth = lw
+  ctx.setLineDash([lw * 3, lw * 2])
+  ctx.strokeRect(-bw / 2, -bh / 2, bw, bh)
+  ctx.setLineDash([])
+
+  // Top rotate stem + circular knob
+  ctx.beginPath()
+  ctx.moveTo(0, -bh / 2)
+  ctx.lineTo(0, -bh / 2 - stem)
+  ctx.stroke()
+
+  ctx.fillStyle = '#ffcc08'
+  ctx.strokeStyle = '#1c1917'
+  ctx.lineWidth = lw * 0.9
+  ctx.beginPath()
+  ctx.arc(0, -bh / 2 - stem, r * 0.95, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // 4 corner resize squares
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeStyle = '#0284c7'
+  const corners: [number, number][] = [
+    [-bw / 2, -bh / 2],
+    [bw / 2, -bh / 2],
+    [-bw / 2, bh / 2],
+    [bw / 2, bh / 2],
+  ]
+  for (const [cx, cy] of corners) {
+    ctx.fillRect(cx - r * 0.75, cy - r * 0.75, r * 1.5, r * 1.5)
+    ctx.strokeRect(cx - r * 0.75, cy - r * 0.75, r * 1.5, r * 1.5)
+  }
+  ctx.restore()
+}
+
+/** Hit-test the selected object's corner resize handles or top rotation knob in Front View. */
+export function hitTestFrontHandle(
+  nx: number,
+  ny: number,
+  canvasW: number,
+  canvasH: number,
+  o: DesignObject | null,
+): HandleHit {
+  if (!o?.bounds) return null
+  const [bw, bh] = o.bounds
+  const base = Math.min(canvasW, canvasH)
+  const { r, stem } = handleMetrics(base)
+  const hitR = r * 1.8
+
+  const dx = (nx - o.x) * canvasW
+  const dy = (ny - o.y) * canvasH
+  const t = (-o.rot * Math.PI) / 180
+  const lx = dx * Math.cos(t) - dy * Math.sin(t)
+  const ly = dx * Math.sin(t) + dy * Math.cos(t)
+
+  if (Math.hypot(lx, ly - (-bh / 2 - stem)) <= hitR) return 'rotate'
+
+  const corners: [number, number][] = [
+    [-bw / 2, -bh / 2],
+    [bw / 2, -bh / 2],
+    [-bw / 2, bh / 2],
+    [bw / 2, bh / 2],
+  ]
+  for (const [cx, cy] of corners) {
+    if (Math.hypot(lx - cx, ly - cy) <= hitR) return 'resize'
+  }
+  return null
 }
 
 function drawFrontCallouts(
@@ -159,9 +287,12 @@ function drawFrontCallouts(
   H: number,
   displayW: number,
   objects: DesignObject[],
+  sel: number,
   spec: BoardSpec,
 ) {
   const u = UNITS[spec.unit].short
+  const base = Math.min(W, H)
+  const { r, stem } = handleMetrics(base)
   const scale = W / Math.max(260, displayW)
   const fs = 12 * scale
   const pad = 4 * scale
@@ -171,7 +302,7 @@ function drawFrontCallouts(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
-  objects.forEach((o) => {
+  objects.forEach((o, i) => {
     const [bw, bh] = o.bounds || [0, 0]
     const t = (o.rot * Math.PI) / 180
     const x = o.x * W
@@ -183,7 +314,8 @@ function drawFrontCallouts(
     const label = `${fmt((bw / W) * spec.width)} ${u} × ${fmt((bh / H) * spec.height)} ${u}${suffix}`
     const boxW = ctx.measureText(label).width + pad * 2
     const lx = Math.max(boxW / 2, Math.min(W - boxW / 2, x))
-    let ly = y - ey - fs / 2 - pad * 2
+    const handleClearance = i === sel ? stem + r * 1.5 : 0
+    let ly = y - ey - handleClearance - fs / 2 - pad * 2
     if (ly < fs / 2 + pad) ly = y + ey + fs / 2 + pad * 2
     ly = Math.max(fs / 2 + pad, Math.min(H - fs / 2 - pad, ly))
     ctx.fillStyle = '#fff8dc'
@@ -268,6 +400,25 @@ export function draw3D(
   const skew = Math.sin(VIEW_ANGLE) * 0.2
   const x = (W - bw - dx) / 2 + 20
   const y = (H - bh - bw * skew - dy) / 2 - 8
+
+  // Soft LED ambient halo behind lightboard or subtle drop shadow for standard boards
+  if (spec.isLightboard && spec.ledOn) {
+    const cx = x + bw / 2
+    const cy = y + bh / 2 + (bw * skew) / 2
+    const glow = ac.createRadialGradient(cx, cy, Math.min(bw, bh) * 0.25, cx, cy, Math.max(bw, bh) * 0.72)
+    glow.addColorStop(0, 'rgba(255, 224, 102, 0.28)')
+    glow.addColorStop(0.55, 'rgba(255, 204, 8, 0.1)')
+    glow.addColorStop(1, 'rgba(255, 204, 8, 0)')
+    ac.fillStyle = glow
+    ac.fillRect(0, 0, W, H)
+  } else {
+    ac.save()
+    ac.fillStyle = 'rgba(0,0,0,0.16)'
+    ac.beginPath()
+    ac.ellipse(x + bw / 2 + dx * 0.35, y + bh + (bw * skew) / 2 + 12, bw * 0.52, Math.max(8, bh * 0.06), 0, 0, Math.PI * 2)
+    ac.fill()
+    ac.restore()
+  }
 
   if (d > 0.2) {
     drawPolygon(ac, [[x, y], [x + dx, y + dy], [x + bw + dx, y + bw * skew + dy], [x + bw, y + bw * skew]], '#777')

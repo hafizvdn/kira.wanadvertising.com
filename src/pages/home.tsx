@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 export default function Home() {
   const { prices } = usePrices()
   return (
-    <main className="mx-auto max-w-4xl px-4 pt-8 pb-16 sm:px-6 sm:pt-14">
+    <main className="mx-auto max-w-4xl px-4 pt-8 pb-16 sm:px-6 sm:pt-14 2xl:max-w-[1520px] 2xl:px-8">
       <div className="mb-8 text-center sm:mb-10">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase shadow-2xs">
           <span className="size-1.5 rounded-full bg-brand" />
@@ -19,7 +19,7 @@ export default function Home() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 2xl:grid-cols-4">
         {CALCULATORS.map((c) => {
           const from = prices[c.rateKey]
           return (

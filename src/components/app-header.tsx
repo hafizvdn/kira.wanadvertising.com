@@ -51,7 +51,7 @@ function ThemeToggle() {
 export function AppHeader({ back, activeRoute }: { back?: boolean; activeRoute?: Route }) {
   return (
     <header className="no-print sticky top-0 z-30 border-b border-black/10 bg-brand text-brand-foreground dark:border-border dark:bg-card/90 dark:text-foreground dark:backdrop-blur-md">
-      <div className="mx-auto flex h-15 max-w-6xl items-center gap-2 px-3 sm:px-6">
+      <div className="mx-auto flex h-15 max-w-6xl items-center gap-2 px-3 sm:px-6 xl:max-w-[1380px] xl:px-8 2xl:max-w-[1760px]">
         {back && (
           <Button
             variant="ghost"

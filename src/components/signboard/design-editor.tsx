@@ -1,8 +1,10 @@
 import {
-  AlignCenterHorizontal, AlignCenterVertical, ArrowDown, ArrowUp, Bold, ChevronDown, Crosshair, Download,
-  ImagePlus, Lightbulb, Minus, Plus, Redo2, RotateCcw, RotateCw, Square, Trash2, Type, Undo2, X,
+  AlignCenterHorizontal, AlignCenterVertical, ArrowDown, ArrowUp, Bold, Check, CopyPlus, Crosshair, Download,
+  Eye, EyeOff, ImagePlus, Layers, Lightbulb, Minus, PencilRuler, Plus, Redo2, RotateCcw, RotateCw, SlidersHorizontal,
+  Square, Trash2, Type, Undo2, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,11 +17,11 @@ import { useTheme } from '@/lib/theme-context'
 import { UNITS, type Unit } from '@/lib/units'
 import { cn } from '@/lib/utils'
 import {
-  DESIGN_FONTS, materialsFor, OBJECT_THICKNESSES, objectRealSize, raised, type ObjectMaterial, type ViewMode,
+  DESIGN_FONTS, materialsFor, normalizeAngle, OBJECT_THICKNESSES, objectRealSize, raised, type ObjectMaterial, type ViewMode,
 } from './design-model'
 import {
-  draw3D, drawExploded, drawFront, drawSideProfile, hitTest3D, hitTestFront, resizeBoardCanvas,
-  type BoardSpec, type ThreeHit,
+  draw3D, drawExploded, drawFront, drawSideProfile, hitTest3D, hitTestFront, hitTestFrontHandle, resizeBoardCanvas,
+  type BoardSpec, type SnapGuides, type ThreeHit,
 } from './render'
 import type { SignboardDesignApi } from './use-signboard-design'
 
@@ -42,7 +44,30 @@ const BOARD_SWATCHES = [
   { hex: '#7f1d1d', name: 'Red' },
 ] as const
 
+const TEXT_SWATCHES = [
+  { hex: '#fff8dc', name: 'Cream' },
+  { hex: '#ffffff', name: 'White' },
+  { hex: '#ffcc08', name: 'Yellow' },
+  { hex: '#242424', name: 'Black' },
+  { hex: '#ef4444', name: 'Red' },
+  { hex: '#38bdf8', name: 'Sky' },
+] as const
+
+type DragState =
+  | { mode: 'move'; index: number; dx: number; dy: number }
+  | { mode: 'resize'; index: number; startDist: number; startSx: number; startSy: number }
+  | { mode: 'rotate'; index: number }
+
 const fmt = (v: number) => Number(v.toFixed(2)).toString()
+const SNAP_EPS = 0.014
+
+function snapAngle(deg: number): number {
+  const n = normalizeAngle(deg)
+  for (const target of [-180, -90, 0, 90, 180]) {
+    if (Math.abs(n - target) <= 4) return target === 180 ? -180 : target
+  }
+  return Math.round(n)
+}
 
 export function DesignEditor({
   design, width, height, unit, type, base, steelFrameIn, content, hasSteelFrame,
@@ -53,18 +78,28 @@ export function DesignEditor({
   const objectMode = isLightboard || content === 'pvc2d'
   const activeView: ViewMode = !isLightboard && design.view === 'exploded' ? 'front' : design.view
 
-  const artRef = useRef<HTMLCanvasElement>(null)
-  const altRef = useRef<HTMLCanvasElement>(null)
-  const sideRef = useRef<HTMLCanvasElement>(null)
+  // Inline preview canvases
+  const previewArtRef = useRef<HTMLCanvasElement>(null)
+  const previewAltRef = useRef<HTMLCanvasElement>(null)
+
+  // Fullscreen studio canvases
+  const studioArtRef = useRef<HTMLCanvasElement>(null)
+  const studioAltRef = useRef<HTMLCanvasElement>(null)
+  const studioSideRef = useRef<HTMLCanvasElement>(null)
+
   const uploadRef = useRef<HTMLInputElement>(null)
-  const previewInputRef = useRef<HTMLInputElement>(null)
+  const wordingInputRef = useRef<HTMLInputElement>(null)
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const threeHitsRef = useRef<ThreeHit[]>([])
-  const dragRef = useRef<{ index: number; dx: number; dy: number } | null>(null)
+  const dragRef = useRef<DragState | null>(null)
   const explodeRafRef = useRef<number>(0)
 
-  const [showMore, setShowMore] = useState(false)
+  const [studioOpen, setStudioOpen] = useState(false)
+  const [mobileTab, setMobileTab] = useState<'properties' | 'layers'>('properties')
+  const [showCallouts, setShowCallouts] = useState(false)
   const [lockRatio, setLockRatio] = useState(true)
+  const [snapGuides, setSnapGuides] = useState<SnapGuides>({})
+  const [frontCursor, setFrontCursor] = useState<'default' | 'grab' | 'grabbing' | 'nwse-resize' | 'crosshair'>('default')
   const [imgTick, setImgTick] = useState(0)
   const [measured, setMeasured] = useState<{ cw: number; ch: number; bounds: ([number, number] | undefined)[] }>({
     cw: 1600, ch: 480, bounds: [],
@@ -87,24 +122,46 @@ export function DesignEditor({
   }), [width, height, unit, isLightboard, direct, hasSteelFrame, steelFrameIn, design.boxDepth, objectMode, design.ledOn, theme])
 
   const redraw = useCallback(() => {
-    const art = artRef.current
-    if (!art) return
-    resizeBoardCanvas(art, spec.width, spec.height)
+    const onImgLoad = () => setImgTick((t) => t + 1)
+
+    // 1. Always keep inline preview card updated (clean look, no edit handles)
+    const pArt = previewArtRef.current
+    if (pArt) {
+      resizeBoardCanvas(pArt, spec.width, spec.height)
+      drawFront(pArt, design.objects, design.bg, -1, spec, imagesRef.current, onImgLoad, true, false)
+      if (activeView === 'three' && previewAltRef.current) {
+        draw3D(previewAltRef.current, pArt, design.objects, design.bg, -1, spec, imagesRef.current, { scale: 1, x: 500, y: 260 })
+      } else if (activeView === 'exploded' && previewAltRef.current) {
+        if (design.explodeSpread > 0) {
+          drawExploded(previewAltRef.current, pArt, design.objects, design.bg, spec, imagesRef.current, design.explodeSpread, true)
+        } else {
+          draw3D(previewAltRef.current, pArt, design.objects, design.bg, -1, spec, imagesRef.current, { scale: 1, x: 500, y: 260 })
+        }
+      }
+    }
+
+    // 2. Render interactive fullscreen studio canvases when modal is open
+    if (!studioOpen) return
+    const sArt = studioArtRef.current
+    if (!sArt) return
+    resizeBoardCanvas(sArt, spec.width, spec.height)
     const bounds = drawFront(
-      art,
+      sArt,
       design.objects,
       design.bg,
       activeView === 'front' ? design.sel : -1,
       spec,
       imagesRef.current,
-      () => setImgTick((t) => t + 1),
+      onImgLoad,
       false,
+      showCallouts,
+      snapGuides,
     )
 
-    if (activeView === 'three' && altRef.current) {
+    if (activeView === 'three' && studioAltRef.current) {
       threeHitsRef.current = draw3D(
-        altRef.current,
-        art,
+        studioAltRef.current,
+        sArt,
         design.objects,
         design.bg,
         design.sel,
@@ -112,24 +169,24 @@ export function DesignEditor({
         imagesRef.current,
         design.zoom,
       )
-      if (sideRef.current) {
-        drawSideProfile(sideRef.current, art, design.objects, design.bg, spec)
+      if (studioSideRef.current) {
+        drawSideProfile(studioSideRef.current, sArt, design.objects, design.bg, spec)
       }
-    } else if (activeView === 'exploded' && altRef.current) {
+    } else if (activeView === 'exploded' && studioAltRef.current) {
       threeHitsRef.current = []
       if (design.explodeSpread > 0) {
-        drawExploded(altRef.current, art, design.objects, design.bg, spec, imagesRef.current, design.explodeSpread, true)
+        drawExploded(studioAltRef.current, sArt, design.objects, design.bg, spec, imagesRef.current, design.explodeSpread, true)
       } else {
-        draw3D(altRef.current, art, design.objects, design.bg, -1, spec, imagesRef.current, { scale: 1, x: 500, y: 260 })
+        draw3D(studioAltRef.current, sArt, design.objects, design.bg, -1, spec, imagesRef.current, { scale: 1, x: 500, y: 260 })
       }
     }
 
     setMeasured((prev) => {
-      const sameSize = prev.cw === art.width && prev.ch === art.height && prev.bounds.length === bounds.length
+      const sameSize = prev.cw === sArt.width && prev.ch === sArt.height && prev.bounds.length === bounds.length
       const sameBounds = sameSize && bounds.every((b, i) => prev.bounds[i]?.[0] === b[0] && prev.bounds[i]?.[1] === b[1])
-      return sameBounds ? prev : { cw: art.width, ch: art.height, bounds }
+      return sameBounds ? prev : { cw: sArt.width, ch: sArt.height, bounds }
     })
-  }, [activeView, design.bg, design.explodeSpread, design.objects, design.sel, design.zoom, spec])
+  }, [activeView, design.bg, design.explodeSpread, design.objects, design.sel, design.zoom, showCallouts, snapGuides, spec, studioOpen])
 
   useEffect(() => {
     const id = requestAnimationFrame(redraw)
@@ -142,10 +199,58 @@ export function DesignEditor({
     return () => window.removeEventListener('resize', onResize)
   }, [redraw])
 
-  // Non-passive wheel zoom on 3D view
+  // Lock body scroll while Studio modal is open
   useEffect(() => {
-    const alt = altRef.current
-    if (!alt || activeView !== 'three') return
+    if (!studioOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [studioOpen])
+
+  // Keyboard shortcuts inside Studio modal
+  useEffect(() => {
+    if (!studioOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName
+      const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement | null)?.isContentEditable
+      if (e.key === 'Escape' && !inField) {
+        setStudioOpen(false)
+        return
+      }
+      if (inField) return
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) design.redo()
+        else design.undo()
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        design.redo()
+      } else if (mod && e.key.toLowerCase() === 'd' && design.sel >= 0) {
+        e.preventDefault()
+        design.duplicateSelected()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && design.sel >= 0) {
+        e.preventDefault()
+        design.deleteObjectAt(design.sel)
+      } else if (design.selected && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault()
+        const step = e.shiftKey ? 0.0025 : 0.01
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        design.updateSelected({
+          x: Math.max(0, Math.min(1, design.selected.x + dx)),
+          y: Math.max(0, Math.min(1, design.selected.y + dy)),
+        })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [studioOpen, design])
+
+  // Non-passive wheel zoom on 3D view inside Studio
+  useEffect(() => {
+    const alt = studioAltRef.current
+    if (!studioOpen || !alt || activeView !== 'three') return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const r = alt.getBoundingClientRect()
@@ -155,9 +260,8 @@ export function DesignEditor({
     }
     alt.addEventListener('wheel', onWheel, { passive: false })
     return () => alt.removeEventListener('wheel', onWheel)
-  }, [activeView, design])
+  }, [studioOpen, activeView, design])
 
-  // Clean up explode animation on unmount
   useEffect(() => () => cancelAnimationFrame(explodeRafRef.current), [])
 
   const toggleExplode = () => {
@@ -174,51 +278,116 @@ export function DesignEditor({
     explodeRafRef.current = requestAnimationFrame(tick)
   }
 
-  // Front canvas pointer drag
+  // Front canvas pointer interactions inside Studio
   const onFrontDown = (e: PointerEvent<HTMLCanvasElement>) => {
-    const art = artRef.current
+    const art = studioArtRef.current
     if (!art) return
     const r = art.getBoundingClientRect()
     const nx = (e.clientX - r.left) / r.width
     const ny = (e.clientY - r.top) / r.height
+
+    if (design.selected) {
+      const handle = hitTestFrontHandle(nx, ny, art.width, art.height, design.selected)
+      if (handle === 'rotate') {
+        design.snapshotBeforeDrag()
+        dragRef.current = { mode: 'rotate', index: design.sel }
+        setFrontCursor('crosshair')
+        art.setPointerCapture(e.pointerId)
+        return
+      }
+      if (handle === 'resize') {
+        design.snapshotBeforeDrag()
+        const startDist = Math.max(10, Math.hypot((nx - design.selected.x) * art.width, (ny - design.selected.y) * art.height))
+        dragRef.current = {
+          mode: 'resize',
+          index: design.sel,
+          startDist,
+          startSx: design.selected.sx || 1,
+          startSy: design.selected.sy || 1,
+        }
+        setFrontCursor('nwse-resize')
+        art.setPointerCapture(e.pointerId)
+        return
+      }
+    }
+
     const hit = hitTestFront(nx, ny, art.width, art.height, design.objects)
     design.setSel(hit)
     if (hit >= 0) {
       design.snapshotBeforeDrag()
-      dragRef.current = { index: hit, dx: nx - design.objects[hit].x, dy: ny - design.objects[hit].y }
+      dragRef.current = { mode: 'move', index: hit, dx: nx - design.objects[hit].x, dy: ny - design.objects[hit].y }
+      setFrontCursor('grabbing')
       art.setPointerCapture(e.pointerId)
     }
   }
 
   const onFrontMove = (e: PointerEvent<HTMLCanvasElement>) => {
-    const d = dragRef.current
-    const art = artRef.current
-    if (!d || !art) return
+    const art = studioArtRef.current
+    if (!art) return
     const r = art.getBoundingClientRect()
-    const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width - d.dx))
-    const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height - d.dy))
-    design.moveObjectPos(d.index, nx, ny)
+    const nx = (e.clientX - r.left) / r.width
+    const ny = (e.clientY - r.top) / r.height
+    const d = dragRef.current
+
+    if (!d) {
+      const handle = hitTestFrontHandle(nx, ny, art.width, art.height, design.selected)
+      if (handle === 'rotate') setFrontCursor('crosshair')
+      else if (handle === 'resize') setFrontCursor('nwse-resize')
+      else if (hitTestFront(nx, ny, art.width, art.height, design.objects) >= 0) setFrontCursor('grab')
+      else setFrontCursor('default')
+      return
+    }
+
+    if (d.mode === 'move') {
+      let tx = Math.max(0, Math.min(1, nx - d.dx))
+      let ty = Math.max(0, Math.min(1, ny - d.dy))
+      const snapX = Math.abs(tx - 0.5) <= SNAP_EPS
+      const snapY = Math.abs(ty - 0.5) <= SNAP_EPS
+      if (snapX) tx = 0.5
+      if (snapY) ty = 0.5
+      setSnapGuides((g) => (g.x === snapX && g.y === snapY ? g : { x: snapX, y: snapY }))
+      design.moveObjectPos(d.index, tx, ty)
+    } else if (d.mode === 'resize' && design.selected) {
+      const dist = Math.max(10, Math.hypot((nx - design.selected.x) * art.width, (ny - design.selected.y) * art.height))
+      const ratio = Math.max(0.15, Math.min(6, dist / d.startDist))
+      design.updateSelected({
+        sx: Number((d.startSx * ratio).toFixed(4)),
+        sy: Number((d.startSy * ratio).toFixed(4)),
+      }, false)
+    } else if (d.mode === 'rotate' && design.selected) {
+      const dx = (nx - design.selected.x) * art.width
+      const dy = (ny - design.selected.y) * art.height
+      const deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90
+      design.updateSelected({ rot: snapAngle(deg) }, false)
+    }
   }
 
-  const onFrontUp = () => { dragRef.current = null }
+  const onFrontUp = () => {
+    dragRef.current = null
+    setSnapGuides({})
+    setFrontCursor('default')
+  }
+
+  const focusWording = () => {
+    if (design.selected?.kind === 'text') {
+      setMobileTab('properties')
+      setTimeout(() => {
+        wordingInputRef.current?.focus()
+        wordingInputRef.current?.select()
+      }, 20)
+    }
+  }
 
   const onThreeClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (activeView !== 'three') return
-    const alt = altRef.current
-    const art = artRef.current
+    const alt = studioAltRef.current
+    const art = studioArtRef.current
     if (!alt || !art) return
     const r = alt.getBoundingClientRect()
     const px = ((e.clientX - r.left) * alt.width) / r.width
     const py = ((e.clientY - r.top) * alt.height) / r.height
     const hit = hitTest3D(px, py, art.width, art.height, design.objects, threeHitsRef.current, design.zoom)
     design.setSel(hit)
-  }
-
-  const onThreeDoubleClick = () => {
-    if (activeView === 'three' && design.selected?.kind === 'text') {
-      previewInputRef.current?.focus()
-      previewInputRef.current?.select()
-    }
   }
 
   const onUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -235,10 +404,10 @@ export function DesignEditor({
   }
 
   const onExportPng = () => {
-    const art = artRef.current
+    const art = previewArtRef.current ?? studioArtRef.current
     if (!art) return
     resizeBoardCanvas(art, spec.width, spec.height)
-    drawFront(art, design.objects, design.bg, -1, spec, imagesRef.current, () => {}, true)
+    drawFront(art, design.objects, design.bg, -1, spec, imagesRef.current, () => {}, true, false)
     const link = document.createElement('a')
     link.download = 'signboard-design.png'
     link.href = art.toDataURL('image/png')
@@ -267,514 +436,711 @@ export function DesignEditor({
 
   const availMaterials = materialsFor(isLightboard)
   const views: { id: ViewMode; label: string }[] = [
-    { id: 'front', label: 'Front View' },
+    { id: 'front', label: 'Front' },
     { id: 'three', label: '3D + Side' },
     ...(isLightboard ? [{ id: 'exploded' as const, label: 'Exploded' }] : []),
   ]
 
-  return (
-    <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3.5 sm:px-5">
-        <CardTitle className="flex items-center gap-2.5 text-[15px] font-semibold">
-          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-cream px-1.5 text-xs font-bold tabular-nums text-cream-foreground">
-            03
-          </span>
-          <span>Live Design Editor</span>
-        </CardTitle>
-        <div role="tablist" aria-label="View mode" className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/45 p-0.5 text-xs">
-          {views.map((v) => {
-            const active = activeView === v.id
-            return (
+  const switchView = (v: ViewMode) => {
+    design.setView(v)
+    if (v === 'exploded' && design.explodeSpread === 0) {
+      setTimeout(() => toggleExplode(), 10)
+    }
+  }
+
+  const layerSummary = design.objects.length === 0
+    ? 'Empty board'
+    : `${design.objects.length} layer${design.objects.length === 1 ? '' : 's'} · ${design.objects.slice(0, 2).map((o) => (o.kind === 'text' ? o.text || 'Text' : o.kind === 'image' ? 'Logo' : 'Shape')).join(', ')}${design.objects.length > 2 ? '…' : ''}`
+
+  // Reusable Layers Panel content (used in Studio left sidebar on desktop & Layers tab on mobile)
+  const layersPanel = (
+    <div className="flex h-full flex-col gap-4 p-4 text-xs">
+      {/* Board / Wall Colour */}
+      <div className="space-y-2">
+        <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          {direct ? 'Wall colour' : 'Board colour'}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="color"
+            value={design.bg}
+            onChange={(e) => design.setBoardColor(e.target.value)}
+            aria-label={direct ? 'Wall colour' : 'Signboard colour'}
+            className="size-8 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+          />
+          {BOARD_SWATCHES.map((s) => (
+            <button
+              key={s.hex}
+              type="button"
+              title={s.name}
+              aria-label={`${s.name} board`}
+              onClick={() => design.setBoardColor(s.hex)}
+              style={{ backgroundColor: s.hex }}
+              className={cn(
+                'size-7 cursor-pointer rounded-md border transition-transform hover:scale-105',
+                design.bg.toLowerCase() === s.hex ? 'border-brand ring-2 ring-brand/60' : 'border-border',
+              )}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Lightboard Depth + LED */}
+      {isLightboard && (
+        <div className="space-y-2.5 border-t border-border/60 pt-3.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Lightboard</span>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
+              <Lightbulb className={cn('size-3.5', design.ledOn ? 'text-brand' : 'text-muted-foreground')} />
+              <span>{design.ledOn ? 'LED ON' : 'LED OFF'}</span>
+              <Switch size="sm" checked={design.ledOn} onCheckedChange={design.setLedOn} aria-label="Toggle LED lighting preview" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {BOX_DEPTHS.map((d: BoxDepth) => (
               <button
-                key={v.id}
+                key={d}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  design.setView(v.id)
-                  if (v.id === 'exploded' && design.explodeSpread === 0) {
-                    setTimeout(() => toggleExplode(), 10)
-                  }
-                }}
+                onClick={() => design.setBoxDepth(d)}
                 className={cn(
-                  'h-7 cursor-pointer rounded-md px-2.5 font-medium transition-colors',
-                  active ? 'bg-brand font-semibold text-brand-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                  'h-7 cursor-pointer rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
+                  design.boxDepth === d
+                    ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
+                    : 'border-border/80 bg-background text-muted-foreground hover:border-brand/50 hover:text-foreground',
                 )}
               >
-                {v.label}
+                {d}″
               </button>
-            )
-          })}
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-3.5 p-4 sm:p-5">
-        {/* Clean Primary Toolbar + Board Colour */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button type="button" variant="outline" size="sm" className="h-9 bg-card px-3 text-xs font-medium" onClick={() => design.addObject('text')}>
-              <Type className="size-3.5" /> Text
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="h-9 bg-card px-3 text-xs font-medium" onClick={() => design.addObject('shape')}>
-              <Square className="size-3.5" /> Shape
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="h-9 bg-card px-3 text-xs font-medium" onClick={() => uploadRef.current?.click()}>
-              <ImagePlus className="size-3.5" /> Logo
-            </Button>
-            <input ref={uploadRef} type="file" accept="image/*" className="hidden" onChange={onUpload} />
-            <Button type="button" variant="outline" size="icon" className="size-9 bg-card" disabled={!design.canUndo} onClick={design.undo} aria-label="Undo" title="Undo">
-              <Undo2 className="size-4" />
-            </Button>
-            <Button type="button" variant="outline" size="icon" className="size-9 bg-card" disabled={!design.canRedo} onClick={design.redo} aria-label="Redo" title="Redo">
-              <Redo2 className="size-4" />
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="h-9 bg-card px-3 text-xs font-medium" onClick={onExportPng}>
-              <Download className="size-3.5" /> PNG
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-muted-foreground">{direct ? 'Wall:' : 'Board:'}</span>
-            <input
-              type="color"
-              value={design.bg}
-              onChange={(e) => design.setBoardColor(e.target.value)}
-              aria-label={direct ? 'Wall colour' : 'Signboard colour'}
-              className="size-7 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
-            />
-            {BOARD_SWATCHES.map((s) => (
-              <button
-                key={s.hex}
-                type="button"
-                title={s.name}
-                aria-label={`${s.name} board`}
-                onClick={() => design.setBoardColor(s.hex)}
-                style={{ backgroundColor: s.hex }}
-                className={cn(
-                  'size-6 cursor-pointer rounded-md border transition-transform hover:scale-105',
-                  design.bg.toLowerCase() === s.hex ? 'border-brand ring-2 ring-brand/60' : 'border-border',
-                )}
-              />
             ))}
           </div>
         </div>
+      )}
 
-        {/* Lightboard Depth + LED Switch */}
-        {isLightboard && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-medium text-muted-foreground">Box depth:</span>
-              {BOX_DEPTHS.map((d: BoxDepth) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => design.setBoxDepth(d)}
+      {/* Layers List */}
+      <div className="flex min-h-0 flex-1 flex-col space-y-2 border-t border-border/60 pt-3.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Layers ({design.objects.length})
+          </span>
+          <button
+            type="button"
+            onClick={design.resetTemplate}
+            className="cursor-pointer text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            Reset
+          </button>
+        </div>
+        <div className="flex-1 space-y-1 overflow-y-auto pr-0.5">
+          {design.objects.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border p-3 text-center text-muted-foreground">
+              No layers yet. Click <b>+ Text</b>, <b>+ Shape</b>, or <b>Logo</b> above.
+            </div>
+          ) : (
+            design.objects.map((o, i) => {
+              const b = measured.bounds[i]
+              const real = b ? objectRealSize({ ...o, bounds: b }, measured.cw, measured.ch, spec.width, spec.height) : null
+              const name = o.kind === 'text' ? o.text || '(empty)' : o.kind === 'image' ? o.text || 'Logo' : 'Shape'
+              const active = i === design.sel
+              return (
+                <div
+                  key={i}
                   className={cn(
-                    'h-7 cursor-pointer rounded-md border px-2 font-medium tabular-nums transition-colors',
-                    design.boxDepth === d
-                      ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
-                      : 'border-border/80 bg-card text-muted-foreground hover:border-brand/50 hover:text-foreground',
+                    'flex items-center gap-1.5 rounded-lg border px-2.5 py-2 transition-colors',
+                    active
+                      ? 'border-brand/80 bg-cream text-foreground shadow-2xs'
+                      : 'border-border/60 bg-background/50 text-muted-foreground hover:border-brand/40 hover:text-foreground',
                   )}
                 >
-                  {d}″
-                </button>
-              ))}
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
-              <Lightbulb className={cn('size-4', design.ledOn ? 'text-brand' : 'text-muted-foreground')} />
-              <span>{design.ledOn ? 'LED ON' : 'LED OFF'}</span>
-              <Switch checked={design.ledOn} onCheckedChange={design.setLedOn} aria-label="Toggle LED lighting preview" />
-            </label>
+                  <button
+                    type="button"
+                    onClick={() => design.setSel(i)}
+                    className="min-w-0 flex-1 cursor-pointer text-left"
+                  >
+                    <div className="truncate font-semibold text-foreground">{i + 1}. {name}</div>
+                    <div className="mt-0.5 truncate text-[10px] tabular-nums opacity-80">
+                      {real ? `${fmt(real[0])} × ${fmt(real[1])} ${u}` : '—'}
+                      {objectMode ? ` · ${o.material}${raised(o.material) ? ` ${o.thickness || 5}mm` : ''}` : ''}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => design.deleteObjectAt(i)}
+                    aria-label={`Delete ${name}`}
+                    title={`Delete ${name}`}
+                    className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground transition-colors hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              )
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  )
+
+  // Reusable Properties Inspector (Studio right sidebar on desktop & Properties tab on mobile)
+  const propertiesPanel = (
+    <div className="space-y-4 p-4 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          Properties
+        </span>
+        {selObj && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={design.duplicateSelected}
+              title="Duplicate (Ctrl+D)"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:border-brand/60 hover:text-foreground"
+            >
+              <CopyPlus className="size-3.5" /> Copy
+            </button>
+            <button
+              type="button"
+              onClick={() => design.deleteObjectAt(design.sel)}
+              title="Delete (Del)"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-red-500/35 bg-red-500/10 px-2 text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-500/20 dark:text-red-400"
+            >
+              <Trash2 className="size-3.5" /> Delete
+            </button>
           </div>
         )}
+      </div>
 
-        {/* Canvas Stage */}
-        <div className="rounded-xl border border-border/70 bg-muted/30 p-3 sm:p-4">
-          {activeView === 'front' && (
-            <div className="mb-2 text-center text-xs font-semibold text-cream-foreground">
-              WIDTH: {fmt(spec.width)} {u} · HEIGHT: {fmt(spec.height)} {u}
-            </div>
-          )}
-
-          {/* Front 2D artboard (kept mounted so 3D / Exploded / PNG export always have live dimensions) */}
-          <div className={cn('flex items-center justify-center gap-2', activeView !== 'front' && 'hidden')}>
-            <div className="flex min-w-0 flex-1 justify-center">
-              <canvas
-                ref={artRef}
-                onPointerDown={onFrontDown}
-                onPointerMove={onFrontMove}
-                onPointerUp={onFrontUp}
-                onPointerCancel={onFrontUp}
-                className="block max-h-[380px] max-w-full cursor-grab touch-none rounded-md shadow-md active:cursor-grabbing"
+      {!selObj ? (
+        <div className="rounded-xl border border-dashed border-border p-4 text-center text-muted-foreground">
+          Click any object on the canvas or in <b>Layers</b> to inspect and edit its properties.
+        </div>
+      ) : (
+        <>
+          {/* Wording / Object Type */}
+          <div className="space-y-1.5">
+            <Label className="text-[11px] text-muted-foreground">
+              {selObj.kind === 'text' ? 'Wording' : selObj.kind === 'image' ? 'Image' : 'Shape'}
+            </Label>
+            {selObj.kind === 'text' ? (
+              <Input
+                ref={wordingInputRef}
+                value={selObj.text}
+                onChange={(e) => design.updateSelected({ text: e.target.value }, false)}
+                placeholder="Type wording here…"
+                className="h-9 bg-background text-sm dark:bg-input/30"
               />
-            </div>
-            <div className="hidden shrink-0 rounded bg-cream px-1.5 py-2 text-[11px] font-bold text-cream-foreground [writing-mode:vertical-rl] sm:block">
-              H: {fmt(spec.height)} {u}
-            </div>
-          </div>
-
-          {/* 3D + Exploded Canvas */}
-          <div className={cn('relative', activeView === 'front' && 'hidden')}>
-            <canvas
-              ref={altRef}
-              width={1000}
-              height={520}
-              onClick={onThreeClick}
-              onDoubleClick={onThreeDoubleClick}
-              className={cn('block w-full rounded-lg', activeView === 'three' ? 'cursor-pointer' : 'cursor-default')}
-            />
-            {activeView === 'three' && (
-              <div className="absolute top-2 right-2 flex items-center gap-1 rounded-lg border border-border/80 bg-card/90 p-1 text-xs shadow-xs backdrop-blur">
-                <button
-                  type="button"
-                  onClick={() => design.setZoom(design.zoom.scale / 1.25)}
-                  aria-label="Zoom out"
-                  className="grid size-7 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-red-500/15 hover:text-red-500"
-                >
-                  <Minus className="size-3.5" />
-                </button>
-                <span className="min-w-11 text-center font-medium tabular-nums">{Math.round(design.zoom.scale * 100)}%</span>
-                <button
-                  type="button"
-                  onClick={() => design.setZoom(design.zoom.scale * 1.25)}
-                  aria-label="Zoom in"
-                  className="grid size-7 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-emerald-500/15 hover:text-emerald-500"
-                >
-                  <Plus className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => design.setZoom(1)}
-                  className="cursor-pointer rounded px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  Reset
-                </button>
+            ) : (
+              <div className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 dark:bg-input/30">
+                {selObj.kind === 'image' && selObj.src ? (
+                  <img src={selObj.src} alt="" className="h-5 w-7 object-contain" />
+                ) : (
+                  <span className="size-4 rounded" style={{ backgroundColor: selObj.color }} />
+                )}
+                <span className="truncate font-medium">{selObj.kind === 'image' ? selObj.text || 'Uploaded logo' : 'Rectangle shape'}</span>
               </div>
             )}
           </div>
 
-          {/* Side Profile below 3D View */}
-          {activeView === 'three' && (
-            <div className="mt-3 space-y-1">
-              <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Side view</div>
-              <canvas ref={sideRef} width={1000} height={280} className="block w-full rounded-lg" />
+          {/* Per-object Material & Depth */}
+          {objectMode && (
+            <div className="space-y-2 border-t border-border/60 pt-3.5">
+              <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Material &amp; Depth</div>
+              <div className="flex flex-wrap gap-1.5">
+                {availMaterials.map((mat: ObjectMaterial) => {
+                  const active = selObj.material === mat
+                  return (
+                    <button
+                      key={mat}
+                      type="button"
+                      onClick={() => design.updateSelected({ material: mat })}
+                      className={cn(
+                        'h-7 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors',
+                        active
+                          ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
+                          : 'border-border/80 bg-background text-muted-foreground hover:border-brand/50 hover:text-foreground',
+                      )}
+                    >
+                      {mat}
+                    </button>
+                  )
+                })}
+              </div>
+              {raised(selObj.material) && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {OBJECT_THICKNESSES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => design.updateSelected({ thickness: t })}
+                      className={cn(
+                        'h-7 cursor-pointer rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
+                        (selObj.thickness || 5) === t
+                          ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
+                          : 'border-border/80 bg-background text-muted-foreground hover:border-brand/50 hover:text-foreground',
+                      )}
+                    >
+                      {t}mm
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Explode / Assemble button */}
-          {activeView === 'exploded' && (
-            <div className="mt-3 text-center">
-              <Button type="button" size="sm" className="h-9 px-5 font-semibold" onClick={toggleExplode}>
-                {design.explodeSpread > 50 ? 'Assemble Lightboard' : 'Explode Lightboard'}
+          {/* Colour & Typography */}
+          <div className="space-y-2.5 border-t border-border/60 pt-3.5">
+            <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Appearance</div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input
+                type="color"
+                value={selObj.color}
+                onChange={(e) => design.updateSelected({ color: e.target.value }, false)}
+                aria-label="Object colour"
+                className="h-8 w-9 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+              />
+              {TEXT_SWATCHES.map((s) => (
+                <button
+                  key={s.hex}
+                  type="button"
+                  title={s.name}
+                  aria-label={`${s.name} colour`}
+                  onClick={() => design.updateSelected({ color: s.hex })}
+                  style={{ backgroundColor: s.hex }}
+                  className={cn(
+                    'size-6 cursor-pointer rounded-md border transition-transform hover:scale-105',
+                    selObj.color.toLowerCase() === s.hex ? 'border-brand ring-2 ring-brand/60' : 'border-border',
+                  )}
+                />
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Select value={selObj.font} onValueChange={(font) => design.updateSelected({ font })} disabled={selObj.kind !== 'text'}>
+                <SelectTrigger className="h-8 flex-1 bg-background text-xs data-[size=default]:h-8 dark:bg-input/30">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {DESIGN_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant={selObj.bold ? 'default' : 'outline'}
+                size="icon"
+                className="size-8 shrink-0"
+                disabled={selObj.kind !== 'text'}
+                onClick={() => design.updateSelected({ bold: !selObj.bold })}
+                aria-label="Toggle bold"
+                title="Bold"
+              >
+                <Bold className="size-3.5" />
+              </Button>
+              <Button type="button" variant="outline" size="icon" className="size-8 shrink-0 bg-background" onClick={() => design.moveLayer(1)} aria-label="Bring forward" title="Bring forward">
+                <ArrowUp className="size-3.5" />
+              </Button>
+              <Button type="button" variant="outline" size="icon" className="size-8 shrink-0 bg-background" onClick={() => design.moveLayer(-1)} aria-label="Send backward" title="Send backward">
+                <ArrowDown className="size-3.5" />
               </Button>
             </div>
-          )}
 
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            {activeView === 'front'
-              ? 'Drag objects on the board · click a row below to edit or ✕ to delete'
-              : activeView === 'three'
-                ? 'Scroll wheel to zoom 3D · click an object to select · double-click text to edit'
-                : 'Click Explode / Assemble to inspect the 5 Lightboard layers'}
-          </p>
-        </div>
-
-        {/* Calm Selected Object Card + Object List */}
-        <div className="space-y-3 rounded-xl border border-border/70 bg-muted/25 p-3.5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold tracking-wider text-muted-foreground uppercase">
-              Selected object
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!selObj}
-                onClick={() => setShowMore((v) => !v)}
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-45"
-              >
-                <span>Transform &amp; Style</span>
-                <ChevronDown className={cn('size-3.5 transition-transform', showMore && 'rotate-180')} />
-              </button>
-              {selObj && (
-                <button
-                  type="button"
-                  onClick={() => design.deleteObjectAt(design.sel)}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-red-500/35 bg-red-500/10 px-2.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/20 dark:text-red-400"
-                >
-                  <Trash2 className="size-3.5" />
-                  Delete
-                </button>
-              )}
+            <div className="grid gap-2">
+              <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                <span className="flex justify-between"><span>Size</span><span className="tabular-nums">{Math.round(selObj.size)}%</span></span>
+                <input type="range" min={1} max={100} value={selObj.size} onChange={(e) => design.updateSelected({ size: Number(e.target.value) }, false)} className="accent-brand" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                <span className="flex justify-between"><span>Rotation</span><span className="tabular-nums">{Math.round(selObj.rot)}°</span></span>
+                <input type="range" min={-180} max={180} value={selObj.rot} onChange={(e) => design.updateSelected({ rot: Number(e.target.value) }, false)} className="accent-brand" />
+              </label>
             </div>
           </div>
 
-          {/* Quick Inline Edit Row */}
-          {selObj ? (
-            <>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {selObj.kind === 'text' ? (
-                  <Input
-                    ref={previewInputRef}
-                    value={selObj.text}
-                    onChange={(e) => design.updateSelected({ text: e.target.value }, false)}
-                    placeholder="Type wording here…"
-                    aria-label="Edit selected text"
-                    className="h-10 bg-card text-sm sm:col-span-2 dark:bg-input/30"
-                  />
-                ) : (
-                  <div className="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3 text-muted-foreground sm:col-span-2 dark:bg-input/30">
-                    {selObj.kind === 'image' && selObj.src ? (
-                      <img src={selObj.src} alt="" className="h-6 w-8 object-contain" />
-                    ) : (
-                      <span className="size-4 rounded" style={{ backgroundColor: selObj.color }} />
-                    )}
-                    <span className="truncate font-medium text-foreground">
-                      {selObj.kind === 'image' ? selObj.text || 'Uploaded logo' : 'Rectangle shape'}
-                    </span>
-                  </div>
-                )}
+          {/* Alignment, Rotation & Exact Size */}
+          <div className="space-y-2.5 border-t border-border/60 pt-3.5">
+            <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Align &amp; Exact Size</div>
+            <div className="grid grid-cols-3 gap-1">
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2 text-[11px]" onClick={() => design.centreSelected(true, false)} title="Centre horizontally">
+                <AlignCenterHorizontal className="size-3.5" /> X
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2 text-[11px]" onClick={() => design.centreSelected(false, true)} title="Centre vertically">
+                <AlignCenterVertical className="size-3.5" /> Y
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2 text-[11px]" onClick={() => design.centreSelected(true, true)} title="Centre both">
+                <Crosshair className="size-3.5" /> Mid
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2 text-[11px]" onClick={() => design.rotateSelected(selObj.rot - 90)} title="Rotate -90°">
+                <RotateCcw className="size-3.5" /> −90°
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2 text-[11px]" onClick={() => design.rotateSelected(selObj.rot + 90)} title="Rotate +90°">
+                <RotateCw className="size-3.5" /> +90°
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2 text-[11px]" onClick={() => design.rotateSelected(0)} title="Reset angle">
+                0°
+              </Button>
+            </div>
 
-                {objectMode && raised(selObj.material) ? (
-                  <Select
-                    value={String(selObj.thickness || 5)}
-                    onValueChange={(v) => design.updateSelected({ thickness: Number(v) })}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-1">
+                <Label htmlFor="studio-w" className="text-[11px] text-muted-foreground">Width ({u})</Label>
+                <Input
+                  id="studio-w"
+                  type="number"
+                  step="any"
+                  min={0.01}
+                  value={editingW ?? (selReal ? fmt(selReal[0]) : '')}
+                  onChange={(e) => setEditingW(e.target.value)}
+                  onBlur={(e) => commitRealSize(0, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+                  className="h-8 bg-background text-xs tabular-nums dark:bg-input/30"
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="studio-h" className="text-[11px] text-muted-foreground">Height ({u})</Label>
+                <Input
+                  id="studio-h"
+                  type="number"
+                  step="any"
+                  min={0.01}
+                  value={editingH ?? (selReal ? fmt(selReal[1]) : '')}
+                  onChange={(e) => setEditingH(e.target.value)}
+                  onBlur={(e) => commitRealSize(1, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+                  className="h-8 bg-background text-xs tabular-nums dark:bg-input/30"
+                />
+              </div>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={lockRatio} onChange={(e) => setLockRatio(e.target.checked)} className="size-3.5 accent-brand" />
+              Lock aspect ratio
+            </label>
+          </div>
+        </>
+      )}
+    </div>
+  )
+
+  return (
+    <>
+      {/* 1. CLEAN INLINE PREVIEW CARD (stays light & consistent with Banner/Sticker/Board!) */}
+      <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3 sm:px-5">
+          <CardTitle className="flex items-center gap-2.5 text-[15px] font-semibold">
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-cream px-1.5 text-xs font-bold tabular-nums text-cream-foreground">
+              03
+            </span>
+            <span>Design preview</span>
+          </CardTitle>
+          <div className="flex items-center gap-1.5">
+            <div role="tablist" aria-label="Preview mode" className="inline-flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/45 p-0.5 text-xs">
+              {views.map((v) => {
+                const active = activeView === v.id
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => switchView(v.id)}
+                    className={cn(
+                      'h-7 cursor-pointer rounded-md px-2 font-medium transition-colors',
+                      active ? 'bg-brand font-semibold text-brand-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
+                    )}
                   >
-                    <SelectTrigger className="h-10 w-full bg-card text-sm data-[size=default]:h-10 dark:bg-input/30" aria-label="Object thickness">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      {OBJECT_THICKNESSES.map((t) => (
-                        <SelectItem key={t} value={String(t)}>{t} mm depth</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <div className="flex h-10 items-center justify-center rounded-lg border border-border/70 bg-muted/40 text-muted-foreground">
-                    Flat (no depth)
-                  </div>
-                )}
+                    {v.label}
+                  </button>
+                )
+              })}
+            </div>
+            <Button type="button" size="sm" className="h-8 gap-1.5 px-3 text-xs font-bold" onClick={() => setStudioOpen(true)}>
+              <PencilRuler className="size-3.5" />
+              <span>Edit Design</span>
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-3 p-3.5 sm:p-4">
+          {isLightboard && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 font-medium text-muted-foreground">Depth:</span>
+                {BOX_DEPTHS.map((d: BoxDepth) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => design.setBoxDepth(d)}
+                    className={cn(
+                      'h-6 cursor-pointer rounded-md border px-1.5 text-[11px] font-medium tabular-nums transition-colors',
+                      design.boxDepth === d
+                        ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
+                        : 'border-border/80 bg-card text-muted-foreground hover:border-brand/50 hover:text-foreground',
+                    )}
+                  >
+                    {d}″
+                  </button>
+                ))}
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
+                <Lightbulb className={cn('size-3.5', design.ledOn ? 'text-brand' : 'text-muted-foreground')} />
+                <span>{design.ledOn ? 'LED ON' : 'LED OFF'}</span>
+                <Switch size="sm" checked={design.ledOn} onCheckedChange={design.setLedOn} aria-label="Toggle LED lighting preview" />
+              </label>
+            </div>
+          )}
+
+          {/* Clickable Preview Tray (1 click launches Fullscreen Design Studio) */}
+          <div className="group relative rounded-xl border border-border/60 bg-muted/30 p-3 transition-colors hover:border-brand/60 sm:p-4">
+            <button
+              type="button"
+              onClick={() => setStudioOpen(true)}
+              className="block w-full cursor-pointer text-left outline-none"
+              aria-label="Open Design Studio"
+            >
+              <canvas
+                ref={previewArtRef}
+                className={cn('mx-auto block max-h-[260px] max-w-full rounded-md shadow-sm', activeView !== 'front' && 'hidden')}
+              />
+              <canvas
+                ref={previewAltRef}
+                width={1000}
+                height={520}
+                className={cn('mx-auto block max-h-[270px] w-full rounded-lg object-contain', activeView === 'front' && 'hidden')}
+              />
+            </button>
+
+            {activeView === 'exploded' && (
+              <div className="mt-2.5 text-center">
+                <Button type="button" size="sm" variant="outline" className="h-8 bg-card px-4 text-xs font-semibold" onClick={toggleExplode}>
+                  {design.explodeSpread > 50 ? 'Assemble Lightboard' : 'Explode Lightboard'}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Compact Footer Summary */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="truncate">
+              {fmt(spec.width)} × {fmt(spec.height)} {u} · {layerSummary}
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2.5 text-xs" onClick={onExportPng}>
+                <Download className="size-3.5" /> PNG
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2.5 text-xs font-semibold text-foreground" onClick={() => setStudioOpen(true)}>
+                <PencilRuler className="size-3.5" /> Open Studio
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Hidden shared file upload input */}
+      <input ref={uploadRef} type="file" accept="image/*" className="hidden" onChange={onUpload} />
+
+      {/* 2. FULLSCREEN FIGMA/ILLUSTRATOR-STYLE 3-PANEL DESIGN STUDIO MODAL */}
+      {studioOpen && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Signboard Design Studio"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-0 backdrop-blur-xs lg:p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setStudioOpen(false) }}
+        >
+          <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground shadow-2xl lg:h-[92vh] lg:max-w-[1680px] lg:rounded-2xl lg:border lg:border-border">
+            {/* Top Studio Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2.5 sm:px-4">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-cream px-2.5 text-xs font-bold text-cream-foreground">
+                  <PencilRuler className="size-3.5" />
+                  Design Studio
+                </span>
+                <span className="hidden text-xs font-medium text-muted-foreground sm:inline tabular-nums">
+                  {fmt(spec.width)} × {fmt(spec.height)} {u}
+                </span>
               </div>
 
-              {/* Per-object material pills (shown in object mode) */}
-              {objectMode && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-0.5 text-[11px] font-medium text-muted-foreground">Material:</span>
-                  {availMaterials.map((mat: ObjectMaterial) => {
-                    const active = selObj.material === mat
+              {/* Center Studio Tools */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2.5 text-xs" onClick={() => design.addObject('text')}>
+                  <Type className="size-3.5" /> Text
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2.5 text-xs" onClick={() => design.addObject('shape')}>
+                  <Square className="size-3.5" /> Shape
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2.5 text-xs" onClick={() => uploadRef.current?.click()}>
+                  <ImagePlus className="size-3.5" /> Logo
+                </Button>
+                <div className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
+                <Button type="button" variant="outline" size="icon" className="size-8 bg-background" disabled={!design.canUndo} onClick={design.undo} aria-label="Undo" title="Undo (Ctrl+Z)">
+                  <Undo2 className="size-3.5" />
+                </Button>
+                <Button type="button" variant="outline" size="icon" className="size-8 bg-background" disabled={!design.canRedo} onClick={design.redo} aria-label="Redo" title="Redo (Ctrl+Y)">
+                  <Redo2 className="size-3.5" />
+                </Button>
+                {activeView === 'front' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={cn('h-8 bg-background px-2.5 text-xs', showCallouts && 'border-brand/70 bg-cream text-cream-foreground')}
+                    onClick={() => setShowCallouts((v) => !v)}
+                    title="Toggle size labels on canvas"
+                  >
+                    {showCallouts ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                    <span className="hidden md:inline">Labels</span>
+                  </Button>
+                )}
+                <div className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
+                <div role="tablist" aria-label="Studio view mode" className="inline-flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/45 p-0.5 text-xs">
+                  {views.map((v) => {
+                    const active = activeView === v.id
                     return (
                       <button
-                        key={mat}
+                        key={v.id}
                         type="button"
-                        onClick={() => design.updateSelected({ material: mat })}
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => switchView(v.id)}
                         className={cn(
-                          'h-7 cursor-pointer rounded-md border px-2 text-xs font-medium transition-colors',
-                          active
-                            ? 'border-brand/70 bg-cream font-semibold text-cream-foreground'
-                            : 'border-border/80 bg-card text-muted-foreground hover:border-brand/50 hover:text-foreground',
+                          'h-7 cursor-pointer rounded-md px-2.5 font-medium transition-colors',
+                          active ? 'bg-brand font-semibold text-brand-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
-                        {mat}
+                        {v.label}
                       </button>
                     )
                   })}
                 </div>
-              )}
+              </div>
 
-              {/* Collapsible Transform & Style Drawer */}
-              {showMore && (
-                <div className="space-y-3 rounded-xl border border-border/80 bg-card p-3.5">
-                  {/* Style row: colour, font, bold, layers */}
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="grid gap-1">
-                      <Label className="text-[11px] text-muted-foreground">Colour</Label>
-                      <input
-                        type="color"
-                        value={selObj.color}
-                        onChange={(e) => design.updateSelected({ color: e.target.value }, false)}
-                        className="h-9 w-full cursor-pointer rounded-md border border-input bg-transparent p-0.5"
-                      />
-                    </div>
-                    <div className="grid gap-1 sm:col-span-2">
-                      <Label className="text-[11px] text-muted-foreground">Font</Label>
-                      <Select value={selObj.font} onValueChange={(font) => design.updateSelected({ font })} disabled={selObj.kind !== 'text'}>
-                        <SelectTrigger className="h-9 w-full bg-card text-xs data-[size=default]:h-9 dark:bg-input/30">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position="popper">
-                          {DESIGN_FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-[11px] text-muted-foreground">Weight / Layer</Label>
-                      <div className="flex gap-1">
-                        <Button
-                          type="button"
-                          variant={selObj.bold ? 'default' : 'outline'}
-                          size="icon"
-                          className="size-9"
-                          disabled={selObj.kind !== 'text'}
-                          onClick={() => design.updateSelected({ bold: !selObj.bold })}
-                          aria-label="Toggle bold"
-                          title="Bold"
-                        >
-                          <Bold className="size-4" />
-                        </Button>
-                        <Button type="button" variant="outline" size="icon" className="size-9 bg-card" onClick={() => design.moveLayer(1)} aria-label="Bring forward" title="Bring forward">
-                          <ArrowUp className="size-4" />
-                        </Button>
-                        <Button type="button" variant="outline" size="icon" className="size-9 bg-card" onClick={() => design.moveLayer(-1)} aria-label="Send backward" title="Send backward">
-                          <ArrowDown className="size-4" />
-                        </Button>
-                      </div>
-                    </div>
+              {/* Right Studio Actions */}
+              <div className="flex items-center gap-1.5">
+                <Button type="button" variant="outline" size="sm" className="h-8 bg-background px-2.5 text-xs" onClick={onExportPng}>
+                  <Download className="size-3.5" />
+                  <span className="hidden sm:inline">Export PNG</span>
+                </Button>
+                <Button type="button" size="sm" className="h-8 gap-1 px-3.5 text-xs font-bold" onClick={() => setStudioOpen(false)}>
+                  <Check className="size-3.5" /> Done
+                </Button>
+              </div>
+            </div>
+
+            {/* 3-Panel Figma/Illustrator Workspace */}
+            <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[240px_1fr_300px]">
+              {/* Desktop Left Panel: Board & Layers */}
+              <aside className="hidden min-h-0 overflow-y-auto border-r border-border bg-card lg:block">
+                {layersPanel}
+              </aside>
+
+              {/* Center Canvas Stage */}
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-auto bg-muted/35 p-4 lg:p-6">
+                {activeView === 'front' && (
+                  <div className="mb-2.5 rounded-full border border-border/70 bg-card/90 px-3 py-1 text-xs font-semibold text-cream-foreground shadow-2xs">
+                    WIDTH: {fmt(spec.width)} {u} · HEIGHT: {fmt(spec.height)} {u}
                   </div>
+                )}
 
-                  {/* Sliders: Size & Rotation */}
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                      <span className="flex justify-between"><span>Size</span><span className="tabular-nums">{Math.round(selObj.size)}%</span></span>
-                      <input
-                        type="range"
-                        min={1}
-                        max={100}
-                        value={selObj.size}
-                        onChange={(e) => design.updateSelected({ size: Number(e.target.value) }, false)}
-                        className="accent-brand"
-                      />
-                    </label>
-                    <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                      <span className="flex justify-between"><span>Rotation</span><span className="tabular-nums">{Math.round(selObj.rot)}°</span></span>
-                      <input
-                        type="range"
-                        min={-180}
-                        max={180}
-                        value={selObj.rot}
-                        onChange={(e) => design.updateSelected({ rot: Number(e.target.value) }, false)}
-                        className="accent-brand"
-                      />
-                    </label>
-                  </div>
-
-                  {/* Alignment & Rotation Quick Buttons */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2 text-xs" onClick={() => design.centreSelected(true, false)} title="Centre horizontally">
-                      <AlignCenterHorizontal className="size-3.5" /> X
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2 text-xs" onClick={() => design.centreSelected(false, true)} title="Centre vertically">
-                      <AlignCenterVertical className="size-3.5" /> Y
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2 text-xs" onClick={() => design.centreSelected(true, true)} title="Centre both">
-                      <Crosshair className="size-3.5" /> Center
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2 text-xs" onClick={() => design.rotateSelected(selObj.rot - 90)} title="Rotate -90°">
-                      <RotateCcw className="size-3.5" /> −90°
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2 text-xs" onClick={() => design.rotateSelected(selObj.rot + 90)} title="Rotate +90°">
-                      <RotateCw className="size-3.5" /> +90°
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 bg-card px-2 text-xs" onClick={() => design.rotateSelected(0)} title="Reset angle">
-                      0°
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" className="ml-auto h-8 px-2 text-xs text-muted-foreground" onClick={design.resetTemplate}>
-                      Reset template
-                    </Button>
-                  </div>
-
-                  {/* Exact Real-world Width / Height + Lock Ratio */}
-                  <div className="grid grid-cols-2 gap-2.5 border-t border-border/60 pt-2.5">
-                    <div className="grid gap-1">
-                      <Label htmlFor="obj-real-w" className="text-[11px] text-muted-foreground">Object Width ({u})</Label>
-                      <Input
-                        id="obj-real-w"
-                        type="number"
-                        step="any"
-                        min={0.01}
-                        value={editingW ?? (selReal ? fmt(selReal[0]) : '')}
-                        onChange={(e) => setEditingW(e.target.value)}
-                        onBlur={(e) => commitRealSize(0, e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
-                        className="h-9 bg-card text-sm tabular-nums dark:bg-input/30"
-                      />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label htmlFor="obj-real-h" className="text-[11px] text-muted-foreground">Object Height ({u})</Label>
-                      <Input
-                        id="obj-real-h"
-                        type="number"
-                        step="any"
-                        min={0.01}
-                        value={editingH ?? (selReal ? fmt(selReal[1]) : '')}
-                        onChange={(e) => setEditingH(e.target.value)}
-                        onBlur={(e) => commitRealSize(1, e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
-                        className="h-9 bg-card text-sm tabular-nums dark:bg-input/30"
-                      />
-                    </div>
-                    <label className="col-span-2 inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                      <input type="checkbox" checked={lockRatio} onChange={(e) => setLockRatio(e.target.checked)} className="size-3.5 accent-brand" />
-                      Lock aspect ratio
-                    </label>
+                <div className={cn('flex w-full items-center justify-center gap-3', activeView !== 'front' && 'hidden')}>
+                  <canvas
+                    ref={studioArtRef}
+                    onPointerDown={onFrontDown}
+                    onPointerMove={onFrontMove}
+                    onPointerUp={onFrontUp}
+                    onPointerCancel={onFrontUp}
+                    onDoubleClick={focusWording}
+                    style={{ cursor: frontCursor }}
+                    className="block max-h-[38vh] max-w-full touch-none rounded-lg shadow-xl lg:max-h-[70vh]"
+                  />
+                  <div className="hidden shrink-0 rounded-md bg-cream px-1.5 py-2.5 text-xs font-bold text-cream-foreground [writing-mode:vertical-rl] sm:block">
+                    H: {fmt(spec.height)} {u}
                   </div>
                 </div>
-              )}
-            </>
-          ) : (
-            <div className="flex items-center justify-between rounded-lg border border-dashed border-border px-3 py-2.5 text-muted-foreground">
-              <span>No object selected — click an object on the board or add one above.</span>
-              <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={design.resetTemplate}>
-                Reset template
-              </Button>
-            </div>
-          )}
 
-          {/* Object Measurements List with per-row ✕ Delete */}
-          <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/80 bg-card">
-            {design.objects.length === 0 ? (
-              <div className="px-3 py-3 text-center text-muted-foreground">
-                Board is empty — click <b>+ Text</b>, <b>+ Shape</b>, or <b>Logo</b> above.
+                <div className={cn('relative w-full max-w-4xl', activeView === 'front' && 'hidden')}>
+                  <canvas
+                    ref={studioAltRef}
+                    width={1000}
+                    height={520}
+                    onClick={onThreeClick}
+                    onDoubleClick={focusWording}
+                    className={cn('mx-auto block max-h-[38vh] w-full rounded-xl object-contain shadow-lg lg:max-h-[54vh]', activeView === 'three' ? 'cursor-pointer' : 'cursor-default')}
+                  />
+                  {activeView === 'three' && (
+                    <div className="absolute top-3 right-3 flex items-center gap-1 rounded-lg border border-border/80 bg-card/90 p-1 text-xs shadow-sm backdrop-blur">
+                      <button type="button" onClick={() => design.setZoom(design.zoom.scale / 1.25)} aria-label="Zoom out" className="grid size-7 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-red-500/15 hover:text-red-500">
+                        <Minus className="size-3.5" />
+                      </button>
+                      <span className="min-w-11 text-center font-medium tabular-nums">{Math.round(design.zoom.scale * 100)}%</span>
+                      <button type="button" onClick={() => design.setZoom(design.zoom.scale * 1.25)} aria-label="Zoom in" className="grid size-7 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-emerald-500/15 hover:text-emerald-500">
+                        <Plus className="size-3.5" />
+                      </button>
+                      <button type="button" onClick={() => design.setZoom(1)} className="cursor-pointer rounded px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground">
+                        Reset
+                      </button>
+                    </div>
+                  )}
+
+                  {activeView === 'three' && (
+                    <div className="mt-3 space-y-1">
+                      <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Side profile</div>
+                      <canvas ref={studioSideRef} width={1000} height={240} className="block max-h-[150px] w-full rounded-xl object-contain" />
+                    </div>
+                  )}
+
+                  {activeView === 'exploded' && (
+                    <div className="mt-4 text-center">
+                      <Button type="button" className="h-10 px-6 font-bold" onClick={toggleExplode}>
+                        {design.explodeSpread > 50 ? 'Assemble Lightboard' : 'Explode Lightboard'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <p className="mt-3 text-center text-xs text-muted-foreground">
+                  {activeView === 'front'
+                    ? 'Drag to move (snaps to center) · corners to resize · yellow knob to rotate · double-click text to edit'
+                    : activeView === 'three'
+                      ? 'Scroll wheel to zoom · click object to select · double-click text to edit'
+                      : 'Click Explode / Assemble to inspect all 5 Lightboard layers'}
+                </p>
               </div>
-            ) : (
-              design.objects.map((o, i) => {
-                const b = measured.bounds[i]
-                const real = b ? objectRealSize({ ...o, bounds: b }, measured.cw, measured.ch, spec.width, spec.height) : null
-                const name = o.kind === 'text' ? o.text || '(empty text)' : o.kind === 'image' ? o.text || 'Logo / Image' : 'Shape'
-                const active = i === design.sel
-                return (
-                  <div
-                    key={i}
+
+              {/* Desktop Right Panel: Always-visible Properties Inspector */}
+              <aside className="hidden min-h-0 overflow-y-auto border-l border-border bg-card lg:block">
+                {propertiesPanel}
+              </aside>
+
+              {/* Mobile Bottom Drawer Tabs (Properties | Layers) */}
+              <div className="flex max-h-[46vh] flex-col border-t border-border bg-card lg:hidden">
+                <div className="grid grid-cols-2 border-b border-border/60 bg-muted/35 p-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setMobileTab('properties')}
                     className={cn(
-                      'flex items-center justify-between gap-2 px-3 py-2 transition-colors',
-                      active ? 'bg-cream/80 font-medium text-foreground dark:bg-cream' : 'text-muted-foreground hover:bg-muted/40',
+                      'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold',
+                      mobileTab === 'properties' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground',
                     )}
                   >
-                    <button
-                      type="button"
-                      onClick={() => design.setSel(i)}
-                      className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-left"
-                    >
-                      <span className="truncate text-foreground">{i + 1}. {name}</span>
-                      <span className="shrink-0 text-[11px] tabular-nums opacity-85">
-                        {real ? `${fmt(real[0])} × ${fmt(real[1])} ${u}` : '—'}
-                        {objectMode ? ` · ${o.material}${raised(o.material) ? ` · ${o.thickness || 5}mm` : ''}` : ''}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => design.deleteObjectAt(i)}
-                      aria-label={`Delete ${name}`}
-                      title={`Delete ${name}`}
-                      className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                )
-              })
-            )}
+                    <SlidersHorizontal className="size-3.5" /> Properties
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileTab('layers')}
+                    className={cn(
+                      'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold',
+                      mobileTab === 'layers' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground',
+                    )}
+                  >
+                    <Layers className="size-3.5" /> Layers ({design.objects.length})
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  {mobileTab === 'properties' ? propertiesPanel : layersPanel}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }

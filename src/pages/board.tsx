@@ -101,7 +101,7 @@ export default function BoardPage() {
       total={<TotalCard total={r.priced ? r.total : null} perPiece={r.perPiece} pending={pending}
         formula={`${r.billable.toFixed(2)} sqft × ${money(r.rate ?? 0)}/sqft`} notices={notices} actions={actions} />}
       actions={actions}
-      form={<>
+      form={
         <Section n="01" title="Specification">
           <ChoiceField label="Material" value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIAL_LABELS} cols={2} className="col-span-2" />
           <ChoiceField label="Thickness" value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((t) => [String(t), `${t} mm`]))} cols="auto" className="col-span-2" />
@@ -112,11 +112,13 @@ export default function BoardPage() {
           <NumberField id="gap" label="Cutting gap" value={gap} onChange={setGap} step={0.25} suffix="in" presets={[0, 0.25, 0.5]} className="col-span-2" />
           <ChoiceField label="Orientation" value={rotation} onChange={setRotation} options={ROTATIONS} cols={3} className="col-span-2" />
         </Section>
+      }
+      pricing={
         <Section n="02" title="Pricing">
           <RateField rate={boardRate} label={`${MATERIALS[material]} ${thickness}mm rate`} className="col-span-2" />
           {fin === 'uv' && <RateField rate={uvRate} label="UV printed sticker rate" className="col-span-2" />}
         </Section>
-      </>}
+      }
       visuals={r.fits ? <>
         <Stats items={[
           ['Pieces / board', r.perBoard],

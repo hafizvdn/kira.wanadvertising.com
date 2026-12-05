@@ -96,7 +96,7 @@ export default function StickerPage() {
         formula={`48″ × ${r.layout?.length.toFixed(2)}″ = ${r.area.toFixed(2)} sqft × ${money(r.rate ?? 0)}`}
         notices={[r.minApplied && 'Minimum charge applied', r.rotatedUsed && 'Rotated 90°'].filter(Boolean) as string[]} actions={actions} />}
       actions={actions}
-      form={<>
+      form={
         <Section n="01" title="Specification">
           <ChoiceField label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} cols={2} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} units={['in', 'cm', 'mm']} sizePresets={STICKER_PRESETS} />
@@ -105,11 +105,13 @@ export default function StickerPage() {
           <NumberField id="margin" label="Extra margin" value={margin} onChange={setMargin} step={5} suffix="mm" presets={[0, 5, 10]} />
           <ChoiceField label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} cols={3} className="col-span-2" />
         </Section>
+      }
+      pricing={
         <Section n="02" title="Pricing">
           {rateField}
           <RateField rate={minimum} label="Minimum charge" suffix="RM" className="col-span-2" />
         </Section>
-      </>}
+      }
       visuals={r.valid ? <>
         <Stats items={[
           ['Pcs / row', r.layout!.cols],

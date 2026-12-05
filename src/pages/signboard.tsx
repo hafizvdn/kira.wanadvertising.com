@@ -14,6 +14,7 @@ import {
 } from '@/lib/pricing/signboard'
 import type { QuoteLine } from '@/lib/quote'
 import { money } from '@/lib/units'
+import { cn } from '@/lib/utils'
 
 const SIGNBOARD_PRESETS: readonly SizePreset[] = [
   { label: '8×2 ft', w: 8, h: 2, unit: 'ft' },
@@ -34,6 +35,7 @@ const BASE_LABELS: Record<StandardBase, string> = {
 }
 
 export default function SignboardPage() {
+  const [panelTab, setPanelTab] = useState<'spec' | 'pricing'>('spec')
   const [type, setType] = useState<SignboardType>('standard')
   const [stdBase, setStdBase] = useState<StandardBase>('direct')
   const [stdFinish, setStdFinish] = useState<StandardFinish>('plain')
@@ -92,9 +94,9 @@ export default function SignboardPage() {
 
   const activePkgRate = pkgRate.value ?? DEFAULT_LIGHTBOX_UV_RATE
   const formula = r.packageUV
-    ? `${r.areaEach.toFixed(2)} sqft × ${money(activePkgRate)} (frame & lighting incl.)${finishVal > 0 ? ` + ${money(finishVal)}` : ''} × ${q}${installVal > 0 ? ` + install ${money(installVal)}` : ''}`
+    ? `${r.areaEach.toFixed(2)} sqft × ${money(activePkgRate)} (frame & lighting incl.)${finishVal > 0 ? ` + ${money(finishVal)}` : ''}${q > 1 ? ` × ${q}` : ''}${installVal > 0 ? ` + install ${money(installVal)}` : ''}`
     : r.direct
-      ? `Direct Wall (base RM 0) + finish ${money(finishVal)} + light ${money(lightVal)} × ${q}${installVal > 0 ? ` + install ${money(installVal)}` : ''}`
+      ? `Direct Wall (base RM 0) + finish ${money(finishVal)} + light ${money(lightVal)}${q > 1 ? ` × ${q}` : ''}${installVal > 0 ? ` + install ${money(installVal)}` : ''}`
       : `${r.areaEach.toFixed(2)} sqft × ${money(baseRate.value ?? 0)} + frame ${money(frameVal)} + finish ${money(finishVal)} + light ${money(lightVal)}${q > 1 ? ` × ${q}` : ''}${installVal > 0 ? ` + install ${money(installVal)}` : ''}`
 
   const notices = [
@@ -129,12 +131,13 @@ export default function SignboardPage() {
         ? 'Wall mount'
         : 'Flat board'
 
+  const needsRate = r.valid && !r.priced
+
   return (
     <CalcLayout
       route="signboard"
       title="Signboard"
       subtitle="Design & price calculator with 2D, 3D, and Lightboard exploded views."
-      stickyRight={false}
       total={
         <TotalCard
           total={r.priced ? r.total : null}
@@ -148,7 +151,49 @@ export default function SignboardPage() {
       actions={actions}
       form={
         <>
-          <Section n="01" title="Specification">
+          <div
+            role="tablist"
+            aria-label="Signboard settings"
+            className="grid grid-cols-2 rounded-2xl border border-border/80 bg-card p-1.5 shadow-2xs 2xl:hidden"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panelTab === 'spec'}
+              onClick={() => setPanelTab('spec')}
+              className={cn(
+                'flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold transition-all',
+                panelTab === 'spec'
+                  ? 'bg-muted text-foreground shadow-2xs ring-1 ring-border'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-cream px-1 text-[10px] font-bold text-cream-foreground">01</span>
+              <span>Specification</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panelTab === 'pricing'}
+              onClick={() => setPanelTab('pricing')}
+              className={cn(
+                'flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold transition-all',
+                panelTab === 'pricing'
+                  ? 'bg-muted text-foreground shadow-2xs ring-1 ring-border'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-cream px-1 text-[10px] font-bold text-cream-foreground">02</span>
+              <span>Pricing</span>
+              {needsRate && <span className="size-2 rounded-full bg-amber-500" title="Enter material rate" />}
+            </button>
+          </div>
+
+          <Section
+            n="01"
+            title="Specification"
+            className={cn(panelTab !== 'spec' && 'hidden 2xl:flex')}
+          >
             <ChoiceField
               label="Signboard type"
               value={type}
@@ -223,84 +268,90 @@ export default function SignboardPage() {
             />
             <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 3, 5]} className="col-span-2" />
           </Section>
+        </>
+      }
+      pricing={
+        <Section
+          n="02"
+          title="Pricing"
+          action={needsRate ? <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"><span className="size-1.5 rounded-full bg-amber-500" />Rate needed</span> : undefined}
+          className={cn(panelTab !== 'pricing' && 'hidden 2xl:flex')}
+        >
+          {r.packageUV ? (
+            <RateField
+              rate={pkgRate}
+              label="Package rate (frame & lighting incl.)"
+              suffix="RM/sqft"
+              className="col-span-2"
+            />
+          ) : r.direct ? (
+            <div className="col-span-2 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">Direct Wall Mount:</span> base material and frame costs are excluded (RM 0).
+            </div>
+          ) : (
+            <RateField
+              rate={baseRate}
+              label={`${ALL_SIGNBOARD_BASES[base]} rate`}
+              suffix="RM/sqft"
+              className="col-span-2"
+            />
+          )}
 
-          <Section n="02" title="Pricing">
-            {r.packageUV ? (
-              <RateField
-                rate={pkgRate}
-                label="Package rate (frame & lighting incl.)"
-                suffix="RM/sqft"
-                className="col-span-2"
-              />
-            ) : r.direct ? (
-              <div className="col-span-2 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Direct Wall Mount:</span> base material and frame costs are excluded (RM 0).
-              </div>
-            ) : (
-              <RateField
-                rate={baseRate}
-                label={`${ALL_SIGNBOARD_BASES[base]} rate`}
-                suffix="RM/sqft"
-                className="col-span-2"
-              />
-            )}
-
-            {!r.packageUV && !r.direct && (
-              <NumberField
-                id="frame"
-                label="Frame cost / unit"
-                value={frameCost}
-                onChange={setFrameCost}
-                step={25}
-                suffix="RM"
-                presets={[0, 50, 100, 200]}
-                className="col-span-2"
-              />
-            )}
-
+          {!r.packageUV && !r.direct && (
             <NumberField
-              id="finish-cost"
-              label={r.packageUV ? 'Additional object cost / unit' : 'Content / finishing / unit'}
-              value={finishCost}
-              onChange={setFinishCost}
+              id="frame"
+              label="Frame / unit"
+              value={frameCost}
+              onChange={setFrameCost}
               step={25}
               suffix="RM"
-              presets={[0, 50, 100, 200]}
+              presets={[0, 50, 100]}
               className="col-span-2"
             />
+          )}
 
-            {!r.packageUV && (
-              <NumberField
-                id="light-cost"
-                label="Lighting / unit"
-                value={lightCost}
-                onChange={setLightCost}
-                step={25}
-                suffix="RM"
-                presets={[0, 100, 200, 350]}
-                className="col-span-2"
-              />
-            )}
-
+          {!r.packageUV && (
             <NumberField
-              id="install"
-              label="Installation (total)"
-              value={install}
-              onChange={setInstall}
-              step={50}
+              id="light-cost"
+              label="Lighting / unit"
+              value={lightCost}
+              onChange={setLightCost}
+              step={25}
               suffix="RM"
-              presets={[0, 150, 300, 500]}
+              presets={[0, 100, 200]}
               className="col-span-2"
             />
+          )}
 
-            <RateField
-              rate={minimum}
-              label="Minimum charge / unit"
-              suffix="RM"
-              className="col-span-2"
-            />
-          </Section>
-        </>
+          <NumberField
+            id="finish-cost"
+            label={r.packageUV ? 'Additional object cost / unit' : 'Content / finishing / unit'}
+            value={finishCost}
+            onChange={setFinishCost}
+            step={25}
+            suffix="RM"
+            presets={[0, 50, 100, 200]}
+            className="col-span-2"
+          />
+
+          <NumberField
+            id="install"
+            label="Installation (total)"
+            value={install}
+            onChange={setInstall}
+            step={50}
+            suffix="RM"
+            presets={[0, 150, 300, 500]}
+            className="col-span-2"
+          />
+
+          <RateField
+            rate={minimum}
+            label="Minimum charge / unit"
+            suffix="RM"
+            className="col-span-2"
+          />
+        </Section>
       }
       visuals={
         <>
@@ -308,8 +359,8 @@ export default function SignboardPage() {
             <Stats
               items={[
                 ['Area / unit', `${r.areaEach.toFixed(2)} sqft`],
-                ['Unit price', r.priced ? money(r.unitPrice) : '—'],
                 ['Total area', `${r.areaTotal.toFixed(2)} sqft`],
+                ['Unit price', r.priced ? money(r.unitPrice) : '—'],
                 ['Depth / frame', depthStat],
               ]}
             />
