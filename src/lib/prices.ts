@@ -1,0 +1,110 @@
+import defaults from './defaults.json'
+
+export type Prices = Record<string, number | null>
+
+const CACHE_KEY = 'wan-prices-v1'
+const OVERRIDE_KEY = 'wan-rate-overrides-v1'
+export const PRICES_URL: string = import.meta.env.VITE_PRICES_URL ?? ''
+
+export const DEFAULT_PRICES: Prices = Object.fromEntries(
+  Object.entries(defaults).filter(([k]) => !k.startsWith('_')) as [string, number | null][],
+)
+
+export interface PriceState {
+  prices: Prices
+  source: 'sheet' | 'cache' | 'defaults'
+  updatedAt: number | null
+  error?: string
+}
+
+const toNum = (v: unknown): number | null => {
+  if (v === null || v === undefined) return null
+  const s = String(v).replace(/RM/i, '').replace(/,/g, '').trim()
+  if (s === '' || s === '-') return null
+  const n = Number(s)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Minimal CSV parser (handles quoted fields). */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = [], cell = '', q = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++ }
+      else if (c === '"') q = false
+      else cell += c
+    } else if (c === '"') q = true
+    else if (c === ',') { row.push(cell); cell = '' }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++
+      row.push(cell); rows.push(row); row = []; cell = ''
+    } else cell += c
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row) }
+  return rows
+}
+
+/**
+ * Accepts either:
+ *  - CSV / table rows with header `calculator,key,label,rate,...` (or `key,rate`)
+ *  - JSON from Apps Script: `{ "sticker.white": 6, ... }` or `[{calculator,key,rate}, ...]`
+ */
+export function parsePrices(body: string): Prices {
+  const out: Prices = {}
+  const trimmed = body.trim()
+  const fromRows = (rows: Record<string, unknown>[]) => {
+    for (const r of rows) {
+      const lower = Object.fromEntries(Object.entries(r).map(([k, v]) => [k.trim().toLowerCase(), v]))
+      const key = String(lower.key ?? '').trim()
+      if (!key) continue
+      const cal = String(lower.calculator ?? '').trim().toLowerCase()
+      const full = cal && !key.startsWith(cal + '.') ? `${cal}.${key}` : key
+      out[full] = toNum(lower.rate ?? lower.value)
+    }
+  }
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const data = JSON.parse(trimmed)
+    if (Array.isArray(data)) fromRows(data)
+    else if (Array.isArray(data.rows)) fromRows(data.rows)
+    else for (const [k, v] of Object.entries(data)) out[k] = toNum(v)
+    return out
+  }
+  const [header, ...rest] = parseCsv(trimmed)
+  const cols = header.map((h) => h.trim().toLowerCase())
+  fromRows(rest.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]]))))
+  return out
+}
+
+export function loadCached(): PriceState {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')
+    if (c?.prices) return { prices: { ...DEFAULT_PRICES, ...c.prices }, source: 'cache', updatedAt: c.updatedAt }
+  } catch { /* ignore */ }
+  return { prices: DEFAULT_PRICES, source: 'defaults', updatedAt: null }
+}
+
+export async function fetchPrices(url = PRICES_URL): Promise<PriceState> {
+  if (!url) return { ...loadCached(), error: 'No price sheet connected (VITE_PRICES_URL not set)' }
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const prices = parsePrices(await res.text())
+    const updatedAt = Date.now()
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ prices, updatedAt })) } catch { /* ignore */ }
+    return { prices: { ...DEFAULT_PRICES, ...prices }, source: 'sheet', updatedAt }
+  } catch (e) {
+    return { ...loadCached(), error: 'Could not reach price sheet: ' + (e as Error).message }
+  }
+}
+
+export const priceKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+
+/** Staff overrides remembered per device (like v1.4 board rates). */
+export function loadOverrides(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(OVERRIDE_KEY) ?? '{}') } catch { return {} }
+}
+export function saveOverrides(o: Record<string, string>) {
+  try { localStorage.setItem(OVERRIDE_KEY, JSON.stringify(o)) } catch { /* ignore */ }
+}

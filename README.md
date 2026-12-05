@@ -1,0 +1,54 @@
+# WAN ADVERTISING — Price Calculator
+
+Staff price calculator for **calculator.wanadvertising.com**: Banner, Sticker, Board and Signboard (draft).
+
+Stack: Vite + React + TypeScript + Tailwind CSS v4 + shadcn/ui. Static site, no server.
+
+## Develop
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # pricing tests
+npm run build    # outputs dist/
+```
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `src/lib/pricing/*.ts` | Pricing and layout maths (pure functions, tested in `tests/`) |
+| `src/lib/defaults.json` | Fallback prices used when the price sheet can't be reached |
+| `src/lib/prices.ts` | Loads prices from the Google Sheet and caches them on the device |
+| `src/lib/quote.ts` | Quotation text, WhatsApp link, **company details (`COMPANY`)** |
+| `src/pages/*.tsx` | One page per calculator, plus the printable quotation |
+| `src/components/ui/` | shadcn/ui components |
+
+## Prices from Google Sheet
+
+1. Create a Google Sheet with a tab named **Prices**, and import `docs/prices-template.csv` into it.
+   Columns: `calculator | key | label | rate | note`. Leave `rate` empty when there's no fixed price yet; staff will type it in.
+2. Pick **one** way to connect it:
+   - **Apps Script (recommended, sheet stays private):** Extensions → Apps Script, paste `docs/apps-script.gs`,
+     then Deploy → Web app (Execute as *Me*, access *Anyone*). Copy the `/exec` URL.
+   - **Publish CSV:** File → Share → Publish to web → the *Prices* tab → CSV. Copy the URL.
+3. Set `VITE_PRICES_URL` to that URL (`.env.local` for dev; Cloudflare Pages → Settings → Environment variables for production), then redeploy.
+
+The app loads prices on start and when you tap ⟳. If it can't reach the sheet, it uses the last prices it saved, then `defaults.json`.
+Staff can **override** any rate with the switch next to it. Overrides are remembered on that device.
+
+## Deploy (Cloudflare Pages)
+
+1. Cloudflare dashboard → Workers & Pages → Create → Pages → connect this GitHub repo.
+2. Build command `npm run build`, output directory `dist`, env var `VITE_PRICES_URL`.
+3. Custom domains → add `calculator.wanadvertising.com`. If the domain's DNS is elsewhere, add a
+   `CNAME calculator → <project>.pages.dev` record.
+4. Optional, staff only: Zero Trust → Access → add an application for the subdomain and allow staff emails (free up to 50 users).
+
+Every push to `main` deploys automatically.
+
+## Still to do
+
+- Signboard pricing rules (the current calculator is a draft: area × rate + lighting, minimum, installation, transport).
+- Real rates for Banner, Board, Mirrorkote, Vinyl, Reverse UV, Plotting and cutting.
+- Logo and company details in `src/lib/quote.ts`.

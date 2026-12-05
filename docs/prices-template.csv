@@ -1,0 +1,27 @@
+calculator,key,label,rate,note
+banner,tarpaulin,Tarpaulin (RM/sqft),,fill in
+banner,bunting,Bunting (RM/sqft),,fill in
+banner,mesh,Mesh Banner (RM/sqft),,fill in
+banner,minimum,Minimum charge per piece (RM),0,
+banner,finish.eyelet,Eyelet charge per piece (RM),0,
+banner,finish.rope,Rope charge per piece (RM),0,
+banner,finish.pole_pocket,Pole pocket charge per piece (RM),0,
+sticker,white,White sticker (RM/sqft),6,
+sticker,white_short,White sticker short run (RM/sqft),7,used when roll length <= short_run_max_in
+sticker,short_run_max_in,Short run max length (inch),12,
+sticker,transparent,Transparent sticker (RM/sqft),6,
+sticker,mirror,Mirrorkote sticker (RM/sqft),,not set
+sticker,vinyl,Vinyl sticker (RM/sqft),,not set
+sticker,minimum,Minimum charge (RM),0,
+board,uv,UV printed sticker on board (RM/sqft),6,
+board,acrylic.3,Acrylic 3mm (RM/sqft),,key = board.<acrylic|high_impact|pvc|acp>.<2-10>
+board,pvc.5,PVC 5mm (RM/sqft),,example
+signboard,lightbox,Lightbox 1-side (RM/sqft),,draft
+signboard,lightbox2,Lightbox 2-side (RM/sqft),,draft
+signboard,boxup,3D box-up letters (RM/sqft),,draft
+signboard,acp,ACP signboard + frame (RM/sqft),,draft
+signboard,plain,Flat signboard (RM/sqft),,draft
+signboard,light.led,LED module lighting (RM/sqft),,draft
+signboard,light.spot,Spotlight lighting (RM/sqft),,draft
+signboard,minimum,Minimum charge (RM),0,draft
+quote,validity_days,Quotation validity (days),14,

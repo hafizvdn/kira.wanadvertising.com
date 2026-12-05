@@ -1,0 +1,32 @@
+{
+  "_comment": "Offline fallback prices. The live values come from the Google Sheet (see README). null = staff enters the rate.",
+  "banner.tarpaulin": null,
+  "banner.bunting": null,
+  "banner.mesh": null,
+  "banner.minimum": 0,
+  "banner.finish.eyelet": 0,
+  "banner.finish.rope": 0,
+  "banner.finish.pole_pocket": 0,
+
+  "sticker.white": 6,
+  "sticker.white_short": 7,
+  "sticker.short_run_max_in": 12,
+  "sticker.transparent": 6,
+  "sticker.mirror": null,
+  "sticker.vinyl": null,
+  "sticker.minimum": 0,
+
+  "board.uv": 6,
+  "board.acrylic.3": null,
+
+  "signboard.lightbox": null,
+  "signboard.lightbox2": null,
+  "signboard.boxup": null,
+  "signboard.acp": null,
+  "signboard.plain": null,
+  "signboard.light.led": null,
+  "signboard.light.spot": null,
+  "signboard.minimum": 0,
+
+  "quote.validity_days": 14
+}

@@ -1,0 +1,78 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { fetchPrices, loadCached, loadOverrides, saveOverrides, type PriceState } from './prices'
+
+interface Ctx extends PriceState {
+  loading: boolean
+  refresh: () => Promise<void>
+  overrides: Record<string, string>
+  setOverride: (key: string, value: string | undefined) => void
+}
+
+const PriceContext = createContext<Ctx | null>(null)
+
+export function PricesProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<PriceState>(loadCached)
+  const [loading, setLoading] = useState(false)
+  const [overrides, setOverrides] = useState<Record<string, string>>(loadOverrides)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setState(await fetchPrices())
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  const setOverride = useCallback((key: string, value: string | undefined) => {
+    setOverrides((o) => {
+      const n = { ...o }
+      if (value === undefined) delete n[key]
+      else n[key] = value
+      saveOverrides(n)
+      return n
+    })
+  }, [])
+
+  const value = useMemo(() => ({ ...state, loading, refresh, overrides, setOverride }), [state, loading, refresh, overrides, setOverride])
+  return <PriceContext.Provider value={value}>{children}</PriceContext.Provider>
+}
+
+export function usePrices() {
+  const c = useContext(PriceContext)
+  if (!c) throw new Error('usePrices outside PricesProvider')
+  return c
+}
+
+export interface Rate {
+  key: string
+  sheet: number | null
+  text: string
+  value: number | null
+  overridden: boolean
+  editable: boolean
+  setText: (t: string) => void
+  setOverridden: (on: boolean) => void
+}
+
+/** A rate that comes from the sheet but can be overridden by staff (remembered on this device). */
+export function useRate(key: string): Rate {
+  const { prices, overrides, setOverride } = usePrices()
+  const sheet = prices[key] ?? null
+  const ov = overrides[key]
+  const overridden = ov !== undefined && sheet !== null
+  const editable = sheet === null || overridden
+  const text = ov ?? (sheet === null ? '' : String(sheet))
+  const n = text.trim() === '' ? NaN : Number(text)
+  return {
+    key, sheet, text, overridden, editable,
+    value: editable ? (Number.isFinite(n) && n >= 0 ? n : null) : sheet,
+    setText: (t) => setOverride(key, t),
+    setOverridden: (on) => setOverride(key, on ? String(sheet ?? '') : undefined),
+  }
+}
+
+/** Number from the sheet with a fallback, e.g. thresholds. */
+export function usePrice(key: string, fallback: number): number {
+  const { prices } = usePrices()
+  return prices[key] ?? fallback
+}
