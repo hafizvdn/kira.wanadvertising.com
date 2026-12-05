@@ -10,12 +10,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
-  ADMIN_CATEGORIES, adminDeleteRow, adminLogin, adminSaveRows, diffRows, loadAdminSession, parseRateInput, rowFullKey,
-  saveAdminSession, type AdminRow,
+  ADMIN_CATEGORIES, adminDeleteRow, adminList, adminLogin, adminSaveRows, diffRows, loadAdminSession, parseRateInput, rowFullKey,
+  saveAdminSession, type AdminAuth, type AdminResponse, type AdminRow,
 } from '@/lib/admin'
 import { LoginHistory } from '@/components/admin/login-history'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL } from '@/lib/prices'
+import { currentDevice } from '@/lib/staff'
 import { cn } from '@/lib/utils'
 
 interface DraftRow extends AdminRow {
@@ -42,8 +43,10 @@ export default function AdminPage() {
   const savedSession = useMemo(() => loadAdminSession(), [])
 
   const url = PRICES_URL
-  const [password, setPassword] = useState(savedSession?.password || '')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  /** Proof for admin requests after unlocking: a 12-hour token (or the password with an old script). */
+  const [auth, setAuth] = useState<AdminAuth>({})
 
   const [authed, setAuthed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -66,48 +69,47 @@ export default function AdminPage() {
   const [newNote, setNewNote] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
-  const unlock = useCallback(async (endpoint: string, pw: string, silent = false) => {
-    setBusy(true)
-    setAuthError(null)
-    const res = await adminLogin(endpoint, pw)
-    setBusy(false)
-    if (!res.ok) {
-      if (silent) {
-        saveAdminSession(null)
-        setPassword('')
-      } else {
-        setAuthError(res.error ?? 'Failed to unlock admin.')
-      }
-      return false
-    }
+  /** Shows the sheet's rows after a successful unlock / reload. */
+  const acceptRows = useCallback((res: AdminResponse) => {
     const rows = res.rows ?? []
     setOriginalRows(rows)
     setDraftRows(toDraft(rows))
     setAuthed(true)
-    saveAdminSession({ url: endpoint.trim(), password: pw })
     if (res.prices) applyPrices(res.prices, res.updatedAt)
-    return true
   }, [applyPrices])
 
-  // Auto-resume active tab session if present
+  const lockAdmin = useCallback((message: string | null = null) => {
+    saveAdminSession(null)
+    setAuth({})
+    setAuthed(false)
+    setPassword('')
+    setOriginalRows([])
+    setDraftRows([])
+    setAdding(false)
+    setConfirmDeleteId(null)
+    if (message) setAuthError(message)
+    else toast.success('Admin locked')
+  }, [])
+
+  /** True (and locks the page) when the admin session has expired. */
+  const sessionExpired = (res: AdminResponse) => {
+    if (res.code !== 'admin_session') return false
+    lockAdmin(res.error ?? 'Admin session expired. Please unlock again.')
+    return true
+  }
+
+  // Auto-resume this tab's admin session if present
   useEffect(() => {
-    if (!savedSession?.password) return
+    if (!savedSession) return
     let cancelled = false
-    adminLogin(url, savedSession.password).then((res) => {
+    adminList(url, savedSession).then((res) => {
       if (cancelled) return
-      if (!res.ok) {
-        saveAdminSession(null)
-        setPassword('')
-        return
-      }
-      const rows = res.rows ?? []
-      setOriginalRows(rows)
-      setDraftRows(toDraft(rows))
-      setAuthed(true)
-      if (res.prices) applyPrices(res.prices, res.updatedAt)
+      if (!res.ok) { saveAdminSession(null); return }
+      setAuth(savedSession.token ? { token: savedSession.token } : { password: savedSession.password })
+      acceptRows(res)
     })
     return () => { cancelled = true }
-  }, [savedSession, applyPrices, url])
+  }, [savedSession, acceptRows, url])
 
   const onLoginSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -115,27 +117,30 @@ export default function AdminPage() {
       setAuthError('Enter the admin password.')
       return
     }
-    const ok = await unlock(url, password, false)
-    if (ok) toast.success('Admin unlocked')
-  }
-
-  const lockAdmin = () => {
-    saveAdminSession(null)
-    setAuthed(false)
+    setBusy(true)
+    setAuthError(null)
+    const res = await adminLogin(url, password, currentDevice())
+    setBusy(false)
+    if (!res.ok) { setAuthError(res.error ?? 'Failed to unlock admin.'); return }
+    const next: AdminAuth = res.token ? { token: res.token } : { password }
+    setAuth(next)
+    saveAdminSession({ url, ...next })
     setPassword('')
-    setOriginalRows([])
-    setDraftRows([])
-    setAdding(false)
-    setConfirmDeleteId(null)
-    toast.success('Admin locked')
+    acceptRows(res)
+    toast.success('Admin unlocked')
   }
 
   const reloadSheet = async () => {
-    const ok = await unlock(url, password, false)
-    if (ok) {
-      setReloadKey((k) => k + 1)
-      toast.success('Reloaded latest rates from Google Sheet')
+    setBusy(true)
+    const res = await adminList(url, auth)
+    setBusy(false)
+    if (!res.ok) {
+      if (!sessionExpired(res)) toast.error(res.error ?? 'Failed to reload')
+      return
     }
+    acceptRows(res)
+    setReloadKey((k) => k + 1)
+    toast.success('Reloaded latest rates from Google Sheet')
   }
 
   const updateRow = (id: string, patch: Partial<DraftRow>) => {
@@ -190,8 +195,9 @@ export default function AdminPage() {
     }
     if (changedRows.length === 0) return
     setSaving(true)
-    const res = await adminSaveRows(url, password, changedRows)
+    const res = await adminSaveRows(url, auth, changedRows)
     setSaving(false)
+    if (sessionExpired(res)) return
     if (!res.ok) {
       toast.error(res.error ?? 'Failed to save rates')
       return
@@ -248,9 +254,10 @@ export default function AdminPage() {
       return
     }
     setDeletingId(id)
-    const res = await adminDeleteRow(url, password, row.calculator, row.key)
+    const res = await adminDeleteRow(url, auth, row.calculator, row.key)
     setDeletingId(null)
     setConfirmDeleteId(null)
+    if (sessionExpired(res)) return
     if (!res.ok) {
       toast.error(res.error ?? 'Failed to delete row')
       return
@@ -350,7 +357,7 @@ export default function AdminPage() {
             <Plus className="size-4" />
             Add Rate
           </Button>
-          <Button variant="outline" className="h-10 bg-card text-destructive hover:text-destructive" onClick={lockAdmin}>
+          <Button variant="outline" className="h-10 bg-card text-destructive hover:text-destructive" onClick={() => lockAdmin()}>
             <LogOut className="size-4" />
             Lock
           </Button>
@@ -546,7 +553,7 @@ export default function AdminPage() {
         </div>
       </Card>
 
-      <LoginHistory url={url} password={password} reloadKey={reloadKey} />
+      <LoginHistory url={url} auth={auth} reloadKey={reloadKey} onSessionExpired={lockAdmin} />
 
       {overrideEntries.length > 0 && (
         <Card className="mt-6 gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">

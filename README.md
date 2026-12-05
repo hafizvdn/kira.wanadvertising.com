@@ -46,8 +46,11 @@ Staff can **override** any rate with the switch next to it. Overrides are rememb
 ### Staff login
 
 - The whole app is behind a staff password. Google Apps Script checks it (`STAFF_PASSWORD`), so the price sheet link returns nothing without it.
-- Each device stays logged in for 30 days; **Log out** is in the footer.
-- To lock everyone out (e.g. a staff member leaves), change `STAFF_PASSWORD` in Script Properties. Devices are asked for the new password the next time they load prices.
+- Each device stays logged in for 30 days with its own random login token (the password is not stored on the device). **Log out** is in the footer.
+- **Brute-force protection:** after 10 wrong passwords within 15 minutes, password logins pause for 15 minutes (staff and admin are counted separately). Devices that are already logged in keep working. During a lockout, attempts are not logged, so the history can't be flooded.
+- Use a **strong** `STAFF_PASSWORD` and `ADMIN_PASSWORD`: 4 random words or 14+ characters (e.g. `kopi-banner-harimau-77`), never a single word or `wan2024`.
+- To log out one person or everyone: **Admin → Staff Logins → Logged-in devices**. To lock everyone out for good (e.g. a staff member leaves), change `STAFF_PASSWORD` in Script Properties. That also logs out every device.
+- The Admin page unlocks with `ADMIN_PASSWORD` and then uses a 12-hour admin token.
 - The `ADMIN_PASSWORD` also works as a staff password.
 - Staff type their **name** when logging in. Every attempt (success or wrong password) is added to a **Logins** tab in the sheet (Time | Name | Result | Device). The tab is created on the first login and keeps the newest 5000 rows. You can view it on the **Admin page → Staff Logins** (who's using it, recent activity, and a warning about wrong-password attempts).
 - Limits: the name is typed by the user (not verified), no IP address is recorded, and a device that stays logged in for 30 days is only logged again when it logs in next time.

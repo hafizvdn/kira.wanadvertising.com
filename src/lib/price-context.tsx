@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { currentDevice, loadStaffName } from './staff'
+import type { StaffCred } from './staff'
 import { cachePrices, fetchPrices, loadCached, loadOverrides, saveOverrides, type Prices, type PriceState } from './prices'
 
 interface Ctx extends PriceState {
@@ -13,10 +13,10 @@ interface Ctx extends PriceState {
 
 const PriceContext = createContext<Ctx | null>(null)
 
-export function PricesProvider({ children, staffKey, onAuthFailed }: {
+export function PricesProvider({ children, cred, onAuthFailed }: {
   children: ReactNode
-  /** Staff password sent to the price sheet. */
-  staffKey: string
+  /** This device's login, sent to the price sheet. */
+  cred: StaffCred
   /** Called when the sheet rejects the password (e.g. it was changed). */
   onAuthFailed: (message: string) => void
 }) {
@@ -26,11 +26,11 @@ export function PricesProvider({ children, staffKey, onAuthFailed }: {
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    const next = await fetchPrices(undefined, staffKey, { name: loadStaffName(), device: currentDevice() })
+    const next = await fetchPrices(undefined, cred)
     setLoading(false)
     if (next.authFailed) { onAuthFailed(next.error ?? 'Please log in again.'); return }
     setState(next)
-  }, [staffKey, onAuthFailed])
+  }, [cred, onAuthFailed])
 
   useEffect(() => { void refresh() }, [refresh])
 

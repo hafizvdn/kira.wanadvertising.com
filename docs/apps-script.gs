@@ -112,7 +112,8 @@ function verifyStaff(key) {
   }
   const admin = getConfiguredPassword();
   const k = key ? String(key) : '';
-  if (k && (secureEquals(k, staff) || (admin && secureEquals(k, admin)))) return { ok: true };
+  if (k && secureEquals(k, staff)) return { ok: true, fp: fingerprint(staff) };
+  if (k && admin && secureEquals(k, admin)) return { ok: true, fp: fingerprint(admin) };
   return { ok: false, code: 'staff_auth', error: 'Incorrect staff password.' };
 }
 
@@ -126,8 +127,16 @@ function logText(v, max) {
   return t;
 }
 
+const RESULT = {
+  OK: '✅ Success',
+  FAIL: '❌ Wrong password',
+  ADMIN_OK: '🔑 Admin login',
+  ADMIN_FAIL: '❌ Wrong admin password',
+  LOCKED: '🚫 Locked 15 min',
+};
+
 /** Appends one row to the "Logins" tab (created on first use): Time | Name | Result | Device. */
-function logLogin(name, ok, device) {
+function logLogin(name, result, device) {
   try {
     const ss = SpreadsheetApp.getActive();
     let log = ss.getSheetByName(LOG_SHEET_NAME);
@@ -137,12 +146,120 @@ function logLogin(name, ok, device) {
       log.setFrozenRows(1);
       log.getRange('A:A').setNumberFormat('d mmm yyyy hh:mm');
     }
-    log.appendRow([new Date(), logText(name, 60) || '(no name)', ok ? '✅ Success' : '❌ Wrong password', logText(device, 120)]);
+    log.appendRow([new Date(), logText(name, 60) || '(no name)', result, logText(device, 120)]);
     const extra = log.getLastRow() - 1 - LOG_MAX_ROWS;
     if (extra > 0) log.deleteRows(2, extra); // keep the newest LOG_MAX_ROWS entries
   } catch (err) {
     // Logging must never block prices.
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Brute-force protection + per-device login tokens
+ * ------------------------------------------------------------------ */
+const MAX_FAILS = 10;                       // wrong passwords allowed ...
+const FAIL_WINDOW_SEC = 15 * 60;            // ... within 15 minutes, then
+const LOCK_SEC = 15 * 60;                   // password logins pause for 15 minutes
+const STAFF_TOKEN_DAYS = 30;
+const ADMIN_TOKEN_HOURS = 12;
+const MAX_TOKENS = 300;
+
+function sha256(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+/** Short hash of a password: tokens stop working when the password they were issued with changes. */
+function fingerprint(pw) { return sha256('fp|' + pw).slice(0, 16); }
+
+/** Milliseconds left on a lockout for 'staff' or 'admin' (0 = not locked). */
+function lockedFor(bucket) {
+  const until = Number(CacheService.getScriptCache().get('lock_' + bucket) || 0);
+  return Math.max(0, until - Date.now());
+}
+function lockedResponse(bucket) {
+  const min = Math.max(1, Math.ceil(lockedFor(bucket) / 60000));
+  return { ok: false, code: 'locked', error: 'Too many wrong passwords. Login is paused for ' + min + ' more minute' + (min === 1 ? '' : 's') + '.' };
+}
+/** Counts a wrong password; after MAX_FAILS the bucket is locked and one "Locked" row is logged. */
+function recordFailure(bucket, name, device) {
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('fail_' + bucket) || 0) + 1;
+  logLogin(name, bucket === 'admin' ? RESULT.ADMIN_FAIL : RESULT.FAIL, device);
+  if (n >= MAX_FAILS) {
+    cache.put('lock_' + bucket, String(Date.now() + LOCK_SEC * 1000), LOCK_SEC);
+    cache.remove('fail_' + bucket);
+    logLogin(bucket === 'admin' ? 'Admin page' : 'Staff login', RESULT.LOCKED, MAX_FAILS + ' wrong passwords');
+  } else {
+    cache.put('fail_' + bucket, String(n), FAIL_WINDOW_SEC);
+  }
+}
+
+function newToken() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+/** Stores a token (only its hash) in Script Properties and returns { token, expires }. */
+function issueToken(role, name, device, fp, ttlMs) {
+  const props = PropertiesService.getScriptProperties();
+  const token = newToken();
+  const now = Date.now();
+  const rec = { role: role, name: logText(name, 60), device: logText(device, 120), fp: fp, created: now, expires: now + ttlMs };
+  props.setProperty('tok_' + sha256(token), JSON.stringify(rec));
+  cleanupTokens(props);
+  return { token: token, expires: rec.expires };
+}
+function allTokens(props) {
+  const all = props.getProperties();
+  const out = [];
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('tok_') !== 0) return;
+    try { const r = JSON.parse(all[k]); r.key = k; out.push(r); } catch (e) { out.push({ key: k, expires: 0 }); }
+  });
+  return out;
+}
+/** Removes expired tokens, tokens of changed passwords, and the oldest ones over MAX_TOKENS. */
+function cleanupTokens(props) {
+  const now = Date.now();
+  const valid = [];
+  allTokens(props).forEach(function (r) {
+    if (!(r.expires > now) || !fpValid(r)) props.deleteProperty(r.key); else valid.push(r);
+  });
+  valid.sort(function (a, b) { return a.created - b.created; });
+  while (valid.length > MAX_TOKENS) props.deleteProperty(valid.shift().key);
+}
+function fpValid(rec) {
+  const admin = getConfiguredPassword();
+  if (rec.role === 'admin') return !!admin && rec.fp === fingerprint(admin);
+  const staff = getStaffPassword();
+  return (!!staff && rec.fp === fingerprint(staff)) || (!!admin && rec.fp === fingerprint(admin));
+}
+/** The token's record if it is valid for this role, else null. */
+function checkToken(token, role) {
+  if (!token || typeof token !== 'string' || token.length < 32) return null;
+  const raw = PropertiesService.getScriptProperties().getProperty('tok_' + sha256(token));
+  if (!raw) return null;
+  try {
+    const rec = JSON.parse(raw);
+    if (rec.role !== role || !(rec.expires > Date.now()) || !fpValid(rec)) return null;
+    return rec;
+  } catch (e) { return null; }
+}
+/** Logged-in staff devices for the Admin page (id = short hash, never the token). */
+function listSessions() {
+  const now = Date.now();
+  return allTokens(PropertiesService.getScriptProperties())
+    .filter(function (r) { return r.role === 'staff' && r.expires > now && fpValid(r); })
+    .sort(function (a, b) { return b.created - a.created; })
+    .map(function (r) { return { id: r.key.slice(4, 20), name: r.name, device: r.device, created: r.created, expires: r.expires }; });
+}
+/** Logs out one staff device (id) or all staff devices (all = true). Returns how many were removed. */
+function revokeSessions(id, all) {
+  const props = PropertiesService.getScriptProperties();
+  let n = 0;
+  allTokens(props).forEach(function (r) {
+    if (r.role !== 'staff') return;
+    if (all || (id && r.key.slice(4, 20) === String(id))) { props.deleteProperty(r.key); n++; }
+  });
+  return n;
 }
 
 /** Newest-first login entries for the Admin page: [{ time, name, ok, device }]. */
@@ -156,24 +273,38 @@ function readLogins(limit) {
   const values = log.getRange(last - count + 1, 1, count, 4).getValues();
   return values.reverse().map(function (r) {
     const t = r[0] instanceof Date ? r[0].getTime() : Date.parse(r[0]) || 0;
-    return { time: t, name: String(r[1] || ''), ok: String(r[2] || '').indexOf('✅') === 0, device: String(r[3] || '') };
+    const result = String(r[2] || '');
+    return { time: t, name: String(r[1] || ''), ok: result.indexOf('✅') === 0 || result.indexOf('🔑') === 0, result: result, device: String(r[3] || '') };
   });
 }
 
 /**
- * Read endpoint for the calculators: GET ?key=<staff password>[&name=&device=&login=1]
- * Returns a flat { "sticker.white": 6, ... } map, or { ok: false, code, error } without a valid key.
- * Login attempts (login=1) and every wrong password are written to the "Logins" tab.
+ * Read endpoint for the calculators (GET):
+ *   ?login=1&key=<staff password>&name=&device=  -> { ok, token, expires, prices }   (logged in "Logins")
+ *   ?token=<token>                               -> { "sticker.white": 6, ... }
+ * Wrong passwords are logged and counted; after 10 in 15 minutes password logins pause for 15 minutes.
+ * Devices that are already logged in (token) keep working during a lockout.
  */
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
+    if (p.token) {
+      if (!checkToken(p.token, 'staff')) {
+        return jsonOut({ ok: false, code: 'token_invalid', error: 'You were logged out (session expired, password changed or logged out by admin). Please log in again.' });
+      }
+      return jsonOut(rowsToPricesMap(readAllRows(getSheet())));
+    }
+    if (p.login !== '1') return jsonOut({ ok: false, code: 'login_required', error: 'Please log in again.' });
+
+    if (lockedFor('staff')) return jsonOut(lockedResponse('staff'));
     const auth = verifyStaff(p.key);
-    if (p.login === '1' || (!auth.ok && auth.code === 'staff_auth')) logLogin(p.name, auth.ok, p.device);
-    if (!auth.ok) return jsonOut(auth);
-    const sheet = getSheet();
-    const list = readAllRows(sheet);
-    return jsonOut(rowsToPricesMap(list));
+    if (!auth.ok) {
+      if (auth.code === 'staff_auth') recordFailure('staff', p.name, p.device);
+      return jsonOut(auth);
+    }
+    const t = issueToken('staff', p.name, p.device, auth.fp, STAFF_TOKEN_DAYS * 86400000);
+    logLogin(p.name, RESULT.OK, p.device);
+    return jsonOut({ ok: true, token: t.token, expires: t.expires, prices: rowsToPricesMap(readAllRows(getSheet())) });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err.message || err) });
   }
@@ -181,25 +312,53 @@ function doGet(e) {
 
 /**
  * Authenticated admin endpoint (accepts text/plain JSON body to avoid CORS preflight).
+ * Auth: { password } (only with action "login"; returns an admin token) or { token } for everything else.
  * Actions:
- *   - { action: "login", password }
+ *   - { action: "login", password, device? }  -> rows + token (valid 12 h)
+ *   - { action: "list" }
  *   - { action: "save",  password, rows: [{ calculator, key, label, rate, note }] }
  *   - { action: "delete", password, calculator, key }
- *   - { action: "logins", password, limit? }   (staff login history, newest first)
+ *   - { action: "logins", limit? }             (staff login history, newest first)
+ *   - { action: "sessions" }                   (logged-in staff devices)
+ *   - { action: "revoke", id? , all? }         (log out one / all staff devices)
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : {};
-    const auth = verifyPassword(body.password);
-    if (!auth.ok) return jsonOut(auth);
-
     const action = String(body.action || 'login').toLowerCase();
+    let issued = null;
+    if (body.token) {
+      if (!checkToken(body.token, 'admin')) {
+        return jsonOut({ ok: false, code: 'admin_session', error: 'Admin session expired. Please unlock again.' });
+      }
+    } else {
+      if (action !== 'login') return jsonOut({ ok: false, code: 'admin_session', error: 'Please unlock the Admin page again.' });
+      if (lockedFor('admin')) return jsonOut(lockedResponse('admin'));
+      const auth = verifyPassword(body.password);
+      if (!auth.ok) {
+        if (getConfiguredPassword()) recordFailure('admin', 'Admin page', body.device);
+        return jsonOut(auth);
+      }
+      issued = issueToken('admin', 'Admin', body.device, fingerprint(getConfiguredPassword()), ADMIN_TOKEN_HOURS * 3600000);
+      logLogin('Admin', RESULT.ADMIN_OK, body.device);
+    }
+
     const sheet = getSheet();
 
     if (action === 'login' || action === 'list') {
       const list = readAllRows(sheet);
-      return jsonOut({ ok: true, rows: list, prices: rowsToPricesMap(list), updatedAt: Date.now() });
+      const out = { ok: true, rows: list, prices: rowsToPricesMap(list), updatedAt: Date.now() };
+      if (issued) { out.token = issued.token; out.expires = issued.expires; }
+      return jsonOut(out);
+    }
+
+    if (action === 'sessions') {
+      return jsonOut({ ok: true, sessions: listSessions() });
+    }
+
+    if (action === 'revoke') {
+      return jsonOut({ ok: true, removed: revokeSessions(body.id, body.all === true), sessions: listSessions() });
     }
 
     if (action === 'logins') {

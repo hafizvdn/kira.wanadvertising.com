@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useState } from 'react'
 import { AppHeader } from '@/components/app-header'
 import { PricesProvider } from '@/lib/price-context'
 import { useRoute } from '@/lib/router'
-import { clearStaff, loadStaffKey, loadStaffName, saveStaffKey } from '@/lib/staff'
+import { clearStaff, loadStaffCred, loadStaffName, saveStaffCred, type StaffCred } from '@/lib/staff'
 import Home from '@/pages/home'
 import StaffLogin from '@/pages/staff-login'
 
@@ -17,22 +17,27 @@ const pages = {
 
 export default function App() {
   const route = useRoute()
-  const [staffKey, setStaffKey] = useState<string | null>(loadStaffKey)
+  const [cred, setCred] = useState<StaffCred | null>(loadStaffCred)
   const [loginMessage, setLoginMessage] = useState<string | null>(null)
   const logout = useCallback((message: string | null = null) => {
     clearStaff()
     setLoginMessage(message)
-    setStaffKey(null)
+    setCred(null)
   }, [])
   const onAuthFailed = useCallback((message: string) => logout(message), [logout])
 
-  if (!staffKey) {
-    return <StaffLogin message={loginMessage} onSuccess={(key, name) => { saveStaffKey(key, name); setLoginMessage(null); setStaffKey(key) }} />
+  if (!cred) {
+    return (
+      <StaffLogin
+        message={loginMessage}
+        onSuccess={(c, name, expires) => { saveStaffCred(c, name, expires); setLoginMessage(null); setCred(c) }}
+      />
+    )
   }
 
   const Page = route === 'home' ? Home : pages[route]
   return (
-    <PricesProvider staffKey={staffKey} onAuthFailed={onAuthFailed}>
+    <PricesProvider cred={cred} onAuthFailed={onAuthFailed}>
       <div className="flex min-h-dvh flex-col">
         <AppHeader back={route !== 'home'} activeRoute={route} />
         <div className="flex-1">

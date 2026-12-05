@@ -4,11 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { fetchPrices } from '@/lib/prices'
-import { currentDevice, loadStaffName, STAFF_SESSION_DAYS } from '@/lib/staff'
+import { staffLogin } from '@/lib/prices'
+import { currentDevice, loadStaffName, STAFF_SESSION_DAYS, type StaffCred } from '@/lib/staff'
 
 /** Full-screen staff login shown before the calculators. The password is checked by the Google Apps Script. */
-export default function StaffLogin({ onSuccess, message }: { onSuccess: (key: string, name: string) => void; message?: string | null }) {
+export default function StaffLogin({ onSuccess, message }: { onSuccess: (cred: StaffCred, name: string, expires?: number) => void; message?: string | null }) {
   const [name, setName] = useState(loadStaffName)
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
@@ -23,10 +23,10 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (key: st
     if (!pw) { setError('Enter the staff password.'); return }
     setBusy(true)
     setError(null)
-    const res = await fetchPrices(undefined, pw, { name: who, device: currentDevice(), login: true })
+    const res = await staffLogin(undefined, pw, { name: who, device: currentDevice() })
     setBusy(false)
-    if (res.source === 'sheet') onSuccess(pw, who)
-    else setError(res.authFailed ? res.error ?? 'Incorrect staff password.' : 'Could not reach the price sheet. Check your internet and try again.')
+    if (res.ok) onSuccess(res.cred, who, res.expires)
+    else setError(res.error)
   }
 
   return (

@@ -1,3 +1,4 @@
+import type { StaffCred } from './staff'
 import defaults from './defaults.json'
 
 export type Prices = Record<string, number | null>
@@ -105,32 +106,64 @@ export interface StaffInfo {
   name?: string
   /** Short device label, e.g. "iPhone · Safari". */
   device?: string
-  /** True for a login attempt: the sheet writes it to the Logins tab. */
-  login?: boolean
 }
 
-/** Loads prices from the sheet. The Apps Script only answers with the staff password (`?key=`). */
-export async function fetchPrices(url = PRICES_URL, staffKey = '', info: StaffInfo = {}): Promise<PriceState> {
+/** Sheet answers that mean "this device is not logged in (any more)". */
+const AUTH_CODES = new Set(['staff_auth', 'staff_not_set', 'token_invalid', 'login_required'])
+
+/** Loads prices with this device's login token (or, with an old Apps Script, the staff password). */
+export async function fetchPrices(url = PRICES_URL, cred: StaffCred | null = null): Promise<PriceState> {
   if (!url) return { ...loadCached(), error: 'No price sheet connected (VITE_PRICES_URL not set)' }
   try {
     const u = new URL(url)
-    if (staffKey) u.searchParams.set('key', staffKey)
-    if (info.name) u.searchParams.set('name', info.name)
-    if (info.device) u.searchParams.set('device', info.device)
-    if (info.login) u.searchParams.set('login', '1')
+    if (cred) u.searchParams.set(cred.kind === 'token' ? 'token' : 'key', cred.value)
     const res = await fetch(u.toString(), { cache: 'no-store' })
     if (!res.ok) throw new Error('HTTP ' + res.status)
     const text = await res.text()
     if (text.trim().startsWith('{')) {
       const data = JSON.parse(text)
       if (data && data.ok === false) {
-        const auth = data.code === 'staff_auth' || data.code === 'staff_not_set'
-        return { ...loadCached(), authFailed: auth, error: String(data.error || 'Price sheet error') }
+        return { ...loadCached(), authFailed: AUTH_CODES.has(data.code), error: String(data.error || 'Price sheet error') }
       }
     }
     return cachePrices(parsePrices(text))
   } catch (e) {
     return { ...loadCached(), error: 'Could not reach price sheet: ' + (e as Error).message }
+  }
+}
+
+export type StaffLoginResult =
+  | { ok: true; cred: StaffCred; expires?: number }
+  | { ok: false; error: string; locked?: boolean; offline?: boolean }
+
+/**
+ * Staff login: the Apps Script checks the password (with a lockout after repeated wrong guesses),
+ * logs it in the "Logins" tab and returns a per-device token plus the prices.
+ */
+export async function staffLogin(url = PRICES_URL, password: string, info: StaffInfo = {}): Promise<StaffLoginResult> {
+  if (!url) return { ok: false, error: 'No price sheet connected (VITE_PRICES_URL not set)' }
+  try {
+    const u = new URL(url)
+    u.searchParams.set('login', '1')
+    u.searchParams.set('key', password)
+    if (info.name) u.searchParams.set('name', info.name)
+    if (info.device) u.searchParams.set('device', info.device)
+    const res = await fetch(u.toString(), { cache: 'no-store' })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const text = await res.text()
+    const data = text.trim().startsWith('{') ? JSON.parse(text) : null
+    if (data && data.ok === false) {
+      return { ok: false, error: String(data.error || 'Incorrect staff password.'), locked: data.code === 'locked' }
+    }
+    if (data && data.ok === true && typeof data.token === 'string' && data.token) {
+      cachePrices(parsePrices(JSON.stringify(data.prices ?? {})))
+      return { ok: true, cred: { kind: 'token', value: data.token }, expires: Number(data.expires) || undefined }
+    }
+    // Old Apps Script (no tokens yet): it answered with the prices themselves.
+    cachePrices(parsePrices(text))
+    return { ok: true, cred: { kind: 'key', value: password } }
+  } catch (e) {
+    return { ok: false, offline: true, error: 'Could not reach the price sheet. Check your internet and try again. (' + (e as Error).message + ')' }
   }
 }
 
