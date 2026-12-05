@@ -7,6 +7,20 @@
     <meta name="theme-color" content="#ffcc08" />
     <meta name="robots" content="noindex, nofollow" />
     <title>WAN ADVERTISING | Price Calculator</title>
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem('wan-theme')
+          const dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+          if (dark) {
+            document.documentElement.classList.add('dark')
+            document.documentElement.style.colorScheme = 'dark'
+            const m = document.querySelector('meta[name="theme-color"]')
+            if (m) m.setAttribute('content', '#1d1c19')
+          }
+        } catch {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

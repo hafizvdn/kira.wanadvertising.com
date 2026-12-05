@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { CALCULATORS } from '@/lib/calculators'
 import { usePrices } from '@/lib/price-context'
@@ -6,25 +7,59 @@ import { usePrices } from '@/lib/price-context'
 export default function Home() {
   const { prices } = usePrices()
   return (
-    <main className="mx-auto max-w-3xl px-4 pt-6 pb-12 sm:pt-10">
-      <h1 className="text-center text-2xl font-extrabold tracking-tight sm:text-3xl">PRICE CALCULATOR</h1>
-      <p className="mt-1 mb-6 text-center text-sm text-muted-foreground">Pick a product to start a quotation</p>
-      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4">
+    <main className="mx-auto max-w-4xl px-4 pt-8 pb-16 sm:px-6 sm:pt-14">
+      <div className="mb-8 text-center sm:mb-10">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase shadow-2xs">
+          <span className="size-1.5 rounded-full bg-brand" />
+          Quick Quotation Workspace
+        </div>
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Price Calculator</h1>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground sm:text-base">
+          Choose a product category to calculate sizing, nesting layout, and customer-ready quotations.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
         {CALCULATORS.map((c) => {
           const from = prices[c.rateKey]
+          const isDraft = c.id === 'signboard'
           return (
-            <a key={c.id} href={'#/' + c.id} className="group rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-              <Card className="h-full gap-0 overflow-hidden py-0 transition group-hover:-translate-y-0.5 group-hover:shadow-md group-active:translate-y-0">
-                <div className="flex flex-1 flex-col items-center px-3 pt-6 pb-4 text-center">
-                  <div className="grid size-14 place-items-center rounded-2xl bg-cream text-brand-ink ring-1 ring-brand/40">
-                    <c.icon className="size-7" strokeWidth={1.6} />
+            <a
+              key={c.id}
+              href={'#/' + c.id}
+              className="group rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+            >
+              <Card className="relative h-full gap-0 overflow-hidden border border-border/80 bg-card p-0 shadow-2xs ring-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-brand/70 group-hover:shadow-md group-active:translate-y-0">
+                <div className="flex flex-1 flex-col p-5 sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="grid size-12 place-items-center rounded-xl bg-cream text-cream-foreground ring-1 ring-brand/40 transition-transform duration-200 group-hover:scale-105 dark:ring-brand/25">
+                      <c.icon className="size-6" strokeWidth={1.75} />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {isDraft && (
+                        <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">
+                          Draft
+                        </Badge>
+                      )}
+                      <span className="grid size-9 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors group-hover:border-brand group-hover:bg-brand group-hover:text-brand-foreground">
+                        <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </span>
+                    </div>
                   </div>
-                  <h2 className="mt-3 text-lg font-bold tracking-wide">{c.name.toUpperCase()}</h2>
-                  <p className="text-xs text-muted-foreground">{c.desc}</p>
-                  <p className="mt-2 text-xs font-semibold text-brand-ink">{from != null ? `from RM ${from.toFixed(2)}/sqft` : ' '}</p>
+
+                  <div className="mt-5">
+                    <h2 className="text-lg font-bold tracking-tight sm:text-xl">{c.name}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">{c.desc}</p>
+                  </div>
                 </div>
-                <div className="flex h-12 items-center justify-center gap-2 bg-brand text-xs font-bold tracking-wider group-hover:bg-[#f3c200]">
-                  OPEN <ArrowRight className="size-4" />
+
+                <div className="flex items-center justify-between border-t border-border/60 bg-muted/35 px-5 py-3 text-xs sm:px-6">
+                  <span className="font-semibold text-cream-foreground">
+                    {from != null ? `From RM ${from.toFixed(2)} / sqft` : 'Custom rate'}
+                  </span>
+                  <span className="font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
+                    Open →
+                  </span>
                 </div>
               </Card>
             </a>

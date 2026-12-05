@@ -5,38 +5,51 @@ import { CalcNav } from './calc-nav'
 
 export function Section({ n, title, children, action }: { n: string; title: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <Card className="gap-4 py-5">
-      <CardHeader className="flex flex-row items-center justify-between px-4 sm:px-5">
-        <CardTitle className="text-base font-semibold"><span className="mr-2 text-brand-ink/70">{n}</span>{title}</CardTitle>
+    <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
+      <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 px-4 py-3.5 sm:px-5">
+        <CardTitle className="flex items-center gap-2.5 text-[15px] font-semibold">
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-cream px-1.5 text-xs font-bold tabular-nums text-cream-foreground">
+            {n}
+          </span>
+          <span>{title}</span>
+        </CardTitle>
         {action}
       </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 px-4 sm:px-5">{children}</CardContent>
+      <CardContent className="grid grid-cols-2 gap-x-3.5 gap-y-4 p-4 sm:p-5">{children}</CardContent>
     </Card>
   )
 }
 
 /**
- * Mobile: nav → sticky total → form → preview/stats, actions fixed at bottom.
- * Desktop (lg): form on the left; total + preview on the right.
+ * Mobile: nav → title → sticky compact total → form → stats/preview, actions fixed at bottom.
+ * Desktop (lg): title + nav bar on top; form on left, sticky summary + stats + preview rail on right.
  */
 export function CalcLayout({ route, title, subtitle, form, total, visuals, actions }: {
   route: Route; title: string; subtitle: string; form: ReactNode; total: ReactNode; visuals: ReactNode; actions: ReactNode
 }) {
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-3 pb-32 lg:pb-12">
-      <CalcNav current={route} />
-      <div className="mt-4 mb-3 sm:mt-6">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
-      </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(340px,5fr)_7fr] lg:gap-6">
-        <div className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 pt-1 pb-2 backdrop-blur lg:static lg:col-start-2 lg:row-start-1 lg:m-0 lg:bg-transparent lg:p-0">
-          {total}
+    <main className="mx-auto max-w-6xl px-4 pt-4 pb-32 sm:px-6 lg:pt-6 lg:pb-12">
+      <div className="mb-4 flex flex-col gap-3 lg:mb-6 lg:flex-row-reverse lg:items-end lg:justify-between lg:border-b lg:border-border/60 lg:pb-5">
+        <CalcNav current={route} />
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        <div className="grid gap-4 lg:col-start-1 lg:row-span-2 lg:row-start-1">{form}</div>
-        <div className="grid min-w-0 gap-4 lg:col-start-2 lg:row-start-2">{visuals}</div>
       </div>
-      <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+
+      <div className="sticky top-15 z-20 -mx-4 mb-4 bg-background/95 px-4 pt-1 pb-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
+        {total}
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(370px,5fr)_7fr] lg:gap-7">
+        <div className="grid gap-4">{form}</div>
+        <div className="grid min-w-0 gap-4 lg:sticky lg:top-20">
+          <div className="hidden lg:block">{total}</div>
+          {visuals}
+        </div>
+      </div>
+
+      <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden">
         {actions}
       </div>
     </main>

@@ -1,20 +1,214 @@
 /**
- * Google Apps Script: serves the "Prices" sheet as JSON for calculator.wanadvertising.com
- * Extensions → Apps Script → paste → Deploy → New deployment → Web app
- *   Execute as: Me · Who has access: Anyone
- * Copy the /exec URL into VITE_PRICES_URL.
+ * Google Apps Script: serves and updates the "Prices" sheet for calculator.wanadvertising.com
+ *
+ * SETUP:
+ * 1. Open your Google Sheet -> Extensions -> Apps Script -> paste this file.
+ * 2. Set the admin password (recommended: Script Properties so it stays out of code):
+ *      Project Settings (gear icon) -> Script Properties -> Add script property
+ *      Property: ADMIN_PASSWORD
+ *      Value:    <your-strong-password>
+ * 3. Deploy -> New deployment -> Web app
+ *      Execute as: Me
+ *      Who has access: Anyone
+ * 4. Copy the /exec URL into VITE_PRICES_URL.
+ *
+ * NOTE: Whenever you edit this script, deploy a NEW version (Deploy -> Manage deployments -> Edit -> New version).
  */
-function doGet() {
-  const sheet = SpreadsheetApp.getActive().getSheetByName('Prices');
-  const [header, ...rows] = sheet.getDataRange().getValues();
-  const col = (name) => header.map((h) => String(h).trim().toLowerCase()).indexOf(name);
-  const c = col('calculator'), k = col('key'), r = col('rate');
-  const out = {};
+
+const SHEET_NAME = 'Prices';
+
+function jsonOut(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getSheet() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error('Sheet "' + SHEET_NAME + '" not found');
+  return sheet;
+}
+
+function getHeaderMap(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (!values.length) return { header: [], rows: [], idx: {} };
+  const header = values[0].map((h) => String(h).trim().toLowerCase());
+  const idx = {
+    calculator: header.indexOf('calculator'),
+    key: header.indexOf('key'),
+    label: header.indexOf('label'),
+    rate: header.indexOf('rate'),
+    note: header.indexOf('note'),
+  };
+  return { header, rows: values.slice(1), idx };
+}
+
+function readAllRows(sheet) {
+  const { rows, idx } = getHeaderMap(sheet);
+  const list = [];
   rows.forEach((row) => {
-    const key = String(row[k]).trim();
+    const key = idx.key >= 0 ? String(row[idx.key]).trim() : '';
     if (!key) return;
-    const full = c >= 0 && row[c] ? `${String(row[c]).trim()}.${key}` : key;
-    out[full] = row[r] === '' ? null : Number(row[r]);
+    const calculator = idx.calculator >= 0 ? String(row[idx.calculator]).trim().toLowerCase() : '';
+    const label = idx.label >= 0 ? String(row[idx.label]).trim() : '';
+    const rawRate = idx.rate >= 0 ? row[idx.rate] : '';
+    const rate = rawRate === '' || rawRate === null || rawRate === undefined ? null : Number(rawRate);
+    const note = idx.note >= 0 ? String(row[idx.note]).trim() : '';
+    list.push({
+      calculator,
+      key,
+      label,
+      rate: Number.isFinite(rate) ? rate : null,
+      note,
+    });
   });
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return list;
+}
+
+function rowsToPricesMap(list) {
+  const out = {};
+  list.forEach((r) => {
+    const full = r.calculator && !r.key.startsWith(r.calculator + '.')
+      ? r.calculator + '.' + r.key
+      : r.key;
+    out[full] = r.rate;
+  });
+  return out;
+}
+
+function getConfiguredPassword() {
+  return (PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD') || '').trim();
+}
+
+function secureEquals(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  let diff = a.length ^ b.length;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+function verifyPassword(password) {
+  const expected = getConfiguredPassword();
+  if (!expected) {
+    return { ok: false, error: 'ADMIN_PASSWORD is not set in Apps Script Project Settings -> Script Properties.' };
+  }
+  if (!password || !secureEquals(String(password), expected)) {
+    return { ok: false, error: 'Incorrect password.' };
+  }
+  return { ok: true };
+}
+
+/** Public read endpoint: returns flat { "sticker.white": 6, ... } map for the calculator. */
+function doGet() {
+  try {
+    const sheet = getSheet();
+    const list = readAllRows(sheet);
+    return jsonOut(rowsToPricesMap(list));
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err.message || err) });
+  }
+}
+
+/**
+ * Authenticated admin endpoint (accepts text/plain JSON body to avoid CORS preflight).
+ * Actions:
+ *   - { action: "login", password }
+ *   - { action: "save",  password, rows: [{ calculator, key, label, rate, note }] }
+ *   - { action: "delete", password, calculator, key }
+ */
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : {};
+    const auth = verifyPassword(body.password);
+    if (!auth.ok) return jsonOut(auth);
+
+    const action = String(body.action || 'login').toLowerCase();
+    const sheet = getSheet();
+
+    if (action === 'login' || action === 'list') {
+      const list = readAllRows(sheet);
+      return jsonOut({ ok: true, rows: list, prices: rowsToPricesMap(list), updatedAt: Date.now() });
+    }
+
+    lock.waitLock(10000);
+
+    if (action === 'save') {
+      const updates = Array.isArray(body.rows) ? body.rows : [];
+      const { header, rows, idx } = getHeaderMap(sheet);
+      if (idx.key < 0 || idx.rate < 0) {
+        return jsonOut({ ok: false, error: 'Sheet must have "key" and "rate" columns in row 1.' });
+      }
+
+      const rowIndexById = {};
+      rows.forEach((row, i) => {
+        const k = String(row[idx.key]).trim();
+        if (!k) return;
+        const c = idx.calculator >= 0 ? String(row[idx.calculator]).trim().toLowerCase() : '';
+        const id = c && !k.startsWith(c + '.') ? c + '.' + k : k;
+        rowIndexById[id] = i + 2; // 1-based sheet row (header is row 1)
+      });
+
+      updates.forEach((u) => {
+        const k = String(u.key || '').trim();
+        if (!k) return;
+        const c = String(u.calculator || '').trim().toLowerCase();
+        const id = c && !k.startsWith(c + '.') ? c + '.' + k : k;
+        const rateVal = u.rate === null || u.rate === undefined || u.rate === '' ? '' : Number(u.rate);
+        if (rateVal !== '' && (!Number.isFinite(rateVal) || rateVal < 0)) return;
+
+        const existingRow = rowIndexById[id];
+        if (existingRow) {
+          sheet.getRange(existingRow, idx.rate + 1).setValue(rateVal);
+          if (idx.label >= 0 && u.label !== undefined) {
+            sheet.getRange(existingRow, idx.label + 1).setValue(String(u.label).trim());
+          }
+          if (idx.note >= 0 && u.note !== undefined) {
+            sheet.getRange(existingRow, idx.note + 1).setValue(String(u.note).trim());
+          }
+        } else {
+          const newRow = header.map(() => '');
+          if (idx.calculator >= 0) newRow[idx.calculator] = c;
+          newRow[idx.key] = k;
+          if (idx.label >= 0) newRow[idx.label] = String(u.label || '').trim();
+          newRow[idx.rate] = rateVal;
+          if (idx.note >= 0) newRow[idx.note] = String(u.note || '').trim();
+          sheet.appendRow(newRow);
+          rowIndexById[id] = sheet.getLastRow();
+        }
+      });
+
+      const list = readAllRows(sheet);
+      return jsonOut({ ok: true, rows: list, prices: rowsToPricesMap(list), updatedAt: Date.now() });
+    }
+
+    if (action === 'delete') {
+      const targetKey = String(body.key || '').trim();
+      const targetCalc = String(body.calculator || '').trim().toLowerCase();
+      const targetId = targetCalc && !targetKey.startsWith(targetCalc + '.')
+        ? targetCalc + '.' + targetKey
+        : targetKey;
+      const { rows, idx } = getHeaderMap(sheet);
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const k = String(rows[i][idx.key]).trim();
+        const c = idx.calculator >= 0 ? String(rows[i][idx.calculator]).trim().toLowerCase() : '';
+        const id = c && !k.startsWith(c + '.') ? c + '.' + k : k;
+        if (id === targetId) {
+          sheet.deleteRow(i + 2);
+          break;
+        }
+      }
+      const list = readAllRows(sheet);
+      return jsonOut({ ok: true, rows: list, prices: rowsToPricesMap(list), updatedAt: Date.now() });
+    }
+
+    return jsonOut({ ok: false, error: 'Unknown action: ' + action });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err.message || err) });
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
 }

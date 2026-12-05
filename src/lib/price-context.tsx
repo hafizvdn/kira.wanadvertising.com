@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fetchPrices, loadCached, loadOverrides, saveOverrides, type PriceState } from './prices'
+import { cachePrices, fetchPrices, loadCached, loadOverrides, saveOverrides, type Prices, type PriceState } from './prices'
 
 interface Ctx extends PriceState {
   loading: boolean
   refresh: () => Promise<void>
+  applyPrices: (prices: Prices, updatedAt?: number) => void
   overrides: Record<string, string>
   setOverride: (key: string, value: string | undefined) => void
+  clearOverrides: () => void
 }
 
 const PriceContext = createContext<Ctx | null>(null)
@@ -23,6 +25,10 @@ export function PricesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void refresh() }, [refresh])
 
+  const applyPrices = useCallback((prices: Prices, updatedAt?: number) => {
+    setState(cachePrices(prices, updatedAt))
+  }, [])
+
   const setOverride = useCallback((key: string, value: string | undefined) => {
     setOverrides((o) => {
       const n = { ...o }
@@ -33,7 +39,15 @@ export function PricesProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const value = useMemo(() => ({ ...state, loading, refresh, overrides, setOverride }), [state, loading, refresh, overrides, setOverride])
+  const clearOverrides = useCallback(() => {
+    setOverrides({})
+    saveOverrides({})
+  }, [])
+
+  const value = useMemo(
+    () => ({ ...state, loading, refresh, applyPrices, overrides, setOverride, clearOverrides }),
+    [state, loading, refresh, applyPrices, overrides, setOverride, clearOverrides],
+  )
   return <PriceContext.Provider value={value}>{children}</PriceContext.Provider>
 }
 

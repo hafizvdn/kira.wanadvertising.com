@@ -31,13 +31,21 @@ npm run build    # outputs dist/
 1. Create a Google Sheet with a tab named **Prices**, and import `docs/prices-template.csv` into it.
    Columns: `calculator | key | label | rate | note`. Leave `rate` empty when there's no fixed price yet; staff will type it in.
 2. Pick **one** way to connect it:
-   - **Apps Script (recommended, sheet stays private):** Extensions → Apps Script, paste `docs/apps-script.gs`,
-     then Deploy → Web app (Execute as *Me*, access *Anyone*). Copy the `/exec` URL.
-   - **Publish CSV:** File → Share → Publish to web → the *Prices* tab → CSV. Copy the URL.
+   - **Apps Script (recommended — private sheet + enables Admin page):**
+     1. In your sheet, open **Extensions → Apps Script** and paste `docs/apps-script.gs`.
+     2. Set the Admin password: open **Project Settings** (gear icon) → **Script Properties** → **Add script property** with Property `ADMIN_PASSWORD` and your chosen password as Value.
+     3. Click **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*) and copy the `/exec` URL.
+   - **Publish CSV (read-only, no Admin write support):** File → Share → Publish to web → the *Prices* tab → CSV. Copy the URL.
 3. Set `VITE_PRICES_URL` to that URL (`.env.local` for dev; Cloudflare Pages → Settings → Environment variables for production), then redeploy.
 
 The app loads prices on start and when you tap ⟳. If it can't reach the sheet, it uses the last prices it saved, then `defaults.json`.
 Staff can **override** any rate with the switch next to it. Overrides are remembered on that device.
+
+### Admin page (`/#/admin`)
+
+- Open `/#/admin` (or click the lock icon in the top header) and sign in with the `ADMIN_PASSWORD` configured in Apps Script Properties.
+- The password is verified server-side by Apps Script (never stored in the frontend bundle) and kept only for the current browser tab session.
+- From the Admin page you can search/filter rates by calculator, edit rates/labels/notes, add or remove price keys, sync changes directly to the Google Sheet, and clear local device overrides.
 
 ## Deploy (Cloudflare Pages)
 

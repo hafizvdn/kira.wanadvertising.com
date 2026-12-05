@@ -11,7 +11,7 @@ import { money } from '@/lib/units'
 
 const ORIENT = { auto: 'Auto (shortest roll)', normal: 'Normal', rotate: 'Rotate 90°' }
 
-function RollSvg({ r, qty }: { r: StickerResult; qty: number }) {
+function RollSvg({ r, qty, expanded }: { r: StickerResult; qty: number; expanded?: boolean }) {
   const b = r.layout
   if (!b) return null
   const s = 10, g = r.gapIn
@@ -26,24 +26,24 @@ function RollSvg({ r, qty }: { r: StickerResult; qty: number }) {
         rects.push(<rect key={row + '-' + c} x={55 + (offset + c * (b.a + g)) * s + 0.2} y={100 + row * (b.b + g) * s + 0.2}
           width={Math.max(0.1, b.a * s - 0.4)} height={Math.max(0.1, b.b * s - 0.4)} fill="#fde047" stroke="#a16207" strokeWidth=".6" />)
   return (
-    <svg viewBox={`0 0 610 ${Math.max(200, L + 150)}`} className="mx-auto block h-auto max-h-[60vh] w-full" role="img" aria-label="Roll layout">
+    <svg viewBox={`0 0 610 ${Math.max(200, L + 150)}`} className={expanded ? 'mx-auto block h-auto max-h-[75vh] w-full' : 'mx-auto block h-auto max-h-[42vh] w-full'} role="img" aria-label="Roll layout">
       <defs>
         <linearGradient id="roll" x2="0" y2="1"><stop stopColor="#9ca3af" /><stop offset=".45" stopColor="white" /><stop offset="1" stopColor="#a1a1aa" /></linearGradient>
         <pattern id="waste" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#eeeeeb" /><path d="M0 0V7" stroke="#d0d0cb" /></pattern>
         <clipPath id="clip"><rect x="55" y="100" width="480" height={L} /></clipPath>
       </defs>
-      <g stroke="#59564d" fill="none"><path d="M45 30V18M545 30V18M45 24H545" /><path d="M55 54V42M535 54V42M55 48H535" /></g>
-      <text x="295" y="15" textAnchor="middle" fontSize="14" fill="#574400">50″ ROLL</text>
-      <text x="295" y="40" textAnchor="middle" fontSize="12" fill="#574400">48″ PRINTABLE</text>
+      <g stroke="var(--muted-foreground)" fill="none"><path d="M45 30V18M545 30V18M45 24H545" /><path d="M55 54V42M535 54V42M55 48H535" /></g>
+      <text x="295" y="15" textAnchor="middle" fontSize="14" fill="var(--cream-foreground)">50″ ROLL</text>
+      <text x="295" y="40" textAnchor="middle" fontSize="12" fill="var(--cream-foreground)">48″ PRINTABLE</text>
       <rect x="45" y="100" width="500" height={L} fill="#a1a1aa" stroke="#71717a" />
       <rect x="55" y="100" width="480" height={L} fill="url(#waste)" />
       <g clipPath="url(#clip)">{rects}</g>
       <path d={`M55 100V${100 + L}M535 100V${100 + L}`} stroke="#71717a" strokeDasharray="4 3" />
       <rect x="45" y="62" width="500" height="38" fill="url(#roll)" stroke="#9ca3af" />
       <ellipse cx="545" cy="81" rx="12" ry="19" fill="#b8bdc3" stroke="#8b9299" /><ellipse cx="545" cy="81" rx="6" ry="11" fill="#53606b" />
-      <path d={`M562 100H574M568 100V${100 + L}M562 ${100 + L}H574`} stroke="#59564d" fill="none" />
-      <text x="585" y={100 + L / 2} transform={`rotate(-90 585 ${100 + L / 2})`} textAnchor="middle" fontSize="13" fill="#574400">{b.length.toFixed(2)}″</text>
-      <text x="295" y={125 + L} textAnchor="middle" fontSize="12" fill="#66635b">{L < b.length * s ? 'Roll continues…' : 'End of print layout'}</text>
+      <path d={`M562 100H574M568 100V${100 + L}M562 ${100 + L}H574`} stroke="var(--muted-foreground)" fill="none" />
+      <text x="585" y={100 + L / 2} transform={`rotate(-90 585 ${100 + L / 2})`} textAnchor="middle" fontSize="13" fill="var(--cream-foreground)">{b.length.toFixed(2)}″</text>
+      <text x="295" y={125 + L} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">{L < b.length * s ? 'Roll continues…' : 'End of print layout'}</text>
     </svg>
   )
 }
@@ -91,10 +91,10 @@ export default function StickerPage() {
         <Section n="01" title="Specification">
           <SelectField id="material" label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} units={['in', 'cm', 'mm']} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer suffix="pcs" className="col-span-2" />
+          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer suffix="pcs" />
+          <SelectField id="orient" label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} />
           <NumberField id="gap" label="Gap" value={gap} onChange={setGap} suffix="mm" />
           <NumberField id="margin" label="Extra margin" value={margin} onChange={setMargin} suffix="mm" />
-          <SelectField id="orient" label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} className="col-span-2" />
         </Section>
         <Section n="02" title="Pricing">
           {rateField}
@@ -102,9 +102,6 @@ export default function StickerPage() {
         </Section>
       </>}
       visuals={r.valid ? <>
-        <PreviewCard title="Roll layout" footer={<p className="mt-2 text-center text-xs text-muted-foreground">Normal: {fmtLen(r.normal.length)} · Rotated: {fmtLen(r.rotated.length)}</p>}>
-          <RollSvg r={r} qty={q} />
-        </PreviewCard>
         <Stats items={[
           ['Pcs / row', r.layout!.cols],
           ['Rows', r.layout!.rows],
@@ -113,6 +110,13 @@ export default function StickerPage() {
           ['Utilization', r.utilization.toFixed(1) + '%'],
           ['Rate', r.rate !== null ? money(r.rate) + '/sqft' : '—'],
         ]} />
+        <PreviewCard
+          title="Roll layout"
+          large={<RollSvg r={r} qty={q} expanded />}
+          footer={<p className="mt-2.5 text-center text-xs text-muted-foreground">Normal: {fmtLen(r.normal.length)} · Rotated: {fmtLen(r.rotated.length)}</p>}
+        >
+          <RollSvg r={r} qty={q} />
+        </PreviewCard>
       </> : null}
     />
   )

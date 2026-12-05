@@ -19,15 +19,15 @@ export default function QuotePage() {
     )
   }
   return (
-    <main className="mx-auto max-w-3xl px-3 py-4 sm:px-4 sm:py-8 print:max-w-none print:p-0">
-      <div className="no-print mb-4 flex gap-2">
-        <Button variant="outline" className="h-11 bg-white" onClick={() => history.back()}><ArrowLeft /> Back</Button>
-        <Button className="ml-auto h-11 px-5 font-semibold" onClick={() => window.print()}><Printer /> Print / Save PDF</Button>
+    <main className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8 print:max-w-none print:p-0">
+      <div className="no-print mb-5 flex items-center justify-between gap-2">
+        <Button variant="outline" className="h-10 bg-card px-4" onClick={() => history.back()}><ArrowLeft /> Back</Button>
+        <Button className="h-10 px-5 font-semibold" onClick={() => window.print()}><Printer /> Print / Save PDF</Button>
       </div>
-      <article className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-border sm:p-10 print:rounded-none print:p-0 print:shadow-none print:ring-0">
+      <article className="rounded-2xl border border-border/80 bg-card p-6 text-card-foreground shadow-sm sm:p-10 print:rounded-none print:border-0 print:bg-white print:p-0 print:text-[#242424] print:shadow-none">
         <header className="flex flex-col gap-4 border-b-4 border-brand pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="inline-block rounded-md bg-brand px-2 py-1 text-xl font-extrabold tracking-tight">{COMPANY.name}</div>
+            <div className="inline-block rounded-md bg-brand px-2 py-1 text-xl font-extrabold tracking-tight text-brand-foreground">{COMPANY.name}</div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{COMPANY.address}<br />{COMPANY.phone} · {COMPANY.web}<br />{COMPANY.ssm}</p>
           </div>
           <div className="sm:text-right">
@@ -56,7 +56,7 @@ export default function QuotePage() {
               </TableRow>
             </TableBody>
             <TableFooter>
-              <TableRow className="bg-brand hover:bg-brand">
+              <TableRow className="bg-brand text-brand-foreground hover:bg-brand">
                 <TableCell colSpan={3} className="text-right font-bold">TOTAL</TableCell>
                 <TableCell className="text-right text-lg font-extrabold tabular-nums">{money(line.total)}</TableCell>
               </TableRow>

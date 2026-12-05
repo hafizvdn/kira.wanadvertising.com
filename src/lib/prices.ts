@@ -85,15 +85,19 @@ export function loadCached(): PriceState {
   return { prices: DEFAULT_PRICES, source: 'defaults', updatedAt: null }
 }
 
+export function cachePrices(prices: Prices, updatedAt = Date.now()): PriceState {
+  const merged = { ...DEFAULT_PRICES, ...prices }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ prices: merged, updatedAt })) } catch { /* ignore */ }
+  return { prices: merged, source: 'sheet', updatedAt }
+}
+
 export async function fetchPrices(url = PRICES_URL): Promise<PriceState> {
   if (!url) return { ...loadCached(), error: 'No price sheet connected (VITE_PRICES_URL not set)' }
   try {
     const res = await fetch(url, { cache: 'no-store' })
     if (!res.ok) throw new Error('HTTP ' + res.status)
     const prices = parsePrices(await res.text())
-    const updatedAt = Date.now()
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ prices, updatedAt })) } catch { /* ignore */ }
-    return { prices: { ...DEFAULT_PRICES, ...prices }, source: 'sheet', updatedAt }
+    return cachePrices(prices)
   } catch (e) {
     return { ...loadCached(), error: 'Could not reach price sheet: ' + (e as Error).message }
   }

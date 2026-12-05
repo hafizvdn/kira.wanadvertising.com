@@ -15,13 +15,13 @@ const FINISHES = { none: 'No Finishing', eyelet: 'Eyelet', rope: 'Rope', pole_po
 type Material = keyof typeof MATERIALS
 type Finish = keyof typeof FINISHES
 
-function BannerSvg({ w, h, finish, label }: { w: number; h: number; finish: Finish; label: string }) {
+function BannerSvg({ w, h, finish, label, expanded }: { w: number; h: number; finish: Finish; label: string; expanded?: boolean }) {
   if (!(w > 0 && h > 0)) return null
   const max = 520, s = Math.min(max / w, 300 / h), W = w * s, H = h * s, x = (600 - W) / 2, y = 40
   const eyes = finish === 'eyelet' || finish === 'rope'
   const pocket = finish === 'pole_pocket'
   return (
-    <svg viewBox={`0 0 600 ${H + 90}`} className="mx-auto block h-auto max-h-[50vh] w-full" role="img" aria-label="Banner preview">
+    <svg viewBox={`0 0 600 ${H + 90}`} className={expanded ? 'mx-auto block h-auto max-h-[70vh] w-full' : 'mx-auto block h-auto max-h-[38vh] w-full'} role="img" aria-label="Banner preview">
       <rect x={x} y={y} width={W} height={H} rx="2" fill="#fff" stroke="#9ca3af" strokeWidth="1.5" />
       {pocket && <><rect x={x} y={y} width={W} height={Math.min(14, H / 6)} fill="#d4d4d8" /><rect x={x} y={y + H - Math.min(14, H / 6)} width={W} height={Math.min(14, H / 6)} fill="#d4d4d8" /></>}
       {eyes && [0.04, 0.96].flatMap((fx) => [0.08, 0.92].map((fy) => (
@@ -29,7 +29,7 @@ function BannerSvg({ w, h, finish, label }: { w: number; h: number; finish: Fini
       )))}
       {finish === 'rope' && <path d={`M${x + W * 0.04} ${y + H * 0.08} l-24 -24 M${x + W * 0.96} ${y + H * 0.08} l24 -24`} stroke="#a16207" strokeWidth="2" />}
       <text x="300" y={y + H / 2} textAnchor="middle" dominantBaseline="middle" fontSize={Math.max(12, Math.min(40, H / 4))} fontWeight="800" fill="#ffcc08" stroke="#574400" strokeWidth=".6">BANNER</text>
-      <text x="300" y={y + H + 30} textAnchor="middle" fontSize="14" fill="#66635b">{label}</text>
+      <text x="300" y={y + H + 30} textAnchor="middle" fontSize="14" fill="var(--muted-foreground)">{label}</text>
     </svg>
   )
 }
@@ -78,16 +78,20 @@ export default function BannerPage() {
         </Section>
       </>}
       visuals={r.valid ? <>
-        <PreviewCard title="Banner preview">
-          <BannerSvg w={toInches(num(dims.w), dims.unit)} h={toInches(num(dims.h), dims.unit)} finish={finish}
-            label={`${dims.w} × ${dims.h} ${dims.unit} · ${FINISHES[finish]} · schematic`} />
-        </PreviewCard>
         <Stats items={[
           ['Area / pc', r.areaEach.toFixed(2) + ' sqft'],
           ['Total area', r.areaTotal.toFixed(2) + ' sqft'],
           ['Price / pc', r.priced ? money(r.pricePerPiece) : '—'],
           ['Quantity', q],
         ]} />
+        <PreviewCard
+          title="Banner preview"
+          large={<BannerSvg expanded w={toInches(num(dims.w), dims.unit)} h={toInches(num(dims.h), dims.unit)} finish={finish}
+            label={`${dims.w} × ${dims.h} ${dims.unit} · ${FINISHES[finish]} · schematic`} />}
+        >
+          <BannerSvg w={toInches(num(dims.w), dims.unit)} h={toInches(num(dims.h), dims.unit)} finish={finish}
+            label={`${dims.w} × ${dims.h} ${dims.unit} · ${FINISHES[finish]} · schematic`} />
+        </PreviewCard>
       </> : null}
     />
   )

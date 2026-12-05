@@ -18,12 +18,12 @@ const MATERIALS = { acrylic: 'Acrylic', high_impact: 'High Impact', pvc: 'PVC Bo
 type Material = keyof typeof MATERIALS
 const ROTATIONS = { auto: 'Auto (best fit)', normal: 'Normal (0°)', rotated: 'Rotated (90°)' }
 
-function BoardSvg({ r, pieces, gap, finish, cut, uid }: { r: BoardResult; pieces: number; gap: number; finish: BoardFinish; cut: BoardCut; uid: string }) {
+function BoardSvg({ r, pieces, gap, finish, cut, uid, expanded }: { r: BoardResult; pieces: number; gap: number; finish: BoardFinish; cut: BoardCut; uid: string; expanded?: boolean }) {
   const used = sheetLayout(r, pieces, gap)
   const items = placements(r, pieces, gap)
   const marked = finish === 'uv' || finish === 'reverse' || cut !== 'none'
   return (
-    <svg viewBox="-13 -12 76 112" className="mx-auto block h-auto max-h-[60vh] w-full" role="img" aria-label="Board cutting layout">
+    <svg viewBox="-13 -12 76 112" className={expanded ? 'mx-auto block h-auto max-h-[75vh] w-full' : 'mx-auto block h-auto max-h-[42vh] w-full'} role="img" aria-label="Board cutting layout">
       <defs>
         <pattern id={'u' + uid} width="1.5" height="1.5" patternUnits="userSpaceOnUse">
           <rect width="1.5" height="1.5" fill="#ebebe7" /><path d="M0 1.5L1.5 0" stroke="#d4d4cf" strokeWidth=".16" />
@@ -40,10 +40,10 @@ function BoardSvg({ r, pieces, gap, finish, cut, uid }: { r: BoardResult; pieces
           )}
         </g>
       ))}
-      <g stroke="#777" strokeWidth=".22" fill="none">
+      <g stroke="var(--muted-foreground)" strokeWidth=".22" fill="none">
         <path d={`M0 -4H48 M0 -6V-2 M48 -6V-2 M-4 0V96 M-6 0H-2 M-6 96H-2 M52 0V${used.usedH} M50 0H54 M50 ${used.usedH}H54`} />
       </g>
-      <g fill="#333" fontSize="2.3" textAnchor="middle">
+      <g fill="var(--foreground)" fontSize="2.3" textAnchor="middle">
         <text x="24" y="-7">48″ — BOARD WIDTH</text>
         <text transform="translate(-8 48) rotate(-90)">96″ — BOARD LENGTH</text>
         <text transform={`translate(57 ${used.usedH / 2}) rotate(-90)`}>{used.usedH.toFixed(2)}″ used</text>
@@ -84,7 +84,7 @@ export default function BoardPage() {
     qty: num(qty), unitPrice: r.perPiece, total: r.total,
   } : null
   const actions = <QuoteActions line={line} />
-  const svg = (k: number, uid: string) => <BoardSvg r={r} pieces={perBoard[k] ?? 0} gap={g} finish={fin} cut={cut} uid={uid} />
+  const svg = (k: number, uid: string, expanded = false) => <BoardSvg r={r} pieces={perBoard[k] ?? 0} gap={g} finish={fin} cut={cut} uid={uid} expanded={expanded} />
 
   return (
     <CalcLayout
@@ -109,19 +109,6 @@ export default function BoardPage() {
         </Section>
       </>}
       visuals={r.fits ? <>
-        <PreviewCard
-          title="Board layout"
-          large={<div className="grid gap-6 sm:grid-cols-2">{perBoard.slice(0, 20).map((_, k) => <div key={k}><p className="mb-1 text-center text-sm font-semibold">Board {k + 1} / {r.boards}</p>{svg(k, 'L' + k)}</div>)}</div>}
-          footer={perBoard.length > 1 && (
-            <div className="mt-2 flex items-center justify-between">
-              <Button variant="outline" size="icon" className="size-11" disabled={pg === 0} onClick={() => setPage(pg - 1)} aria-label="Previous board"><ChevronLeft /></Button>
-              <span className="text-sm font-medium">Board {pg + 1} / {r.boards} · {perBoard[pg]} pcs</span>
-              <Button variant="outline" size="icon" className="size-11" disabled={pg >= perBoard.length - 1} onClick={() => setPage(pg + 1)} aria-label="Next board"><ChevronRight /></Button>
-            </div>
-          )}
-        >
-          {svg(pg, 'p')}
-        </PreviewCard>
         <Stats items={[
           ['Pieces / board', r.perBoard],
           ['Boards needed', r.boards],
@@ -132,6 +119,19 @@ export default function BoardPage() {
           ['Orientation', r.mode === 'rotated' ? 'Rotated 90°' : 'Normal'],
           ['Piece size', `${r.pieceW.toFixed(2)} × ${r.pieceH.toFixed(2)}″`],
         ]} />
+        <PreviewCard
+          title="Board layout"
+          large={<div className="grid gap-6 sm:grid-cols-2">{perBoard.slice(0, 20).map((_, k) => <div key={k}><p className="mb-1 text-center text-sm font-semibold">Board {k + 1} / {r.boards}</p>{svg(k, 'L' + k, true)}</div>)}</div>}
+          footer={perBoard.length > 1 && (
+            <div className="mt-3 flex items-center justify-between">
+              <Button variant="outline" size="icon" className="size-10" disabled={pg === 0} onClick={() => setPage(pg - 1)} aria-label="Previous board"><ChevronLeft /></Button>
+              <span className="text-sm font-medium">Board {pg + 1} / {r.boards} · {perBoard[pg]} pcs</span>
+              <Button variant="outline" size="icon" className="size-10" disabled={pg >= perBoard.length - 1} onClick={() => setPage(pg + 1)} aria-label="Next board"><ChevronRight /></Button>
+            </div>
+          )}
+        >
+          {svg(pg, 'p')}
+        </PreviewCard>
       </> : null}
     />
   )

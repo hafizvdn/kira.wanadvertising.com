@@ -44,7 +44,7 @@ export default function SignboardPage() {
         notices={r.minApplied ? ['Minimum charge applied'] : []} actions={actions} />}
       actions={actions}
       form={<>
-        <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+        <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-500/30">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>Draft: Signboard pricing rules are not final. Rates come from the price sheet (<code>signboard.*</code>) or can be entered here.</p>
         </div>
