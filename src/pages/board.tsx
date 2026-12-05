@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
-import { DimensionFields, NumberField, RateField, SelectField, num, type Dims } from '@/components/calc/fields'
+import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, type SizePreset } from '@/components/calc/fields'
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
@@ -15,8 +15,17 @@ import type { QuoteLine } from '@/lib/quote'
 import { money } from '@/lib/units'
 
 const MATERIALS = { acrylic: 'Acrylic', high_impact: 'High Impact', pvc: 'PVC Board', acp: 'ACP (Aluminium Composite)' } as const
+const MATERIAL_LABELS = { acrylic: 'Acrylic', high_impact: 'High Impact', pvc: 'PVC Board', acp: 'ACP' } as const
 type Material = keyof typeof MATERIALS
-const ROTATIONS = { auto: 'Auto (best fit)', normal: 'Normal (0°)', rotated: 'Rotated (90°)' }
+const ROTATIONS = { auto: 'Auto', normal: 'Normal 0°', rotated: 'Rotated 90°' } as const
+const BOARD_PRESETS: readonly SizePreset[] = [
+  { label: '12×18″', w: 12, h: 18, unit: 'in' },
+  { label: '18×24″', w: 18, h: 24, unit: 'in' },
+  { label: '24×36″', w: 24, h: 36, unit: 'in' },
+  { label: '48×24″', w: 48, h: 24, unit: 'in' },
+  { label: 'A4', w: 210, h: 297, unit: 'mm' },
+  { label: 'A3', w: 297, h: 420, unit: 'mm' },
+]
 
 function BoardSvg({ r, pieces, gap, finish, cut, uid, expanded }: { r: BoardResult; pieces: number; gap: number; finish: BoardFinish; cut: BoardCut; uid: string; expanded?: boolean }) {
   const used = sheetLayout(r, pieces, gap)
@@ -94,14 +103,14 @@ export default function BoardPage() {
       actions={actions}
       form={<>
         <Section n="01" title="Specification">
-          <SelectField id="material" label="Material" value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIALS} className="col-span-2" />
-          <SelectField id="thickness" label="Thickness" value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((t) => [String(t), `${t} mm`]))} />
-          <SelectField id="cut" label="Cutting" value={cut} onChange={setCut} options={BOARD_CUTS} />
-          <SelectField id="finish" label="Finishing" value={fin} onChange={setFinish} options={Object.fromEntries(finishes.map((f) => [f, BOARD_FINISHES[f]]))} className="col-span-2" />
-          <DimensionFields dims={dims} onChange={(d) => { setDims(d); setPage(0) }} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={(v) => { setQty(v); setPage(0) }} integer suffix="pcs" />
-          <NumberField id="gap" label="Cutting gap" value={gap} onChange={setGap} suffix="in" />
-          <SelectField id="rot" label="Orientation" value={rotation} onChange={setRotation} options={ROTATIONS} className="col-span-2" />
+          <ChoiceField label="Material" value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIAL_LABELS} cols={2} className="col-span-2" />
+          <ChoiceField label="Thickness" value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((t) => [String(t), `${t} mm`]))} cols="auto" className="col-span-2" />
+          <ChoiceField label="Finishing" value={fin} onChange={setFinish} options={Object.fromEntries(finishes.map((f) => [f, BOARD_FINISHES[f]]))} cols={2} className="col-span-2" />
+          <ChoiceField label="Cutting" value={cut} onChange={setCut} options={BOARD_CUTS} cols={3} className="col-span-2" />
+          <DimensionFields dims={dims} onChange={(d) => { setDims(d); setPage(0) }} sizePresets={BOARD_PRESETS} />
+          <NumberField id="qty" label="Quantity" value={qty} onChange={(v) => { setQty(v); setPage(0) }} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20, 50]} className="col-span-2" />
+          <NumberField id="gap" label="Cutting gap" value={gap} onChange={setGap} step={0.25} suffix="in" presets={[0, 0.25, 0.5]} className="col-span-2" />
+          <ChoiceField label="Orientation" value={rotation} onChange={setRotation} options={ROTATIONS} cols={3} className="col-span-2" />
         </Section>
         <Section n="02" title="Pricing">
           <RateField rate={boardRate} label={`${MATERIALS[material]} ${thickness}mm rate`} className="col-span-2" />

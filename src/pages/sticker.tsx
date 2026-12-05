@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
-import { DimensionFields, NumberField, RateField, SelectField, num, type Dims } from '@/components/calc/fields'
+import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, type SizePreset } from '@/components/calc/fields'
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
@@ -9,7 +9,16 @@ import { calcSticker, STICKER_MATERIALS, type Orientation, type StickerMaterial,
 import type { QuoteLine } from '@/lib/quote'
 import { money } from '@/lib/units'
 
-const ORIENT = { auto: 'Auto (shortest roll)', normal: 'Normal', rotate: 'Rotate 90°' }
+const ORIENT = { auto: 'Auto', normal: 'Normal', rotate: 'Rotate 90°' } as const
+const STICKER_PRESETS: readonly SizePreset[] = [
+  { label: '2×2″', w: 2, h: 2, unit: 'in' },
+  { label: '3×2″', w: 3, h: 2, unit: 'in' },
+  { label: '3×3″', w: 3, h: 3, unit: 'in' },
+  { label: '4×3″', w: 4, h: 3, unit: 'in' },
+  { label: '5×5 cm', w: 5, h: 5, unit: 'cm' },
+  { label: 'A5', w: 148, h: 210, unit: 'mm' },
+  { label: 'A4', w: 210, h: 297, unit: 'mm' },
+]
 
 function RollSvg({ r, qty, expanded }: { r: StickerResult; qty: number; expanded?: boolean }) {
   const b = r.layout
@@ -89,12 +98,12 @@ export default function StickerPage() {
       actions={actions}
       form={<>
         <Section n="01" title="Specification">
-          <SelectField id="material" label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} className="col-span-2" />
-          <DimensionFields dims={dims} onChange={setDims} units={['in', 'cm', 'mm']} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer suffix="pcs" />
-          <SelectField id="orient" label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} />
-          <NumberField id="gap" label="Gap" value={gap} onChange={setGap} suffix="mm" />
-          <NumberField id="margin" label="Extra margin" value={margin} onChange={setMargin} suffix="mm" />
+          <ChoiceField label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} cols={2} className="col-span-2" />
+          <DimensionFields dims={dims} onChange={setDims} units={['in', 'cm', 'mm']} sizePresets={STICKER_PRESETS} />
+          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} step={10} suffix="pcs" presets={[50, 100, 200, 500, 1000]} className="col-span-2" />
+          <NumberField id="gap" label="Gap" value={gap} onChange={setGap} suffix="mm" presets={[0, 2, 3, 5]} />
+          <NumberField id="margin" label="Extra margin" value={margin} onChange={setMargin} step={5} suffix="mm" presets={[0, 5, 10]} />
+          <ChoiceField label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} cols={3} className="col-span-2" />
         </Section>
         <Section n="02" title="Pricing">
           {rateField}

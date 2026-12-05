@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
-import { DimensionFields, NumberField, RateField, SelectField, num, type Dims } from '@/components/calc/fields'
+import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, type SizePreset } from '@/components/calc/fields'
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
@@ -12,6 +12,13 @@ import { money, toInches } from '@/lib/units'
 
 const MATERIALS = { tarpaulin: 'Tarpaulin', bunting: 'Bunting', mesh: 'Mesh Banner' } as const
 const FINISHES = { none: 'No Finishing', eyelet: 'Eyelet', rope: 'Rope', pole_pocket: 'Pole Pocket' } as const
+const BANNER_PRESETS: readonly SizePreset[] = [
+  { label: '2×5 ft', w: 2, h: 5, unit: 'ft' },
+  { label: '3×6 ft', w: 3, h: 6, unit: 'ft' },
+  { label: '6×2 ft', w: 6, h: 2, unit: 'ft' },
+  { label: '8×3 ft', w: 8, h: 3, unit: 'ft' },
+  { label: '10×4 ft', w: 10, h: 4, unit: 'ft' },
+]
 type Material = keyof typeof MATERIALS
 type Finish = keyof typeof FINISHES
 
@@ -66,10 +73,10 @@ export default function BannerPage() {
       actions={actions}
       form={<>
         <Section n="01" title="Specification">
-          <SelectField id="material" label="Material" value={material} onChange={setMaterial} options={MATERIALS} className="col-span-2" />
-          <DimensionFields dims={dims} onChange={setDims} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer suffix="pcs" />
-          <SelectField id="finish" label="Finishing" value={finish} onChange={setFinish} options={FINISHES} />
+          <ChoiceField label="Material" value={material} onChange={setMaterial} options={MATERIALS} cols={3} className="col-span-2" />
+          <DimensionFields dims={dims} onChange={setDims} sizePresets={BANNER_PRESETS} />
+          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20]} className="col-span-2" />
+          <ChoiceField label="Finishing" value={finish} onChange={setFinish} options={FINISHES} cols={2} className="col-span-2" />
         </Section>
         <Section n="02" title="Pricing">
           <RateField rate={rate} label={MATERIALS[material] + ' rate'} className="col-span-2" />

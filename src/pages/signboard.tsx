@@ -1,13 +1,21 @@
 import { TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
-import { DimensionFields, NumberField, RateField, SelectField, num, type Dims } from '@/components/calc/fields'
+import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, type SizePreset } from '@/components/calc/fields'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
 import { useRate } from '@/lib/price-context'
 import { calcSignboard, LIGHTING, SIGNBOARD_TYPES, type Lighting, type SignboardType } from '@/lib/pricing/signboard'
 import type { QuoteLine } from '@/lib/quote'
 import { money } from '@/lib/units'
+
+const SIGNBOARD_PRESETS: readonly SizePreset[] = [
+  { label: '8×2 ft', w: 8, h: 2, unit: 'ft' },
+  { label: '10×3 ft', w: 10, h: 3, unit: 'ft' },
+  { label: '12×3 ft', w: 12, h: 3, unit: 'ft' },
+  { label: '15×4 ft', w: 15, h: 4, unit: 'ft' },
+  { label: '20×4 ft', w: 20, h: 4, unit: 'ft' },
+]
 
 export default function SignboardPage() {
   const [type, setType] = useState<SignboardType>('lightbox')
@@ -49,17 +57,17 @@ export default function SignboardPage() {
           <p>Draft: Signboard pricing rules are not final. Rates come from the price sheet (<code>signboard.*</code>) or can be entered here.</p>
         </div>
         <Section n="01" title="Specification">
-          <SelectField id="type" label="Signboard type" value={type} onChange={setType} options={SIGNBOARD_TYPES} className="col-span-2" />
-          <SelectField id="light" label="Lighting" value={lighting} onChange={setLighting} options={LIGHTING} className="col-span-2" />
-          <DimensionFields dims={dims} onChange={setDims} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer suffix="pcs" className="col-span-2" />
+          <ChoiceField label="Signboard type" value={type} onChange={setType} options={SIGNBOARD_TYPES} cols={2} className="col-span-2" />
+          <ChoiceField label="Lighting" value={lighting} onChange={setLighting} options={LIGHTING} cols={3} className="col-span-2" />
+          <DimensionFields dims={dims} onChange={setDims} sizePresets={SIGNBOARD_PRESETS} />
+          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 3, 5]} className="col-span-2" />
         </Section>
         <Section n="02" title="Pricing">
           <RateField rate={typeRate} label={SIGNBOARD_TYPES[type] + ' rate'} className="col-span-2" />
           {lighting !== 'none' && <RateField rate={lightRate} label={LIGHTING[lighting] + ' rate'} className="col-span-2" />}
           <RateField rate={minimum} label="Minimum charge" suffix="RM" className="col-span-2" />
-          <NumberField id="install" label="Installation" value={install} onChange={setInstall} suffix="RM" />
-          <NumberField id="transport" label="Transport" value={transport} onChange={setTransport} suffix="RM" />
+          <NumberField id="install" label="Installation" value={install} onChange={setInstall} step={50} suffix="RM" presets={[0, 150, 300, 500]} className="col-span-2" />
+          <NumberField id="transport" label="Transport" value={transport} onChange={setTransport} step={50} suffix="RM" presets={[0, 50, 100, 200]} className="col-span-2" />
         </Section>
       </>}
       visuals={r.valid ? <Stats items={[

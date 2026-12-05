@@ -16,3 +16,12 @@ export const convertUnit = (value: number, from: Unit, to: Unit) =>
 
 export const money = (n: number, dp = 2) => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: dp, maximumFractionDigits: dp })
 export const sqft = (n: number) => n.toFixed(2) + ' sqft'
+
+/** Adjust a numeric input string by delta, clamped to min and free of float drift. */
+export function stepNumber(raw: string, delta: number, min = 0, integer = false): string {
+  const cur = raw.trim() === '' ? 0 : Number(raw)
+  const base = Number.isFinite(cur) ? cur : 0
+  const next = Math.max(min, base + delta)
+  const clean = integer ? Math.round(next) : Math.round(next * 10000) / 10000
+  return String(clean)
+}
