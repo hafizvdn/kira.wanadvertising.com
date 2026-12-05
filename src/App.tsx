@@ -1,8 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { AppHeader } from '@/components/app-header'
 import { PricesProvider } from '@/lib/price-context'
 import { useRoute } from '@/lib/router'
+import { clearStaff, loadStaffKey, saveStaffKey } from '@/lib/staff'
 import Home from '@/pages/home'
+import StaffLogin from '@/pages/staff-login'
 
 const pages = {
   banner: lazy(() => import('@/pages/banner')),
@@ -15,9 +17,22 @@ const pages = {
 
 export default function App() {
   const route = useRoute()
+  const [staffKey, setStaffKey] = useState<string | null>(loadStaffKey)
+  const [loginMessage, setLoginMessage] = useState<string | null>(null)
+  const logout = useCallback((message: string | null = null) => {
+    clearStaff()
+    setLoginMessage(message)
+    setStaffKey(null)
+  }, [])
+  const onAuthFailed = useCallback((message: string) => logout(message), [logout])
+
+  if (!staffKey) {
+    return <StaffLogin message={loginMessage} onSuccess={(key) => { saveStaffKey(key); setLoginMessage(null); setStaffKey(key) }} />
+  }
+
   const Page = route === 'home' ? Home : pages[route]
   return (
-    <PricesProvider>
+    <PricesProvider staffKey={staffKey} onAuthFailed={onAuthFailed}>
       <div className="flex min-h-dvh flex-col">
         <AppHeader back={route !== 'home'} activeRoute={route} />
         <div className="flex-1">
@@ -28,6 +43,8 @@ export default function App() {
         <footer className="no-print border-t border-border/60 py-5 pb-28 text-center text-xs text-muted-foreground lg:pb-6">
           <span>WAN ADVERTISING © {new Date().getFullYear()} · Internal Quotation Tool · </span>
           <a href="#/admin" className="underline-offset-4 hover:text-foreground hover:underline">Admin</a>
+          <span> · </span>
+          <button type="button" onClick={() => logout()} className="underline-offset-4 hover:text-foreground hover:underline">Log out</button>
         </footer>
       </div>
     </PricesProvider>

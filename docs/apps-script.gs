@@ -3,10 +3,9 @@
  *
  * SETUP:
  * 1. Open your Google Sheet -> Extensions -> Apps Script -> paste this file.
- * 2. Set the admin password (recommended: Script Properties so it stays out of code):
- *      Project Settings (gear icon) -> Script Properties -> Add script property
- *      Property: ADMIN_PASSWORD
- *      Value:    <your-strong-password>
+ * 2. Set the passwords in Project Settings (gear icon) -> Script Properties -> Add script property:
+ *      STAFF_PASSWORD  = password staff type to open the calculator (shared by all staff)
+ *      ADMIN_PASSWORD  = password for the Admin page (edit prices); it also works as a staff password
  * 3. Deploy -> New deployment -> Web app
  *      Execute as: Me
  *      Who has access: Anyone
@@ -101,9 +100,30 @@ function verifyPassword(password) {
   return { ok: true };
 }
 
-/** Public read endpoint: returns flat { "sticker.white": 6, ... } map for the calculator. */
-function doGet() {
+function getStaffPassword() {
+  return (PropertiesService.getScriptProperties().getProperty('STAFF_PASSWORD') || '').trim();
+}
+
+/** Staff login: the STAFF_PASSWORD (or the ADMIN_PASSWORD) unlocks the prices. */
+function verifyStaff(key) {
+  const staff = getStaffPassword();
+  if (!staff) {
+    return { ok: false, code: 'staff_not_set', error: 'STAFF_PASSWORD is not set in Apps Script Project Settings -> Script Properties.' };
+  }
+  const admin = getConfiguredPassword();
+  const k = key ? String(key) : '';
+  if (k && (secureEquals(k, staff) || (admin && secureEquals(k, admin)))) return { ok: true };
+  return { ok: false, code: 'staff_auth', error: 'Incorrect staff password.' };
+}
+
+/**
+ * Read endpoint for the calculators: GET ?key=<staff password>
+ * Returns a flat { "sticker.white": 6, ... } map, or { ok: false, code, error } without a valid key.
+ */
+function doGet(e) {
   try {
+    const auth = verifyStaff(e && e.parameter ? e.parameter.key : '');
+    if (!auth.ok) return jsonOut(auth);
     const sheet = getSheet();
     const list = readAllRows(sheet);
     return jsonOut(rowsToPricesMap(list));

@@ -18,6 +18,8 @@ export interface PriceState {
   source: 'sheet' | 'cache' | 'defaults'
   updatedAt: number | null
   error?: string
+  /** True when the sheet rejected the staff password (wrong, changed, or not set up). */
+  authFailed?: boolean
 }
 
 const toNum = (v: unknown): number | null => {
@@ -94,13 +96,27 @@ export function cachePrices(prices: Prices, updatedAt = Date.now()): PriceState 
   return { prices: merged, source: 'sheet', updatedAt }
 }
 
-export async function fetchPrices(url = PRICES_URL): Promise<PriceState> {
+export function clearCachedPrices() {
+  try { localStorage.removeItem(CACHE_KEY) } catch { /* ignore */ }
+}
+
+/** Loads prices from the sheet. The Apps Script only answers with the staff password (`?key=`). */
+export async function fetchPrices(url = PRICES_URL, staffKey = ''): Promise<PriceState> {
   if (!url) return { ...loadCached(), error: 'No price sheet connected (VITE_PRICES_URL not set)' }
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const u = new URL(url)
+    if (staffKey) u.searchParams.set('key', staffKey)
+    const res = await fetch(u.toString(), { cache: 'no-store' })
     if (!res.ok) throw new Error('HTTP ' + res.status)
-    const prices = parsePrices(await res.text())
-    return cachePrices(prices)
+    const text = await res.text()
+    if (text.trim().startsWith('{')) {
+      const data = JSON.parse(text)
+      if (data && data.ok === false) {
+        const auth = data.code === 'staff_auth' || data.code === 'staff_not_set'
+        return { ...loadCached(), authFailed: auth, error: String(data.error || 'Price sheet error') }
+      }
+    }
+    return cachePrices(parsePrices(text))
   } catch (e) {
     return { ...loadCached(), error: 'Could not reach price sheet: ' + (e as Error).message }
   }

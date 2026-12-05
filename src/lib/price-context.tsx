@@ -12,16 +12,24 @@ interface Ctx extends PriceState {
 
 const PriceContext = createContext<Ctx | null>(null)
 
-export function PricesProvider({ children }: { children: ReactNode }) {
+export function PricesProvider({ children, staffKey, onAuthFailed }: {
+  children: ReactNode
+  /** Staff password sent to the price sheet. */
+  staffKey: string
+  /** Called when the sheet rejects the password (e.g. it was changed). */
+  onAuthFailed: (message: string) => void
+}) {
   const [state, setState] = useState<PriceState>(loadCached)
   const [loading, setLoading] = useState(false)
   const [overrides, setOverrides] = useState<Record<string, string>>(loadOverrides)
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    setState(await fetchPrices())
+    const next = await fetchPrices(undefined, staffKey)
     setLoading(false)
-  }, [])
+    if (next.authFailed) { onAuthFailed(next.error ?? 'Please log in again.'); return }
+    setState(next)
+  }, [staffKey, onAuthFailed])
 
   useEffect(() => { void refresh() }, [refresh])
 

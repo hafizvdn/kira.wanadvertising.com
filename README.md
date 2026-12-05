@@ -33,7 +33,7 @@ npm run build    # outputs dist/
 2. Pick **one** way to connect it:
    - **Apps Script (recommended — private sheet + enables Admin page):**
      1. In your sheet, open **Extensions → Apps Script** and paste `docs/apps-script.gs`.
-     2. Set the Admin password: open **Project Settings** (gear icon) → **Script Properties** → **Add script property** with Property `ADMIN_PASSWORD` and your chosen password as Value.
+     2. Set the Admin password: open **Project Settings** (gear icon) → **Script Properties** → **Add script property** with Property `ADMIN_PASSWORD` and your chosen password as Value. Add a second property `STAFF_PASSWORD`: the shared password staff type to open the calculator.
      3. Click **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*) and copy the `/exec` URL.
    - **Publish CSV (read-only, no Admin write support):** File → Share → Publish to web → the *Prices* tab → CSV. Copy the URL.
 3. Set `VITE_PRICES_URL` to that URL (`.env.local` for dev; Cloudflare Pages → Settings → Environment variables for production), then redeploy.
@@ -42,6 +42,15 @@ The app loads prices on start and when you tap ⟳. If it can't reach the sheet,
 Staff can **override** any rate with the switch next to it. Overrides are remembered on that device.
 
 ### Admin page (`/#/admin`)
+
+### Staff login
+
+- The whole app is behind a staff password. Google Apps Script checks it (`STAFF_PASSWORD`), so the price sheet link returns nothing without it.
+- Each device stays logged in for 30 days; **Log out** is in the footer.
+- To lock everyone out (e.g. a staff member leaves), change `STAFF_PASSWORD` in Script Properties. Devices are asked for the new password the next time they load prices.
+- The `ADMIN_PASSWORD` also works as a staff password.
+
+### Admin page
 
 - Open `/#/admin` (or click the lock icon in the top header) and sign in with the `ADMIN_PASSWORD` configured in Apps Script Properties.
 - The password is verified server-side by Apps Script (never stored in the frontend bundle) and kept only for the current browser tab session.
