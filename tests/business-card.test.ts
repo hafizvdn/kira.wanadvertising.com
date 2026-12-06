@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, defaultBcState, deriveBcSpec, findBcPrice,
+  BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, defaultBcState, deriveBcSpec, findBcPrice, formatCornerLabel,
 } from '@/lib/pricing/business-card'
 
 describe('Business Card v73 parity', () => {
@@ -101,15 +101,39 @@ describe('Business Card v73 parity', () => {
     expect(BC_CORNER_CHOICES).toHaveLength(15)
     expect(BC_DESIGN_FEES_SEN).toEqual({ none: 0, one: 2000, double: 3000 })
 
-    const multi = deriveBcSpec({ ...base, quantity: '300', packageCount: 4, roundCorner: 'yes', cornerPattern: BC_CORNER_CHOICES[0] })
+    const multi = deriveBcSpec({ ...base, quantity: '300', packageCount: 4, roundCorner: 'yes', cornerPattern: 'RC0612' })
     expect(multi.multiDesign).toBe(true)
     expect(multi.totalCards).toBe(1200)
-    expect(multi.roundedPattern).toBe('Top left')
+    expect(multi.roundedPattern).toBe('RC0612')
+    expect(formatCornerLabel('RC0601')).toBe('RC0601 — All 4 corners')
+    expect(formatCornerLabel('RC0612')).toBe('RC0612 — Top left')
     expect(multi.key).not.toBeNull()
 
     // Saved override takes precedence over built-in table lookup
     const override = { base: 19900, extra: 2500, design: 1000 }
     expect(findBcPrice(multi.key, { [multi.key!]: override })).toEqual(override)
+  })
+
+  it('auto-prices Round Corner (v74) across Gloss Lam, Uncoated, Matte Lam, 1-sided & 2-sided', () => {
+    const base = { ...defaultBcState(), size: '89 × 54 mm', roundCorner: 'yes' as const, cornerPattern: 'RC0601' }
+
+    // Direct WM cost: Gloss Art 250gsm, 2-sided, Gloss Lam, 300 pcs -> WM 4075 + round(4075*0.6=2445) = 6520 sen
+    const g250Both = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi gloss', quantity: '300' })
+    expect(g250Both.price).toEqual({ base: 6520, extra: 0, design: 0 })
+    expect(g250Both.extraLabels).toContain('Round Corner — RC0601 — All 4 corners')
+
+    // 4C (Front) derives from Both surcharge: frontPlain (5008) + (6520 - 5512) = 6016 sen
+    const g250Front = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '1 muka', surface: 'Laminasi gloss', quantity: '300' })
+    expect(g250Front.price).toEqual({ base: 6016, extra: 0, design: 0 })
+
+    // Estimated surcharge paper: Linen 240gsm (uncoated), 2-sided, 500 pcs
+    const linen500 = deriveBcSpec({ ...base, stock: 'Linen 240 gsm', sides: '2 muka', quantity: '500' })
+    expect(linen500.price).toBeDefined()
+    expect(linen500.price!.base).toBeGreaterThan(7896)
+
+    // Matte Lamination + Round Corner: Gloss Art 250gsm, 2-sided, Matte Lam, 300 pcs -> WM (2290 + 630 = 2920) -> 2920 + 1752 = 4672 sen
+    const matteRc = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '300', cornerPattern: 'RC0615' })
+    expect(matteRc.price).toEqual({ base: 4672, extra: 0, design: 0 })
   })
 
   it('handles Plastic Card category rules cleanly', () => {

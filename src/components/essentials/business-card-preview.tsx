@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import type { Lang } from '@/lib/i18n'
 import {
-  BC_CORNER_NAMES, BC_FOIL_COLOURS, type BcDerived, type BcSpecState,
+  BC_CORNER_NAMES, BC_CORNER_PATTERNS, BC_FOIL_COLOURS, type BcDerived, type BcSpecState,
 } from '@/lib/pricing/business-card'
 import { cn } from '@/lib/utils'
 
@@ -23,8 +23,11 @@ export function BusinessCardV73Preview({ state, derived, lang, expanded }: Previ
   const cardW = Math.min(maxBoxW, Math.round(maxBoxH * ratio))
   const cardH = Math.round(cardW / ratio)
 
-  const cornerRadii = derived.roundedPattern
-    ? BC_CORNER_NAMES.map((name) => (derived.roundedPattern!.includes(name) ? '12px' : '2px')).join(' ')
+  const roundedCorners = derived.roundedPattern
+    ? (BC_CORNER_PATTERNS[derived.roundedPattern] ?? BC_CORNER_NAMES)
+    : null
+  const cornerRadii = roundedCorners
+    ? BC_CORNER_NAMES.map((name) => (roundedCorners.includes(name) ? '26px' : '2px')).join(' ')
     : '2px'
 
   const isTwoSided = state.sides === '2 muka'

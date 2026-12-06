@@ -76,10 +76,38 @@ export const BC_SPOT_QUANTITIES: readonly number[] = BC_QUANTITIES.filter(
 )
 
 export const BC_CORNER_NAMES = ['Top left', 'Top right', 'Bottom right', 'Bottom left'] as const
+const [TL, TR, BR, BL] = BC_CORNER_NAMES
 
-export const BC_CORNER_CHOICES: readonly string[] = Array.from({ length: 15 }, (_, index) =>
-  BC_CORNER_NAMES.filter((_, bit) => (index + 1) & (1 << bit)).join(' + '),
-)
+export const BC_CORNER_PATTERNS: Record<string, readonly (typeof BC_CORNER_NAMES)[number][]> = {
+  RC0601: [TL, TR, BR, BL],
+  RC0602: [TL, TR, BL],
+  RC0603: [TL, TR, BR],
+  RC0604: [TL, BR, BL],
+  RC0605: [TR, BR, BL],
+  RC0606: [TL, BL],
+  RC0607: [TR, BR],
+  RC0608: [TL, TR],
+  RC0609: [BR, BL],
+  RC0610: [TL, BR],
+  RC0611: [TR, BL],
+  RC0612: [TL],
+  RC0613: [TR],
+  RC0614: [BL],
+  RC0615: [BR],
+}
+
+export const BC_CORNER_CHOICES: readonly string[] = Object.keys(BC_CORNER_PATTERNS)
+
+export function formatCornerLabel(code: string): string {
+  const corners = BC_CORNER_PATTERNS[code]
+  if (!corners) return String(code)
+  return `${code} — ${corners.length === 4 ? 'All 4 corners' : corners.join(' + ')}`
+}
+
+export function normalizeCornerCode(raw: string | undefined): string {
+  if (raw && Object.hasOwn(BC_CORNER_PATTERNS, raw)) return raw
+  return 'RC0601'
+}
 
 export const BC_FOIL_COLOURS = [
   { name: 'Gold', hex: '#FFD000' },
@@ -343,6 +371,68 @@ const bothSidesSpotUvWmCostsByPaper: Record<string, QtyMap> = {
   },
 }
 
+// Supplier WM cost: Round Corner only, 4C + 4C (Both), Gloss Lamination (Both); Suwen has no lamination.
+// Same price for all four standard sizes and all RC0601-RC0615 patterns.
+const roundCornerGlossBothWmCostsByPaper: Record<string, QtyMap> = {
+  'Gloss Art Card 250 gsm': {
+    '50': 1815, '100': 2270, '200': 3170, '300': 4075, '400': 4975, '500': 5775,
+    '600': 6680, '700': 7580, '800': 8485, '900': 9385, '1000': 11320,
+    '2000': 21135, '3000': 30955, '4000': 40770, '5000': 50590, '6000': 60405,
+    '7000': 70225, '8000': 80040, '9000': 89860, '10000': 99675,
+  },
+  'Gloss Art Card 310 gsm': {
+    '50': 1920, '100': 2270, '200': 3275, '300': 4180, '400': 5080, '500': 6090,
+    '600': 6995, '700': 7895, '800': 8800, '900': 9805, '1000': 11780,
+    '2000': 22060, '3000': 32340, '4000': 42620, '5000': 52900, '6000': 63180,
+    '7000': 73460, '8000': 83740, '9000': 94015, '10000': 104295,
+  },
+  'Gloss Art Card 360 gsm': {
+    '50': 1920, '100': 2375, '200': 3380, '300': 4390, '400': 5395, '500': 6405,
+    '600': 7415, '700': 8420, '800': 9325, '900': 10330, '1000': 12475,
+    '2000': 23445, '3000': 34420, '4000': 45390, '5000': 56365, '6000': 67335,
+    '7000': 78310, '8000': 89280, '9000': 100255, '10000': 111225,
+  },
+  'Suwen 240 gsm': {
+    '50': 1815, '100': 2165, '200': 2960, '300': 3760, '400': 4555, '500': 5355,
+    '600': 6155, '700': 6950, '800': 7855, '900': 8650, '1000': 10395,
+    '2000': 19290, '3000': 28180, '4000': 37075, '5000': 45970, '6000': 54865,
+    '7000': 63755, '8000': 72650, '9000': 81545, '10000': 90435,
+  },
+}
+
+const noLaminationPapers = [
+  'Suwen 240 gsm', 'Linen 240 gsm', 'Metal Ice 250 gsm', 'Synthetic Paper 180 micron', 'Super White 250 gsm',
+]
+const roundCornerLamination = (paper: string) => (noLaminationPapers.includes(paper) ? 'Tiada' : 'Laminasi gloss')
+
+const roundCornerEstimatedPapers = [
+  'Matte Art Card 250 gsm', 'Linen 240 gsm', 'Metal Ice 250 gsm', 'Synthetic Paper 180 micron', 'Super White 250 gsm',
+]
+
+const roundCornerSurcharge: QtyMap = {
+  '50': 420, '100': 420, '200': 525, '300': 630, '400': 735, '500': 840,
+  '600': 945, '700': 1050, '800': 1155, '900': 1260, '1000': 1500,
+  '2000': 2655, '3000': 3810, '4000': 4965, '5000': 6120, '6000': 7275,
+  '7000': 8430, '8000': 9585, '9000': 10740, '10000': 11895,
+}
+
+const addMarkup = (cost: number) => cost + Math.max(1500, Math.round(cost * 0.6))
+
+function costBehindPrice(price: number): number | undefined {
+  let best: number | undefined
+  let bestGap = Infinity
+  for (const guess of [price - 1500, Math.round(price / 1.6)]) {
+    for (let step = -12; step <= 12; step++) {
+      const gap = Math.abs(addMarkup(guess + step) - price)
+      if (gap < bestGap) {
+        best = guess + step
+        bestGap = gap
+      }
+    }
+  }
+  return bestGap <= 10 ? best : undefined
+}
+
 // --- Pure helpers ---
 
 export function formatSizeOption(value: string, selectLabel = '-- Select Size --', customLabel = 'Other (Custom Size)'): string {
@@ -408,12 +498,12 @@ export function defaultBcState(): BcSpecState {
     foilBack1: 'Gold',
     foilBack2: 'Silver',
     roundCorner: 'no',
-    cornerPattern: BC_CORNER_CHOICES[14],
+    cornerPattern: 'RC0601',
     holePunching: 'no',
     embossing: 'Not Required',
     legacyExtra: 'Tiada',
     legacySide: 'Front',
-    legacyDetail: BC_CORNER_CHOICES[14],
+    legacyDetail: 'RC0601',
     legacyFoil: 'Gold',
     legacySecondFoil: 'None',
   }
@@ -426,7 +516,12 @@ export function loadBcDraftState(): BcSpecState {
     if (!raw) return def
     const parsed = JSON.parse(raw) as Partial<BcSpecState>
     if (!parsed || typeof parsed !== 'object') return def
-    return { ...def, ...parsed }
+    return {
+      ...def,
+      ...parsed,
+      cornerPattern: normalizeCornerCode(parsed.cornerPattern),
+      legacyDetail: normalizeCornerCode(parsed.legacyDetail),
+    }
   } catch {
     return def
   }
@@ -495,9 +590,9 @@ function finishPriceDetails(name: string, details: string[]): string[] {
   return details
 }
 
-export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {}): BcSavedPrice | undefined {
+export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {}, ignoreSaved = false): BcSavedPrice | undefined {
   if (!key) return undefined
-  if (Object.hasOwn(savedPrices, key)) return savedPrices[key]
+  if (!ignoreSaved && Object.hasOwn(savedPrices, key)) return savedPrices[key]
 
   const [sizeKey, paper, print, lamination, finish, qty, ...additional] = JSON.parse(key) as [
     string, string, string, string, string, string, ...unknown[]
@@ -556,6 +651,55 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     const cost = matteWmCosts[qty]
     const base = cost + Math.max(1500, Math.round(cost * 0.6))
     return { base, extra: 0, design: 0 }
+  }
+
+  // Round Corner with Gloss Lamination or uncoated paper (all 9 Standard Card papers)
+  const roundCornerCosts = roundCornerGlossBothWmCostsByPaper[paper]
+  if (
+    (roundCornerCosts || roundCornerEstimatedPapers.includes(paper))
+    && (print === '1 muka' || print === '2 muka')
+    && lamination === roundCornerLamination(paper)
+    && finish === 'Round Corner'
+    && additional.length === 1
+    && typeof additional[0] === 'string'
+    && Object.hasOwn(BC_CORNER_PATTERNS, additional[0])
+    && Object.hasOwn(roundCornerSurcharge, qty)
+  ) {
+    const plainKey = (side: string) => JSON.stringify([sizeKey, paper, side, lamination, 'Tiada', qty])
+    const bothPlain = findBcPrice(plainKey('2 muka'), savedPrices, true)
+    if (!bothPlain) return undefined
+    let bothWithCorner: number
+    if (roundCornerCosts) {
+      bothWithCorner = addMarkup(roundCornerCosts[qty])
+    } else {
+      const baseCost = costBehindPrice(bothPlain.base)
+      if (baseCost == null) return undefined
+      bothWithCorner = addMarkup(baseCost + roundCornerSurcharge[qty])
+    }
+    if (print === '2 muka') return { base: bothWithCorner, extra: 0, design: 0 }
+    const frontPlain = findBcPrice(plainKey('1 muka'), savedPrices, true)
+    if (!frontPlain) return undefined
+    return { base: frontPlain.base + (bothWithCorner - bothPlain.base), extra: 0, design: 0 }
+  }
+
+  // Round Corner with Matte Lamination (Front or Both): supplier Matte cost + Round Corner surcharge
+  const matteRoundCornerCosts =
+    print === '2 muka'
+      ? matteWmCostsByPaper[paper]
+      : print === '1 muka'
+        ? matteFrontWmCostsByPaper[paper]
+        : undefined
+  if (
+    matteRoundCornerCosts
+    && lamination === 'Laminasi matte'
+    && finish === 'Round Corner'
+    && additional.length === 1
+    && typeof additional[0] === 'string'
+    && Object.hasOwn(BC_CORNER_PATTERNS, additional[0])
+    && Object.hasOwn(matteRoundCornerCosts, qty)
+    && Object.hasOwn(roundCornerSurcharge, qty)
+  ) {
+    return { base: addMarkup(matteRoundCornerCosts[qty] + roundCornerSurcharge[qty]), extra: 0, design: 0 }
   }
 
   const metalIce = paper === 'Metal Ice 250 gsm'
@@ -722,7 +866,7 @@ export function deriveBcSpec(state: BcSpecState, savedPrices: BcSavedPriceMap = 
       ])
     }
     if (state.roundCorner === 'yes') {
-      selectedFinishes.push(['Round Corner', state.cornerPattern || BC_CORNER_CHOICES[14]])
+      selectedFinishes.push(['Round Corner', normalizeCornerCode(state.cornerPattern)])
     }
     if (state.holePunching !== 'no') {
       selectedFinishes.push(['Hole Punching', state.holePunching])
@@ -733,7 +877,7 @@ export function deriveBcSpec(state: BcSpecState, savedPrices: BcSavedPriceMap = 
   } else if (effectiveLegacyExtra !== 'Tiada') {
     const details: string[] = []
     if (effectiveLegacyExtra === 'Round Corner') {
-      details.push(BC_CORNER_CHOICES.includes(state.legacyDetail) ? state.legacyDetail : BC_CORNER_CHOICES[14])
+      details.push(normalizeCornerCode(state.legacyDetail))
     } else if (effectiveLegacyExtra === 'Hot Stamping') {
       const side = legacySideOptions.includes(state.legacySide) ? state.legacySide : 'Front'
       details.push(side, state.legacyFoil)
@@ -785,14 +929,16 @@ export function deriveBcSpec(state: BcSpecState, savedPrices: BcSavedPriceMap = 
   const [previewWidth, previewHeight] = orientedSize(rawDims[0], rawDims[1], state.orientation)
   const sizeLabel = sizeReady ? `${previewWidth} × ${previewHeight} mm` : custom ? 'Custom Size' : 'Size pending'
 
-  const extraLabels = selectedFinishes.map((f) => f.join(' — '))
+  const extraLabels = selectedFinishes.map((f) =>
+    f[0] === 'Round Corner' ? `Round Corner — ${formatCornerLabel(f[1] ?? 'RC0601')}` : f.join(' — '),
+  )
   if (effectiveSpotUV) {
     const spotLbl = spotOptions.find((o) => o.value === effectiveSpotUV)?.label ?? effectiveSpotUV
     extraLabels.push(`Silkscreen Spot UV — ${spotLbl}`)
   }
 
   const roundedEntry = selectedFinishes.find(([name]) => name === 'Round Corner')
-  const roundedPattern = roundedEntry ? (roundedEntry[1] ?? BC_CORNER_CHOICES[14]) : null
+  const roundedPattern = roundedEntry ? normalizeCornerCode(roundedEntry[1]) : null
 
   let pendingMessage: string | null = null
   if (!key) {

@@ -4,8 +4,8 @@ import { useI18n } from '@/lib/i18n-context'
 import { money } from '@/lib/units'
 import { cn } from '@/lib/utils'
 
-export function TotalCard({ total, perPiece, perPieceDp = 2, formula, notices = [], pending, actions }: {
-  total: number | null; perPiece?: number | null; perPieceDp?: number; formula?: ReactNode; notices?: string[]; pending?: string | null; actions?: ReactNode
+export function TotalCard({ total, perPiece, perPieceDp = 2, formula, notices = [], pending, emptyTotalLabel, actions }: {
+  total: number | null; perPiece?: number | null; perPieceDp?: number; formula?: ReactNode; notices?: string[]; pending?: string | null; emptyTotalLabel?: string; actions?: ReactNode
 }) {
   const { t } = useI18n()
   const ready = total !== null && !pending
@@ -14,8 +14,11 @@ export function TotalCard({ total, perPiece, perPieceDp = 2, formula, notices = 
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[10px] font-bold tracking-[0.16em] text-brand-ink sm:text-[11px]">{t.totalSellingPrice}</div>
-          <div className="mt-0.5 text-2xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl">
-            {ready ? money(total) : 'RM —'}
+          <div className={cn(
+            'mt-0.5 leading-none font-extrabold tracking-tight tabular-nums',
+            ready ? 'text-2xl sm:text-4xl' : emptyTotalLabel ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl',
+          )}>
+            {ready ? money(total) : (emptyTotalLabel ?? 'RM —')}
           </div>
         </div>
         {ready && perPiece != null && (

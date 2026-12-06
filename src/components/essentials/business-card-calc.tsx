@@ -13,9 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useI18n } from '@/lib/i18n-context'
 import {
   BC_BEST_SELLERS, BC_CATEGORIES, BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, BC_FOIL_COLOURS, BC_FROSTED_STOCK,
-  BC_OTHER_PAPERS, BC_PACKAGES, BC_QUANTITIES, clearBcDraftState, defaultBcState, deriveBcSpec, formatSizeOption,
-  loadBcDraftState, loadBcSavedPrices, orientedSize, saveBcDraftState, saveBcSavedPrices, type BcCategory,
-  type BcDesignOption, type BcFoilColour, type BcOrientation, type BcSavedPriceMap, type BcSpecState,
+  BC_OTHER_PAPERS, BC_PACKAGES, BC_QUANTITIES, clearBcDraftState, defaultBcState, deriveBcSpec, formatCornerLabel,
+  formatSizeOption, loadBcDraftState, loadBcSavedPrices, orientedSize, saveBcDraftState, saveBcSavedPrices,
+  type BcCategory, type BcDesignOption, type BcFoilColour, type BcOrientation, type BcSavedPriceMap, type BcSpecState,
 } from '@/lib/pricing/business-card'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
 import type { QuoteLine } from '@/lib/quote'
@@ -337,6 +337,7 @@ export function BusinessCardCalculator() {
             perPiece={perCardRm}
             perPieceDp={3}
             pending={derived.pendingMessage}
+            emptyTotalLabel={derived.custom ? (ms ? 'Sila dapatkan sebut harga' : 'Please get a quote') : undefined}
             formula={
               activePrice && derived.totalCards
                 ? `${senToRm(activePrice.base)}${activePrice.extra > 0 ? ` + ${senToRm(activePrice.extra)}` : ''}${designFeeSen > 0 ? ` + ${senToRm(designFeeSen)} ${ms ? 'rekaan' : 'design'}` : ''} · ${fmtNum(derived.totalCards)} ${ms ? 'kad' : 'cards'}`
@@ -749,9 +750,14 @@ export function BusinessCardCalculator() {
                           id="bc-corner-pattern"
                           value={spec.cornerPattern}
                           disabled={derived.lockedBySize}
-                          options={BC_CORNER_CHOICES.map((c) => ({ value: c, label: c }))}
+                          options={BC_CORNER_CHOICES.map((c) => ({ value: c, label: formatCornerLabel(c) }))}
                           onChange={(v) => setSpec((p) => ({ ...p, cornerPattern: v }))}
                         />
+                        <p className="text-[11px] italic leading-relaxed text-rose-700/85 dark:text-rose-300/85">
+                          {ms
+                            ? 'Nota: Ini ialah kedudukan sebenar bucu bulat (Depan), sama ada menegak atau melintang. Tiada putaran diperlukan.'
+                            : 'Note: This is the actual round corner position (Front), for either portrait or landscape. No rotation required.'}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -867,7 +873,7 @@ export function BusinessCardCalculator() {
                         id="bc-legacy-corner"
                         value={spec.legacyDetail}
                         disabled={derived.lockedBySize}
-                        options={BC_CORNER_CHOICES.map((c) => ({ value: c, label: c }))}
+                        options={BC_CORNER_CHOICES.map((c) => ({ value: c, label: formatCornerLabel(c) }))}
                         onChange={(v) => setSpec((p) => ({ ...p, legacyDetail: v }))}
                       />
                     </div>
