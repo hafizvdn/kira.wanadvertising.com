@@ -4,6 +4,7 @@ import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, t
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
+import { useI18n } from '@/lib/i18n-context'
 import { useRate } from '@/lib/price-context'
 import { calcBanner } from '@/lib/pricing/banner'
 import { priceKey } from '@/lib/prices'
@@ -42,6 +43,7 @@ function BannerSvg({ w, h, finish, label, expanded }: { w: number; h: number; fi
 }
 
 export default function BannerPage() {
+  const { t } = useI18n()
   const [material, setMaterial] = useState<Material>('tarpaulin')
   const [finish, setFinish] = useState<Finish>('none')
   const [dims, setDims] = useState<Dims>({ unit: 'ft', w: '6', h: '2' })
@@ -66,35 +68,35 @@ export default function BannerPage() {
 
   return (
     <CalcLayout
-      route="banner" title="Banner" subtitle="Price / pc = max(area × rate, minimum) + finishing."
+      route="banner" title={t.catBanner} subtitle={t.bannerSub}
       total={<TotalCard total={r.priced ? r.total : null} perPiece={r.pricePerPiece} pending={pending}
-        formula={`${r.areaEach.toFixed(2)} sqft × ${money(rate.value ?? 0)}${finish !== 'none' ? ` + ${money(finishRate.value ?? 0)} finishing` : ''} × ${q}`}
-        notices={r.minApplied ? ['Minimum charge applied'] : []} actions={actions} />}
+        formula={`${r.areaEach.toFixed(2)} sqft × ${money(rate.value ?? 0)}${finish !== 'none' ? ` + ${money(finishRate.value ?? 0)} ${t.finishing.toLowerCase()}` : ''} × ${q}`}
+        notices={r.minApplied ? [t.minChargeApplied] : []} actions={actions} />}
       actions={actions}
       form={
-        <Section n="01" title="Specification">
-          <ChoiceField label="Material" value={material} onChange={setMaterial} options={MATERIALS} className="col-span-2" />
+        <Section n="01" title={t.secSpec}>
+          <ChoiceField label={t.material} value={material} onChange={setMaterial} options={MATERIALS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} sizePresets={BANNER_PRESETS} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20]} className="col-span-2" />
-          <ChoiceField label="Finishing" value={finish} onChange={setFinish} options={FINISHES} className="col-span-2" />
+          <NumberField id="qty" label={t.quantity} value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20]} className="col-span-2" />
+          <ChoiceField label={t.finishing} value={finish} onChange={setFinish} options={FINISHES} className="col-span-2" />
         </Section>
       }
       pricing={
-        <Section n="02" title="Pricing">
-          <RateField rate={rate} label={MATERIALS[material] + ' rate'} className="col-span-2" />
-          <RateField rate={minimum} label="Minimum charge / pc" suffix="RM" className="col-span-2" />
-          {finish !== 'none' && <RateField rate={finishRate} label={FINISHES[finish] + ' charge / pc'} suffix="RM/pc" className="col-span-2" />}
+        <Section n="02" title={t.secPricing}>
+          <RateField rate={rate} label={MATERIALS[material] + ' ' + t.rateLabel.toLowerCase()} className="col-span-2" />
+          <RateField rate={minimum} label={t.minChargePc} suffix="RM" className="col-span-2" />
+          {finish !== 'none' && <RateField rate={finishRate} label={FINISHES[finish] + ' / pc'} suffix="RM/pc" className="col-span-2" />}
         </Section>
       }
       visuals={r.valid ? <>
         <Stats items={[
-          ['Area / pc', r.areaEach.toFixed(2) + ' sqft'],
-          ['Total area', r.areaTotal.toFixed(2) + ' sqft'],
-          ['Price / pc', r.priced ? money(r.pricePerPiece) : '—'],
-          ['Quantity', q],
+          [t.areaPc, r.areaEach.toFixed(2) + ' sqft'],
+          [t.totalArea, r.areaTotal.toFixed(2) + ' sqft'],
+          [t.pricePc, r.priced ? money(r.pricePerPiece) : '—'],
+          [t.quantity, q],
         ]} />
         <PreviewCard
-          title="Banner preview"
+          title={t.bannerPreview}
           large={<BannerSvg expanded w={toInches(num(dims.w), dims.unit)} h={toInches(num(dims.h), dims.unit)} finish={finish}
             label={`${dims.w} × ${dims.h} ${dims.unit} · ${FINISHES[finish]} · schematic`} />}
         >

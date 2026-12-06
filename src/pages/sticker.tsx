@@ -4,6 +4,7 @@ import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, t
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
+import { useI18n } from '@/lib/i18n-context'
 import { usePrice, useRate } from '@/lib/price-context'
 import { calcSticker, STICKER_MATERIALS, type Orientation, type StickerMaterial, type StickerResult } from '@/lib/pricing/sticker'
 import type { QuoteLine } from '@/lib/quote'
@@ -58,6 +59,7 @@ function RollSvg({ r, qty, expanded }: { r: StickerResult; qty: number; expanded
 }
 
 export default function StickerPage() {
+  const { t } = useI18n()
   const [material, setMaterial] = useState<StickerMaterial>('white')
   const [dims, setDims] = useState<Dims>({ unit: 'in', w: '3', h: '2' })
   const [qty, setQty] = useState('100')
@@ -91,38 +93,38 @@ export default function StickerPage() {
 
   return (
     <CalcLayout
-      route="sticker" title="Sticker" subtitle="Roll 50″, printable 48″. Billed by printed roll length × 48″."
+      route="sticker" title={t.catSticker} subtitle={t.stickerSub}
       total={<TotalCard total={priced ? r.total : null} perPiece={r.perPiece} perPieceDp={3} pending={pending}
         formula={`48″ × ${r.layout?.length.toFixed(2)}″ = ${r.area.toFixed(2)} sqft × ${money(r.rate ?? 0)}`}
-        notices={[r.minApplied && 'Minimum charge applied', r.rotatedUsed && 'Rotated 90°'].filter(Boolean) as string[]} actions={actions} />}
+        notices={[r.minApplied && t.minChargeApplied, r.rotatedUsed && 'Rotated 90°'].filter(Boolean) as string[]} actions={actions} />}
       actions={actions}
       form={
-        <Section n="01" title="Specification">
-          <ChoiceField label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} className="col-span-2" />
+        <Section n="01" title={t.secSpec}>
+          <ChoiceField label={t.material} value={material} onChange={setMaterial} options={STICKER_MATERIALS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} units={['in', 'cm', 'mm']} sizePresets={STICKER_PRESETS} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} step={10} suffix="pcs" presets={[50, 100, 200, 500, 1000]} className="col-span-2" />
-          <NumberField id="gap" label="Gap" value={gap} onChange={setGap} suffix="mm" presets={[0, 2, 3, 5]} />
-          <NumberField id="margin" label="Extra margin" value={margin} onChange={setMargin} step={5} suffix="mm" presets={[0, 5, 10]} />
-          <ChoiceField label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} className="col-span-2" />
+          <NumberField id="qty" label={t.quantity} value={qty} onChange={setQty} integer min={1} step={10} suffix="pcs" presets={[50, 100, 200, 500, 1000]} className="col-span-2" />
+          <NumberField id="gap" label={t.gap} value={gap} onChange={setGap} suffix="mm" presets={[0, 2, 3, 5]} />
+          <NumberField id="margin" label={t.extraMargin} value={margin} onChange={setMargin} step={5} suffix="mm" presets={[0, 5, 10]} />
+          <ChoiceField label={t.orientation} value={orientation} onChange={setOrientation} options={ORIENT} className="col-span-2" />
         </Section>
       }
       pricing={
-        <Section n="02" title="Pricing">
+        <Section n="02" title={t.secPricing}>
           {rateField}
-          <RateField rate={minimum} label="Minimum charge" suffix="RM" className="col-span-2" />
+          <RateField rate={minimum} label={t.minCharge} suffix="RM" className="col-span-2" />
         </Section>
       }
       visuals={r.valid ? <>
         <Stats items={[
-          ['Pcs / row', r.layout!.cols],
-          ['Rows', r.layout!.rows],
-          ['Roll length', r.layout!.length.toFixed(2) + '″'],
-          ['Print area', r.area.toFixed(2) + ' sqft'],
-          ['Utilization', r.utilization.toFixed(1) + '%'],
-          ['Rate', r.rate !== null ? money(r.rate) + '/sqft' : '—'],
+          [t.pcsRow, r.layout!.cols],
+          [t.rows, r.layout!.rows],
+          [t.rollLength, r.layout!.length.toFixed(2) + '″'],
+          [t.printArea, r.area.toFixed(2) + ' sqft'],
+          [t.utilization, r.utilization.toFixed(1) + '%'],
+          [t.rateLabel, r.rate !== null ? money(r.rate) + '/sqft' : '—'],
         ]} />
         <PreviewCard
-          title="Roll layout"
+          title={t.stickerPreview}
           large={<RollSvg r={r} qty={q} expanded />}
           footer={<p className="mt-2.5 text-center text-xs text-muted-foreground">Normal: {fmtLen(r.normal.length)} · Rotated: {fmtLen(r.rotated.length)}</p>}
         >

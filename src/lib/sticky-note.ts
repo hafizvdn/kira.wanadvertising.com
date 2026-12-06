@@ -1,0 +1,114 @@
+export type NoteThemeId = 'yellow' | 'mint' | 'sky' | 'rose'
+
+export interface StickyNoteState {
+  text: string
+  x: number | null
+  y: number | null
+  hidden: boolean
+  minimized: boolean
+  maximized: boolean
+  theme: NoteThemeId
+}
+
+export const STICKY_NOTE_KEY = 'wan-sticky-note-v1'
+
+export const DEFAULT_STICKY_NOTE: StickyNoteState = {
+  text: '',
+  x: null,
+  y: null,
+  hidden: true,
+  minimized: false,
+  maximized: false,
+  theme: 'yellow',
+}
+
+export function loadStickyNote(): StickyNoteState {
+  try {
+    const raw = localStorage.getItem(STICKY_NOTE_KEY)
+    if (!raw) return DEFAULT_STICKY_NOTE
+    const parsed = JSON.parse(raw) as Partial<StickyNoteState>
+    const theme: NoteThemeId =
+      parsed.theme === 'mint' || parsed.theme === 'sky' || parsed.theme === 'rose' ? parsed.theme : 'yellow'
+    return {
+      text: typeof parsed.text === 'string' ? parsed.text : '',
+      x: typeof parsed.x === 'number' && Number.isFinite(parsed.x) ? parsed.x : null,
+      y: typeof parsed.y === 'number' && Number.isFinite(parsed.y) ? parsed.y : null,
+      hidden: typeof parsed.hidden === 'boolean' ? parsed.hidden : true,
+      minimized: Boolean(parsed.minimized),
+      maximized: Boolean(parsed.maximized),
+      theme,
+    }
+  } catch {
+    return DEFAULT_STICKY_NOTE
+  }
+}
+
+export function saveStickyNote(state: StickyNoteState): void {
+  try {
+    localStorage.setItem(STICKY_NOTE_KEY, JSON.stringify(state))
+  } catch { /* ignore quota errors */ }
+}
+
+export interface TextEdit {
+  text: string
+  cursor: number
+}
+
+/**
+ * Converts "- " at the start of the current line into "• " (bullet dot).
+ * Returns null if no conversion applies.
+ */
+export function transformListPrefix(value: string, cursor: number): TextEdit | null {
+  const lineStart = value.lastIndexOf('\n', cursor - 1) + 1
+  const before = value.slice(lineStart, cursor)
+  const bulletMatch = before.match(/^(\s*)- $/)
+  if (!bulletMatch) return null
+  const indent = bulletMatch[1]
+  const text = value.slice(0, lineStart) + indent + '• ' + value.slice(cursor)
+  return { text, cursor: lineStart + indent.length + 2 }
+}
+
+/**
+ * Handles Enter / Shift+Enter on bullet ("• ") and numbered ("1. ") list lines.
+ * - On non-empty list lines (or Shift+Enter): inserts a newline with next "• " or incremented "N+1. ".
+ * - On an empty list marker with plain Enter: exits the list by clearing the marker.
+ * Returns null if the current line is not a list item.
+ */
+export function handleListEnter(
+  value: string,
+  selStart: number,
+  selEnd: number,
+  shiftKey: boolean,
+): TextEdit | null {
+  const lineStart = value.lastIndexOf('\n', selStart - 1) + 1
+  const currentLine = value.slice(lineStart, selStart)
+
+  const bMatch = currentLine.match(/^(\s*)• (.*)$/)
+  if (bMatch) {
+    const [, indent, content] = bMatch
+    if (!content.trim() && !shiftKey) {
+      return { text: value.slice(0, lineStart) + value.slice(selEnd), cursor: lineStart }
+    }
+    const insert = '\n' + indent + '• '
+    return {
+      text: value.slice(0, selStart) + insert + value.slice(selEnd),
+      cursor: selStart + insert.length,
+    }
+  }
+
+  const nMatch = currentLine.match(/^(\s*)(\d+)\. (.*)$/)
+  if (nMatch) {
+    const [, indent, numStr, content] = nMatch
+    if (!content.trim() && !shiftKey) {
+      return { text: value.slice(0, lineStart) + value.slice(selEnd), cursor: lineStart }
+    }
+    const nextNum = parseInt(numStr, 10) + 1
+    const insert = '\n' + indent + nextNum + '. '
+    return {
+      text: value.slice(0, selStart) + insert + value.slice(selEnd),
+      cursor: selStart + insert.length,
+    }
+  }
+
+  return null
+}

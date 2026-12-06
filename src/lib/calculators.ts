@@ -1,8 +1,10 @@
-import { Flag, Layers, SignpostBig, Sticker } from 'lucide-react'
+import { Briefcase, Flag, Layers, SignpostBig, Sticker } from 'lucide-react'
 
 export const CALCULATORS = [
   {
     id: 'banner',
+    nameKey: 'catBanner',
+    descKey: 'catBannerDesc',
     name: 'Banner',
     icon: Flag,
     desc: 'Tarpaulin, bunting, mesh',
@@ -17,6 +19,8 @@ export const CALCULATORS = [
   },
   {
     id: 'sticker',
+    nameKey: 'catSticker',
+    descKey: 'catStickerDesc',
     name: 'Sticker',
     icon: Sticker,
     desc: 'Roll 50″ · print 48″',
@@ -31,6 +35,8 @@ export const CALCULATORS = [
   },
   {
     id: 'board',
+    nameKey: 'catBoard',
+    descKey: 'catBoardDesc',
     name: 'Board',
     icon: Layers,
     desc: '48 × 96″ board nesting',
@@ -45,6 +51,8 @@ export const CALCULATORS = [
   },
   {
     id: 'signboard',
+    nameKey: 'catSignboard',
+    descKey: 'catSignboardDesc',
     name: 'Signboard',
     icon: SignpostBig,
     desc: 'Standard, lightboard, road, 2D LED',
@@ -55,6 +63,22 @@ export const CALCULATORS = [
       arrowHover: 'group-hover:border-rose-500 group-hover:bg-rose-500 group-hover:text-white dark:group-hover:border-rose-400 dark:group-hover:bg-rose-400 dark:group-hover:text-slate-950',
       rate: 'text-rose-700 dark:text-rose-300',
       tabActive: 'data-[state=active]:bg-rose-500 data-[state=active]:text-white dark:data-[state=active]:bg-rose-400 dark:data-[state=active]:text-slate-950',
+    },
+  },
+  {
+    id: 'essentials',
+    nameKey: 'catEssentials',
+    descKey: 'catEssentialsDesc',
+    name: 'Business Essentials',
+    icon: Briefcase,
+    desc: 'Arch file, bill book, card, envelope, folder, menu',
+    rateKey: 'essentials.business_card',
+    accent: {
+      icon: 'bg-violet-500/12 text-violet-700 ring-violet-500/30 dark:bg-violet-400/15 dark:text-violet-300 dark:ring-violet-400/30',
+      cardHover: 'group-hover:border-violet-500/70 dark:group-hover:border-violet-400/60',
+      arrowHover: 'group-hover:border-violet-600 group-hover:bg-violet-600 group-hover:text-white dark:group-hover:border-violet-400 dark:group-hover:bg-violet-400 dark:group-hover:text-slate-950',
+      rate: 'text-violet-700 dark:text-violet-300',
+      tabActive: 'data-[state=active]:bg-violet-600 data-[state=active]:text-white dark:data-[state=active]:bg-violet-500 dark:data-[state=active]:text-white',
     },
   },
 ] as const

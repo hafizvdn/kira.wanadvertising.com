@@ -5,6 +5,7 @@ import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
 import { DesignEditor } from '@/components/signboard/design-editor'
 import { useSignboardDesign } from '@/components/signboard/use-signboard-design'
+import { useI18n } from '@/lib/i18n-context'
 import { useRate } from '@/lib/price-context'
 import {
   ALL_BOARD_FINISHES, ALL_SIGNBOARD_BASES, calcSignboard, CONTENT_TYPES, DEFAULT_LIGHTBOX_UV_RATE,
@@ -35,6 +36,7 @@ const BASE_LABELS: Record<StandardBase, string> = {
 }
 
 export default function SignboardPage() {
+  const { t } = useI18n()
   const [panelTab, setPanelTab] = useState<'spec' | 'pricing'>('spec')
   const [type, setType] = useState<SignboardType>('standard')
   const [stdBase, setStdBase] = useState<StandardBase>('direct')
@@ -136,8 +138,8 @@ export default function SignboardPage() {
   return (
     <CalcLayout
       route="signboard"
-      title="Signboard"
-      subtitle="Design & price calculator with 2D, 3D, and Lightboard exploded views."
+      title={t.catSignboard}
+      subtitle={t.signboardSub}
       total={
         <TotalCard
           total={r.priced ? r.total : null}
@@ -169,7 +171,7 @@ export default function SignboardPage() {
               )}
             >
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-cream px-1 text-[10px] font-bold text-cream-foreground">01</span>
-              <span>Specification</span>
+              <span>{t.secSpec}</span>
             </button>
             <button
               type="button"
@@ -184,18 +186,18 @@ export default function SignboardPage() {
               )}
             >
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-cream px-1 text-[10px] font-bold text-cream-foreground">02</span>
-              <span>Pricing</span>
-              {needsRate && <span className="size-2 rounded-full bg-amber-500" title="Enter material rate" />}
+              <span>{t.secPricing}</span>
+              {needsRate && <span className="size-2 rounded-full bg-amber-500" title={t.rateNeeded} />}
             </button>
           </div>
 
           <Section
             n="01"
-            title="Specification"
+            title={t.secSpec}
             className={cn(panelTab !== 'spec' && 'hidden 2xl:flex')}
           >
             <ChoiceField
-              label="Signboard type"
+              label={t.signboardType}
               value={type}
               onChange={setType}
               options={SIGNBOARD_TYPES}
@@ -203,7 +205,7 @@ export default function SignboardPage() {
             />
             {opts.isLightboard ? (
               <ChoiceField
-                label="Signboard base"
+                label={t.signboardBase}
                 value="poly_lightbox"
                 onChange={() => {}}
                 options={opts.bases}
@@ -211,7 +213,7 @@ export default function SignboardPage() {
               />
             ) : (
               <ChoiceField
-                label="Signboard base"
+                label={t.signboardBase}
                 value={stdBase}
                 onChange={(b) => setStdBase(b as StandardBase)}
                 options={BASE_LABELS}
@@ -221,7 +223,7 @@ export default function SignboardPage() {
 
             {opts.showFinish && (
               <ChoiceField
-                label="Board finishing"
+                label={t.boardFinishing}
                 value={finish}
                 onChange={(f) => {
                   if (opts.isLightboard) setLightFinish(f as LightboardFinish)
@@ -234,7 +236,7 @@ export default function SignboardPage() {
 
             {opts.showSteelFrame && (
               <ChoiceField
-                label="Steel frame size"
+                label={t.steelFrameSize}
                 value={steelFrame}
                 onChange={(s) => setSteelFrame(s as SteelFrameSize)}
                 options={Object.fromEntries(STEEL_FRAME_SIZES.map((s) => [s, `${s} inch`]))}
@@ -244,7 +246,7 @@ export default function SignboardPage() {
 
             {opts.showContent && (
               <ChoiceField
-                label="Content type"
+                label={t.contentType}
                 value={effectiveContent}
                 onChange={(c) => { if (!opts.forcePvc2d) setContent(c as ContentType) }}
                 options={opts.forcePvc2d ? { pvc2d: CONTENT_TYPES.pvc2d } : CONTENT_TYPES}
@@ -257,18 +259,18 @@ export default function SignboardPage() {
               dims={dims}
               onChange={setDims}
               sizePresets={SIGNBOARD_PRESETS}
-              widthLabel={r.direct ? 'Install width' : 'Width'}
-              heightLabel={r.direct ? 'Install height' : 'Height'}
+              widthLabel={r.direct ? t.installWidth : t.width}
+              heightLabel={r.direct ? t.installHeight : t.height}
             />
-            <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 3, 5]} className="col-span-2" />
+            <NumberField id="qty" label={t.quantity} value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 3, 5]} className="col-span-2" />
           </Section>
         </>
       }
       pricing={
         <Section
           n="02"
-          title="Pricing"
-          action={needsRate ? <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"><span className="size-1.5 rounded-full bg-amber-500" />Rate needed</span> : undefined}
+          title={t.secPricing}
+          action={needsRate ? <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"><span className="size-1.5 rounded-full bg-amber-500" />{t.rateNeeded}</span> : undefined}
           className={cn(panelTab !== 'pricing' && 'hidden 2xl:flex')}
         >
           {r.packageUV ? (
@@ -285,7 +287,7 @@ export default function SignboardPage() {
           ) : (
             <RateField
               rate={baseRate}
-              label={`${ALL_SIGNBOARD_BASES[base]} rate`}
+              label={`${ALL_SIGNBOARD_BASES[base]} ${t.rateLabel.toLowerCase()}`}
               suffix="RM/sqft"
               className="col-span-2"
             />
@@ -294,7 +296,7 @@ export default function SignboardPage() {
           {!r.packageUV && !r.direct && (
             <NumberField
               id="frame"
-              label="Frame / unit"
+              label={t.frameUnit}
               value={frameCost}
               onChange={setFrameCost}
               step={25}
@@ -307,7 +309,7 @@ export default function SignboardPage() {
           {!r.packageUV && (
             <NumberField
               id="light-cost"
-              label="Lighting / unit"
+              label={t.lightingUnit}
               value={lightCost}
               onChange={setLightCost}
               step={25}
@@ -319,7 +321,7 @@ export default function SignboardPage() {
 
           <NumberField
             id="finish-cost"
-            label={r.packageUV ? 'Additional object cost / unit' : 'Content / finishing / unit'}
+            label={r.packageUV ? t.extraObjUnit : t.contentFinishUnit}
             value={finishCost}
             onChange={setFinishCost}
             step={25}
@@ -330,7 +332,7 @@ export default function SignboardPage() {
 
           <NumberField
             id="install"
-            label="Installation (total)"
+            label={t.installationTotal}
             value={install}
             onChange={setInstall}
             step={50}
@@ -341,7 +343,7 @@ export default function SignboardPage() {
 
           <RateField
             rate={minimum}
-            label="Minimum charge / unit"
+            label={t.minChargeUnit}
             suffix="RM"
             className="col-span-2"
           />
@@ -352,10 +354,10 @@ export default function SignboardPage() {
           {r.valid && (
             <Stats
               items={[
-                ['Area / unit', `${r.areaEach.toFixed(2)} sqft`],
-                ['Total area', `${r.areaTotal.toFixed(2)} sqft`],
-                ['Unit price', r.priced ? money(r.unitPrice) : '—'],
-                ['Depth / frame', depthStat],
+                [t.areaUnit, `${r.areaEach.toFixed(2)} sqft`],
+                [t.totalArea, `${r.areaTotal.toFixed(2)} sqft`],
+                [t.unitPrice, r.priced ? money(r.unitPrice) : '—'],
+                [t.depthFrame, depthStat],
               ]}
             />
           )}

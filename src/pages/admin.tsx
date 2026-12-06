@@ -35,6 +35,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   sticker: 'Sticker',
   board: 'Board',
   signboard: 'Signboard',
+  essentials: 'Business Essentials',
   quote: 'Quote',
 }
 

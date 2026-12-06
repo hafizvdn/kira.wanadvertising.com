@@ -1,21 +1,38 @@
 import { useEffect, useState } from 'react'
 
-export type Route = 'home' | 'banner' | 'sticker' | 'board' | 'signboard' | 'quote' | 'admin'
-const ROUTES: Route[] = ['home', 'banner', 'sticker', 'board', 'signboard', 'quote', 'admin']
+export type Route = 'home' | 'banner' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote' | 'admin'
+const ROUTES: Route[] = ['home', 'banner', 'sticker', 'board', 'signboard', 'essentials', 'quote', 'admin']
 
-const read = (): Route => {
-  const r = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] as Route
-  return ROUTES.includes(r) ? r : 'home'
+export interface LocationState {
+  route: Route
+  sub: string | null
 }
 
-export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(read)
+export function parseHash(hash: string): LocationState {
+  const clean = hash.replace(/^#\/?/, '').split('?')[0] ?? ''
+  const parts = clean.split('/').filter(Boolean)
+  const first = parts[0] as Route | undefined
+  const route: Route = first && ROUTES.includes(first) ? first : 'home'
+  return { route, sub: parts[1] ?? null }
+}
+
+const read = (): LocationState => parseHash(window.location.hash)
+
+export function useLocation(): LocationState {
+  const [loc, setLoc] = useState<LocationState>(read)
   useEffect(() => {
-    const on = () => { setRoute(read()); window.scrollTo({ top: 0 }) }
+    const on = () => { setLoc(read()); window.scrollTo({ top: 0 }) }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  return route
+  return loc
 }
 
-export const go = (r: Route) => { window.location.hash = r === 'home' ? '/' : '/' + r }
+export function useRoute(): Route {
+  return useLocation().route
+}
+
+export const go = (r: Route, sub?: string | null) => {
+  if (r === 'home') window.location.hash = '/'
+  else window.location.hash = sub ? `/${r}/${sub}` : `/${r}`
+}

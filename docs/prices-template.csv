@@ -25,4 +25,11 @@ signboard,base.polycarbonate,Polycarbonate (RM/sqft),,
 signboard,base.poly_lightbox,Polycarbonate Lightbox 6mm (RM/sqft),,used for Lightboard Plain/Vinyl
 signboard,lightbox_uv_package,Lightboard UV 1200dpi package (RM/sqft),30,frame & lighting included
 signboard,minimum,Minimum charge per unit (RM),0,
+essentials,arch_file,Arch File (RM/pc),,
+essentials,bill_book,Bill Book (RM/book),,
+essentials,business_card,Business Card (RM/box),,
+essentials,envelope,Envelope (RM/pc),,
+essentials,folder,Folder (RM/pc),,
+essentials,hardcover_menu,Hard Cover Menu (RM/pc),,
+essentials,minimum,Business Essentials minimum charge (RM),0,
 quote,validity_days,Quotation validity (days),14,

@@ -6,6 +6,7 @@ import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, t
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
+import { useI18n } from '@/lib/i18n-context'
 import { useRate } from '@/lib/price-context'
 import {
   BOARD_CUTS, BOARD_FINISHES, BOARD_H, BOARD_THICKNESS, BOARD_W, calcBoard, finishesFor, piecesPerBoard, placements, sheetLayout,
@@ -62,6 +63,7 @@ function BoardSvg({ r, pieces, gap, finish, cut, uid, expanded }: { r: BoardResu
 }
 
 export default function BoardPage() {
+  const { t } = useI18n()
   const [material, setMaterial] = useState<Material>('acrylic')
   const [thickness, setThickness] = useState('3')
   const [finish, setFinish] = useState<BoardFinish>('plain')
@@ -97,41 +99,41 @@ export default function BoardPage() {
 
   return (
     <CalcLayout
-      route="board" title="Mounting Board" subtitle="Standard board 48 × 96″ (32 sqft). Price is based on piece area, minimum 1 sqft."
+      route="board" title={t.boardTitle} subtitle={t.boardSub}
       total={<TotalCard total={r.priced ? r.total : null} perPiece={r.perPiece} pending={pending}
         formula={`${r.billable.toFixed(2)} sqft × ${money(r.rate ?? 0)}/sqft`} notices={notices} actions={actions} />}
       actions={actions}
       form={
-        <Section n="01" title="Specification">
-          <ChoiceField label="Material" value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIAL_LABELS} className="col-span-2" />
-          <ChoiceField label="Thickness" value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((t) => [String(t), `${t} mm`]))} className="col-span-2" />
-          <ChoiceField label="Finishing" value={fin} onChange={setFinish} options={Object.fromEntries(finishes.map((f) => [f, BOARD_FINISHES[f]]))} className="col-span-2" />
-          <ChoiceField label="Cutting" value={cut} onChange={setCut} options={BOARD_CUTS} className="col-span-2" />
+        <Section n="01" title={t.secSpec}>
+          <ChoiceField label={t.material} value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIAL_LABELS} className="col-span-2" />
+          <ChoiceField label={t.thickness} value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((th) => [String(th), `${th} mm`]))} className="col-span-2" />
+          <ChoiceField label={t.finishing} value={fin} onChange={setFinish} options={Object.fromEntries(finishes.map((f) => [f, BOARD_FINISHES[f]]))} className="col-span-2" />
+          <ChoiceField label={t.cutting} value={cut} onChange={setCut} options={BOARD_CUTS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={(d) => { setDims(d); setPage(0) }} sizePresets={BOARD_PRESETS} />
-          <NumberField id="qty" label="Quantity" value={qty} onChange={(v) => { setQty(v); setPage(0) }} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20, 50]} className="col-span-2" />
-          <NumberField id="gap" label="Cutting gap" value={gap} onChange={setGap} step={0.25} suffix="in" presets={[0, 0.25, 0.5]} className="col-span-2" />
-          <ChoiceField label="Orientation" value={rotation} onChange={setRotation} options={ROTATIONS} className="col-span-2" />
+          <NumberField id="qty" label={t.quantity} value={qty} onChange={(v) => { setQty(v); setPage(0) }} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20, 50]} className="col-span-2" />
+          <NumberField id="gap" label={t.cuttingGap} value={gap} onChange={setGap} step={0.25} suffix="in" presets={[0, 0.25, 0.5]} className="col-span-2" />
+          <ChoiceField label={t.orientation} value={rotation} onChange={setRotation} options={ROTATIONS} className="col-span-2" />
         </Section>
       }
       pricing={
-        <Section n="02" title="Pricing">
-          <RateField rate={boardRate} label={`${MATERIALS[material]} ${thickness}mm rate`} className="col-span-2" />
-          {fin === 'uv' && <RateField rate={uvRate} label="UV printed sticker rate" className="col-span-2" />}
+        <Section n="02" title={t.secPricing}>
+          <RateField rate={boardRate} label={`${MATERIALS[material]} ${thickness}mm`} className="col-span-2" />
+          {fin === 'uv' && <RateField rate={uvRate} label="UV printed sticker" className="col-span-2" />}
         </Section>
       }
       visuals={r.fits ? <>
         <Stats items={[
-          ['Pieces / board', r.perBoard],
-          ['Boards needed', r.boards],
-          ['Material usage', r.usage.toFixed(1) + '%'],
-          ['Unused', (100 - r.usage).toFixed(1) + '%'],
-          ['Area / piece', r.areaEach.toFixed(2) + ' sqft'],
-          ['Total area', r.areaTotal.toFixed(2) + ' sqft'],
-          ['Orientation', r.mode === 'rotated' ? 'Rotated 90°' : 'Normal'],
-          ['Piece size', `${r.pieceW.toFixed(2)} × ${r.pieceH.toFixed(2)}″`],
+          [t.pcsBoard, r.perBoard],
+          [t.boardsNeeded, r.boards],
+          [t.materialUsage, r.usage.toFixed(1) + '%'],
+          [t.unused, (100 - r.usage).toFixed(1) + '%'],
+          [t.areaPc, r.areaEach.toFixed(2) + ' sqft'],
+          [t.totalArea, r.areaTotal.toFixed(2) + ' sqft'],
+          [t.orientation, r.mode === 'rotated' ? 'Rotated 90°' : 'Normal'],
+          [t.pieceSize, `${r.pieceW.toFixed(2)} × ${r.pieceH.toFixed(2)}″`],
         ]} />
         <PreviewCard
-          title="Board layout"
+          title={t.boardPreview}
           large={<div className="grid gap-6 sm:grid-cols-2">{perBoard.slice(0, 20).map((_, k) => <div key={k}><p className="mb-1 text-center text-sm font-semibold">Board {k + 1} / {r.boards}</p>{svg(k, 'L' + k, true)}</div>)}</div>}
           footer={perBoard.length > 1 && (
             <div className="mt-3 flex items-center justify-between">

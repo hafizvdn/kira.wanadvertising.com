@@ -29,5 +29,13 @@
   "signboard.lightbox_uv_package": null,
   "signboard.minimum": 0,
 
+  "essentials.arch_file": null,
+  "essentials.bill_book": null,
+  "essentials.business_card": null,
+  "essentials.envelope": null,
+  "essentials.folder": null,
+  "essentials.hardcover_menu": null,
+  "essentials.minimum": 0,
+
   "quote.validity_days": 14
 }

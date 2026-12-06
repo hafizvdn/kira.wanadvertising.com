@@ -26,8 +26,8 @@ export function Section({ n, title, children, action, className }: { n: string; 
  * Laptop (lg–xl): 2 columns — form + pricing stacked on left, sticky summary + stats + preview rail on right.
  * Wide Monitor (2xl): 3 columns — Specification (col 1), Pricing (col 2), sticky summary + stats + preview (col 3).
  */
-export function CalcLayout({ route, title, subtitle, form, pricing, total, visuals, actions, stickyRight = true }: {
-  route: Route; title: string; subtitle: string; form: ReactNode; pricing?: ReactNode; total: ReactNode; visuals: ReactNode; actions: ReactNode; stickyRight?: boolean
+export function CalcLayout({ route, title, subtitle, topBar, form, pricing, total, visuals, actions, stickyRight = true }: {
+  route: Route; title: string; subtitle: string; topBar?: ReactNode; form: ReactNode; pricing?: ReactNode; total: ReactNode; visuals: ReactNode; actions: ReactNode; stickyRight?: boolean
 }) {
   return (
     <main className="mx-auto max-w-6xl px-4 pt-4 pb-32 sm:px-6 lg:pt-6 lg:pb-12 xl:max-w-[1380px] xl:px-8 2xl:max-w-[1760px]">
@@ -38,6 +38,8 @@ export function CalcLayout({ route, title, subtitle, form, pricing, total, visua
           <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
         </div>
       </div>
+
+      {topBar}
 
       <div className="sticky top-15 z-20 -mx-4 mb-4 bg-background/95 px-4 pt-1 pb-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
         {total}

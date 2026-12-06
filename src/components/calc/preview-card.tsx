@@ -3,10 +3,12 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
+import { useI18n } from '@/lib/i18n-context'
 import { cn } from '@/lib/utils'
 
 /** Preview card: collapsible on mobile, tap-to-enlarge in a bottom drawer. */
 export function PreviewCard({ title, children, large, footer }: { title: string; children: ReactNode; large?: ReactNode; footer?: ReactNode }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(true)
   const [big, setBig] = useState(false)
   return (
@@ -19,9 +21,9 @@ export function PreviewCard({ title, children, large, footer }: { title: string;
           <span>{title}</span>
         </CardTitle>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" className="h-9 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => setBig(true)} aria-label="Enlarge preview">
+          <Button variant="ghost" size="sm" className="h-9 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => setBig(true)} aria-label={t.enlarge}>
             <Maximize2 className="size-3.5" />
-            <span className="hidden sm:inline">Enlarge</span>
+            <span className="hidden sm:inline">{t.enlarge}</span>
           </Button>
           <Button variant="ghost" size="icon" className="size-9 lg:hidden" onClick={() => setOpen(!open)} aria-label={open ? 'Hide preview' : 'Show preview'}>
             <ChevronDown className={cn('size-5 transition-transform', !open && '-rotate-90')} />

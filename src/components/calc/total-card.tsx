@@ -1,24 +1,26 @@
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { useI18n } from '@/lib/i18n-context'
 import { money } from '@/lib/units'
 import { cn } from '@/lib/utils'
 
 export function TotalCard({ total, perPiece, perPieceDp = 2, formula, notices = [], pending, actions }: {
   total: number | null; perPiece?: number | null; perPieceDp?: number; formula?: ReactNode; notices?: string[]; pending?: string | null; actions?: ReactNode
 }) {
+  const { t } = useI18n()
   const ready = total !== null && !pending
   return (
     <div className="rounded-2xl bg-gradient-to-br from-brand via-brand to-[#f0bc00] p-3.5 text-brand-foreground shadow-sm ring-1 ring-black/10 sm:p-5">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[10px] font-bold tracking-[0.16em] text-brand-ink sm:text-[11px]">TOTAL SELLING PRICE</div>
+          <div className="text-[10px] font-bold tracking-[0.16em] text-brand-ink sm:text-[11px]">{t.totalSellingPrice}</div>
           <div className="mt-0.5 text-2xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl">
             {ready ? money(total) : 'RM —'}
           </div>
         </div>
         {ready && perPiece != null && (
           <div className="shrink-0 rounded-xl bg-black/8 px-3 py-1.5 text-right">
-            <div className="text-[10px] font-bold tracking-wider text-brand-ink">PER PIECE</div>
+            <div className="text-[10px] font-bold tracking-wider text-brand-ink">{t.perPiece}</div>
             <div className="text-base font-extrabold tabular-nums sm:text-lg">{money(perPiece, perPieceDp)}</div>
           </div>
         )}

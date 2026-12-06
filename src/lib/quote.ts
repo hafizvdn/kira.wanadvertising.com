@@ -1,3 +1,4 @@
+import { COPY, type Lang } from './i18n'
 import { money } from './units'
 
 export interface QuoteLine {
@@ -23,18 +24,19 @@ export const quoteNumber = (d = new Date()) => {
   return `Q-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
 }
 
-export function quoteText(line: QuoteLine, validityDays = 14): string {
+export function quoteText(line: QuoteLine, validityDays = 14, lang: Lang = 'en'): string {
+  const t = COPY[lang]
   return [
-    `*${COMPANY.name}* — Quotation`,
+    `*${COMPANY.name}* — ${t.quoteTextTitle}`,
     '',
     `*${line.item}*`,
     ...line.spec.map((s) => `• ${s}`),
-    `• Quantity: ${line.qty}`,
+    `• ${t.quoteTextQty}: ${line.qty}`,
     '',
-    `Price / pc: ${money(line.unitPrice)}`,
-    `*Total: ${money(line.total)}*`,
+    `${t.quoteTextUnit}: ${money(line.unitPrice)}`,
+    `*${t.quoteTextTotal}: ${money(line.total)}*`,
     '',
-    `_Valid for ${validityDays} days._`,
+    `_${t.quoteTextValid} ${validityDays} ${t.quoteTextDays}_`,
   ].join('\n')
 }
 

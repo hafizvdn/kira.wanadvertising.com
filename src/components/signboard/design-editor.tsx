@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useI18n } from '@/lib/i18n-context'
 import { BOX_DEPTHS, type BoxDepth, type ContentType, type SignboardBase, type SignboardType } from '@/lib/pricing/signboard'
 import { useTheme } from '@/lib/theme-context'
 import { UNITS, type Unit } from '@/lib/units'
@@ -73,6 +74,7 @@ export function DesignEditor({
   design, width, height, unit, type, base, steelFrameIn, content, hasSteelFrame,
 }: DesignEditorProps) {
   const { theme } = useTheme()
+  const { t } = useI18n()
   const isLightboard = type === 'lightboard'
   const direct = !isLightboard && base === 'direct'
   const objectMode = isLightboard || content === 'pvc2d'
@@ -926,7 +928,7 @@ export function DesignEditor({
             <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-cream px-1.5 text-xs font-bold tabular-nums text-cream-foreground">
               03
             </span>
-            <span>Design preview</span>
+            <span>{t.designPreview}</span>
           </CardTitle>
           <div className="flex items-center gap-1.5">
             <div role="tablist" aria-label="Preview mode" className="inline-flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/45 p-0.5 text-xs">
@@ -951,7 +953,7 @@ export function DesignEditor({
             </div>
             <Button type="button" size="sm" className="h-8 gap-1.5 px-3 text-xs font-bold" onClick={() => setStudioOpen(true)}>
               <PencilRuler className="size-3.5" />
-              <span>Edit Design</span>
+              <span>{t.editDesign}</span>
             </Button>
           </div>
         </CardHeader>

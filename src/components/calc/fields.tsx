@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useI18n } from '@/lib/i18n-context'
 import type { Rate } from '@/lib/price-context'
 import { convertUnit, stepNumber, UNITS, type Unit } from '@/lib/units'
 import { cn } from '@/lib/utils'
@@ -227,10 +228,11 @@ export interface SizePreset { label: string; w: number; h: number; unit: Unit }
 const UNIT_STEP: Record<Unit, number> = { ft: 1, in: 1, cm: 1, mm: 10 }
 
 export function DimensionFields({
-  dims, onChange, units = ['in', 'ft', 'cm', 'mm'], sizePresets, widthLabel = 'Width', heightLabel = 'Height',
+  dims, onChange, units = ['in', 'ft', 'cm', 'mm'], sizePresets, widthLabel, heightLabel,
 }: {
   dims: Dims; onChange: (d: Dims) => void; units?: Unit[]; sizePresets?: readonly SizePreset[]; widthLabel?: string; heightLabel?: string
 }) {
+  const { t } = useI18n()
   const changeUnit = (u: Unit) => {
     const conv = (s: string) => (Number.isFinite(num(s)) ? String(convertUnit(num(s), dims.unit, u)) : s)
     onChange({ unit: u, w: conv(dims.w), h: conv(dims.h) })
@@ -241,21 +243,21 @@ export function DimensionFields({
   return (
     <>
       <Field
-        label="Unit"
+        label={t.unit}
         className="col-span-2"
         labelAction={(
           <button
             type="button"
             onClick={swap}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            title="Swap width and height"
+            title={t.swapWH}
           >
             <ArrowLeftRight className="size-3.5" />
-            Swap W↔H
+            {t.swapWH}
           </button>
         )}
       >
-        <div role="radiogroup" aria-label="Unit" className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-input bg-muted/45 p-1">
+        <div role="radiogroup" aria-label={t.unit} className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-input bg-muted/45 p-1">
           {units.map((u) => {
             const active = dims.unit === u
             return (
@@ -282,7 +284,7 @@ export function DimensionFields({
 
       {sizePresets && sizePresets.length > 0 && (
         <div className="col-span-2 -mt-1 flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 text-[11px] font-medium text-muted-foreground">Presets:</span>
+          <span className="mr-0.5 text-[11px] font-medium text-muted-foreground">{t.presets}</span>
           {sizePresets.map((p) => {
             const active = dims.unit === p.unit && num(dims.w) === p.w && num(dims.h) === p.h
             return (
@@ -304,8 +306,8 @@ export function DimensionFields({
         </div>
       )}
 
-      <NumberField id="w" label={widthLabel} value={dims.w} onChange={(w) => onChange({ ...dims, w })} step={step} suffix={UNITS[dims.unit].short} />
-      <NumberField id="h" label={heightLabel} value={dims.h} onChange={(h) => onChange({ ...dims, h })} step={step} suffix={UNITS[dims.unit].short} />
+      <NumberField id="w" label={widthLabel ?? t.width} value={dims.w} onChange={(w) => onChange({ ...dims, w })} step={step} suffix={UNITS[dims.unit].short} />
+      <NumberField id="h" label={heightLabel ?? t.height} value={dims.h} onChange={(h) => onChange({ ...dims, h })} step={step} suffix={UNITS[dims.unit].short} />
     </>
   )
 }
@@ -315,6 +317,7 @@ export function RateField({
 }: {
   rate: Rate; label: ReactNode; suffix?: string; step?: number; className?: string
 }) {
+  const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const fromSheet = rate.sheet !== null
   const bump = (dir: 1 | -1, fast = false) => {
@@ -331,13 +334,13 @@ export function RateField({
       className={className}
       labelAction={fromSheet && (
         <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-          <span>Override</span>
-          <Switch size="sm" checked={rate.overridden} onCheckedChange={rate.setOverridden} aria-label={'Override ' + label} />
+          <span>{t.override}</span>
+          <Switch size="sm" checked={rate.overridden} onCheckedChange={rate.setOverridden} aria-label={`${t.override} ${label}`} />
         </label>
       )}
       hint={fromSheet
-        ? rate.overridden ? <span className="text-amber-700 dark:text-amber-400">Override active · sheet rate RM {rate.sheet}</span> : 'From price sheet'
-        : <span className="text-amber-700 dark:text-amber-400">Not in price sheet — enter rate or click − / +</span>}
+        ? rate.overridden ? <span className="text-amber-700 dark:text-amber-400">{t.overrideActive} {rate.sheet}</span> : t.fromPriceSheet
+        : <span className="text-amber-700 dark:text-amber-400">{t.notInPriceSheet}</span>}
     >
       {rate.editable ? (
         <div className="flex items-center overflow-hidden rounded-lg border border-input bg-card transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
