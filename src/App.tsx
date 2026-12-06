@@ -74,7 +74,7 @@ export default function App() {
             {lang === 'ms' ? 'Log keluar' : 'Log out'}
           </button>
         </footer>
-        <StickyNote note={note} onChange={setNote} />
+        <StickyNote note={note} onChange={setNote} cred={cred} />
       </div>
     </PricesProvider>
   )

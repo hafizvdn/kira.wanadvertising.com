@@ -29,6 +29,9 @@ function makeScript(passwords = { STAFF_PASSWORD: 'kopi-banner-harimau-77', ADMI
       getRange: (r: number | string, _c?: number, n = 1) => ({
         setNumberFormat() {},
         getValues: () => rows.slice(Number(r) - 1, Number(r) - 1 + n).map((x) => [...x]),
+        setValues: (vals: unknown[][]) => {
+          vals.forEach((v, idx) => { rows[Number(r) - 1 + idx] = [...v] })
+        },
       }),
       getLastRow: () => rows.length,
       deleteRows: (start: number, n: number) => void rows.splice(start - 1, n),
@@ -233,5 +236,46 @@ describe('email alert on lockout', () => {
   it('testAlertEmail sends a test message to the owner', () => {
     s.run('testAlertEmail')
     expect(s.mails[0]).toMatchObject({ to: 'owner@example.com', subject: expect.stringMatching(/alerts are working/) })
+  })
+})
+
+describe('shared sticky note sync (Notes tab)', () => {
+  it('auto-creates Notes tab, saves/updates in-place, and syncs across staff devices', () => {
+    const ali = s.get({ login: '1', key: STAFF, name: 'Ali', device: 'Windows · Chrome' }).token
+    const siti = s.get({ login: '1', key: STAFF, name: 'Siti', device: 'iPhone · Safari' }).token
+
+    // Empty initially (no Notes tab created yet)
+    expect(s.get({ token: ali, note: '1' })).toEqual({
+      ok: true,
+      note: { text: '', theme: 'yellow', updatedBy: '', updatedAt: 0 },
+    })
+    expect(s.sheets.Notes).toBeUndefined()
+
+    // Ali saves a note -> creates Notes tab with header + 1 shared row
+    const saved1 = s.post({ action: 'note_save', staffToken: ali, text: '• Print 50 Arch Files', theme: 'mint' })
+    expect(saved1.ok).toBe(true)
+    expect(saved1.note).toMatchObject({ text: '• Print 50 Arch Files', theme: 'mint', updatedBy: 'Ali' })
+    expect(s.sheets.Notes).toHaveLength(2)
+
+    // Siti reads it from her device
+    const loaded = s.get({ token: siti, note: '1' })
+    expect(loaded.ok).toBe(true)
+    expect(loaded.note).toMatchObject({ text: '• Print 50 Arch Files', theme: 'mint', updatedBy: 'Ali' })
+
+    // Siti edits it -> updates row 2 in-place (still 2 rows total, no duplicates)
+    const saved2 = s.post({ action: 'note_save', staffToken: siti, text: '1. Done!', theme: 'sky' })
+    expect(saved2.ok).toBe(true)
+    expect(saved2.note).toMatchObject({ text: '1. Done!', theme: 'sky', updatedBy: 'Siti' })
+    expect(s.sheets.Notes).toHaveLength(2)
+  })
+
+  it('rejects invalid or revoked staff tokens and keeps admin isolated', () => {
+    expect(s.get({ token: 'f'.repeat(64), note: '1' })).toMatchObject({ ok: false, code: 'token_invalid' })
+    expect(s.post({ action: 'note_save', staffToken: 'f'.repeat(64), text: 'nope', theme: 'yellow' })).toMatchObject({
+      ok: false,
+      code: 'token_invalid',
+    })
+    const staff = s.get({ login: '1', key: STAFF, name: 'Ali' }).token
+    expect(s.post({ action: 'list', token: staff })).toMatchObject({ ok: false, code: 'admin_session' })
   })
 })

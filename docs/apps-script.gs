@@ -122,6 +122,67 @@ function verifyStaff(key) {
 
 const LOG_SHEET_NAME = 'Logins';
 const LOG_MAX_ROWS = 5000;
+const NOTES_SHEET_NAME = 'Notes';
+const NOTE_MAX_LEN = 10000;
+const NOTE_THEMES = { yellow: true, mint: true, sky: true, rose: true };
+
+function getNotesSheet(createIfMissing) {
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(NOTES_SHEET_NAME);
+  if (!sheet && createIfMissing) {
+    sheet = ss.insertSheet(NOTES_SHEET_NAME);
+    sheet.appendRow(['Scope', 'Text', 'Theme', 'UpdatedBy', 'UpdatedAt']);
+    sheet.setFrozenRows(1);
+    sheet.getRange('B:B').setNumberFormat('@');
+    sheet.getRange('E:E').setNumberFormat('d mmm yyyy hh:mm');
+  }
+  return sheet;
+}
+
+function readSharedNote() {
+  const sheet = getNotesSheet(false);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { text: '', theme: 'yellow', updatedBy: '', updatedAt: 0 };
+  }
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][0] || '').trim().toLowerCase() === 'shared') {
+      const rawTheme = String(values[i][2] || 'yellow').trim().toLowerCase();
+      const rawTime = values[i][4];
+      const updatedAt = rawTime instanceof Date ? rawTime.getTime() : Date.parse(rawTime) || 0;
+      return {
+        text: String(values[i][1] == null ? '' : values[i][1]),
+        theme: NOTE_THEMES[rawTheme] ? rawTheme : 'yellow',
+        updatedBy: String(values[i][3] || ''),
+        updatedAt: updatedAt,
+      };
+    }
+  }
+  return { text: '', theme: 'yellow', updatedBy: '', updatedAt: 0 };
+}
+
+function writeSharedNote(text, theme, updatedBy) {
+  const sheet = getNotesSheet(true);
+  const cleanText = String(text == null ? '' : text).slice(0, NOTE_MAX_LEN);
+  const cleanTheme = NOTE_THEMES[String(theme || '').toLowerCase()] ? String(theme).toLowerCase() : 'yellow';
+  const cleanBy = logText(updatedBy, 60) || 'Staff';
+  const now = new Date();
+  const values = sheet.getDataRange().getValues();
+  let rowNum = -1;
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][0] || '').trim().toLowerCase() === 'shared') {
+      rowNum = i + 1;
+      break;
+    }
+  }
+  const row = ['shared', cleanText, cleanTheme, cleanBy, now];
+  if (rowNum > 0) {
+    sheet.getRange(rowNum, 1, 1, 5).setValues([row]);
+  } else {
+    sheet.appendRow(row);
+  }
+  return { text: cleanText, theme: cleanTheme, updatedBy: cleanBy, updatedAt: now.getTime() };
+}
 
 /** Plain text for the log: short, and never treated as a spreadsheet formula. */
 function logText(v, max) {
@@ -359,6 +420,9 @@ function doGet(e) {
       if (!checkToken(p.token, 'staff')) {
         return jsonOut({ ok: false, code: 'token_invalid', error: 'You were logged out (session expired, password changed or logged out by admin). Please log in again.' });
       }
+      if (p.note === '1') {
+        return jsonOut({ ok: true, note: readSharedNote() });
+      }
       return jsonOut(rowsToPricesMap(readAllRows(getSheet())));
     }
     if (p.login !== '1') return jsonOut({ ok: false, code: 'login_required', error: 'Please log in again.' });
@@ -394,6 +458,18 @@ function doPost(e) {
   try {
     const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : {};
     const action = String(body.action || 'login').toLowerCase();
+
+    // Staff-authenticated shared Sticky Note save (does not grant any admin access)
+    if (action === 'note_save') {
+      const staffRec = checkToken(body.staffToken, 'staff');
+      if (!staffRec) {
+        return jsonOut({ ok: false, code: 'token_invalid', error: 'Session expired. Please log in again.' });
+      }
+      lock.waitLock(10000);
+      const saved = writeSharedNote(body.text, body.theme, staffRec.name);
+      return jsonOut({ ok: true, note: saved });
+    }
+
     let issued = null;
     if (body.token) {
       if (!checkToken(body.token, 'admin')) {
