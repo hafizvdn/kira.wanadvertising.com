@@ -6,6 +6,7 @@ import { ChoiceField, NumberField, RateField, num } from '@/components/calc/fiel
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
+import { BusinessCardCalculator } from '@/components/essentials/business-card-calc'
 import { EssentialProductPreview } from '@/components/essentials/product-preview'
 import { Card } from '@/components/ui/card'
 import { useI18n } from '@/lib/i18n-context'
@@ -315,5 +316,6 @@ export default function EssentialsPage() {
   const { sub } = useLocation()
   const product = findEssentialProduct(sub)
   if (!product) return <EssentialsPicker />
+  if (product.id === 'business_card') return <BusinessCardCalculator />
   return <EssentialCalculator key={product.id} product={product} />
 }
