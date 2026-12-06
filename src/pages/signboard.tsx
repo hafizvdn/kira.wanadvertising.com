@@ -199,7 +199,6 @@ export default function SignboardPage() {
               value={type}
               onChange={setType}
               options={SIGNBOARD_TYPES}
-              cols={2}
               className="col-span-2"
             />
             {opts.isLightboard ? (
@@ -208,7 +207,6 @@ export default function SignboardPage() {
                 value="poly_lightbox"
                 onChange={() => {}}
                 options={opts.bases}
-                cols="auto"
                 className="col-span-2"
               />
             ) : (
@@ -217,7 +215,6 @@ export default function SignboardPage() {
                 value={stdBase}
                 onChange={(b) => setStdBase(b as StandardBase)}
                 options={BASE_LABELS}
-                cols="auto"
                 className="col-span-2"
               />
             )}
@@ -231,7 +228,6 @@ export default function SignboardPage() {
                   else setStdFinish(f as StandardFinish)
                 }}
                 options={opts.finishes}
-                cols={opts.isLightboard ? 3 : 2}
                 className="col-span-2"
               />
             )}
@@ -242,7 +238,6 @@ export default function SignboardPage() {
                 value={steelFrame}
                 onChange={(s) => setSteelFrame(s as SteelFrameSize)}
                 options={Object.fromEntries(STEEL_FRAME_SIZES.map((s) => [s, `${s} inch`]))}
-                cols={3}
                 className="col-span-2"
               />
             )}
@@ -253,7 +248,6 @@ export default function SignboardPage() {
                 value={effectiveContent}
                 onChange={(c) => { if (!opts.forcePvc2d) setContent(c as ContentType) }}
                 options={opts.forcePvc2d ? { pvc2d: CONTENT_TYPES.pvc2d } : CONTENT_TYPES}
-                cols={opts.forcePvc2d ? 'auto' : 2}
                 hint={opts.forcePvc2d ? 'Direct Wall Mount uses 2D PVC Board objects.' : undefined}
                 className="col-span-2"
               />

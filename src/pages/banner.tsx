@@ -73,10 +73,10 @@ export default function BannerPage() {
       actions={actions}
       form={
         <Section n="01" title="Specification">
-          <ChoiceField label="Material" value={material} onChange={setMaterial} options={MATERIALS} cols={3} className="col-span-2" />
+          <ChoiceField label="Material" value={material} onChange={setMaterial} options={MATERIALS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} sizePresets={BANNER_PRESETS} />
           <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20]} className="col-span-2" />
-          <ChoiceField label="Finishing" value={finish} onChange={setFinish} options={FINISHES} cols={2} className="col-span-2" />
+          <ChoiceField label="Finishing" value={finish} onChange={setFinish} options={FINISHES} className="col-span-2" />
         </Section>
       }
       pricing={

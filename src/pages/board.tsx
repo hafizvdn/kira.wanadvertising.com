@@ -103,14 +103,14 @@ export default function BoardPage() {
       actions={actions}
       form={
         <Section n="01" title="Specification">
-          <ChoiceField label="Material" value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIAL_LABELS} cols={2} className="col-span-2" />
-          <ChoiceField label="Thickness" value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((t) => [String(t), `${t} mm`]))} cols="auto" className="col-span-2" />
-          <ChoiceField label="Finishing" value={fin} onChange={setFinish} options={Object.fromEntries(finishes.map((f) => [f, BOARD_FINISHES[f]]))} cols={2} className="col-span-2" />
-          <ChoiceField label="Cutting" value={cut} onChange={setCut} options={BOARD_CUTS} cols={3} className="col-span-2" />
+          <ChoiceField label="Material" value={material} onChange={(m) => { setMaterial(m); setPage(0) }} options={MATERIAL_LABELS} className="col-span-2" />
+          <ChoiceField label="Thickness" value={thickness} onChange={setThickness} options={Object.fromEntries(BOARD_THICKNESS.map((t) => [String(t), `${t} mm`]))} className="col-span-2" />
+          <ChoiceField label="Finishing" value={fin} onChange={setFinish} options={Object.fromEntries(finishes.map((f) => [f, BOARD_FINISHES[f]]))} className="col-span-2" />
+          <ChoiceField label="Cutting" value={cut} onChange={setCut} options={BOARD_CUTS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={(d) => { setDims(d); setPage(0) }} sizePresets={BOARD_PRESETS} />
           <NumberField id="qty" label="Quantity" value={qty} onChange={(v) => { setQty(v); setPage(0) }} integer min={1} suffix="pcs" presets={[1, 2, 5, 10, 20, 50]} className="col-span-2" />
           <NumberField id="gap" label="Cutting gap" value={gap} onChange={setGap} step={0.25} suffix="in" presets={[0, 0.25, 0.5]} className="col-span-2" />
-          <ChoiceField label="Orientation" value={rotation} onChange={setRotation} options={ROTATIONS} cols={3} className="col-span-2" />
+          <ChoiceField label="Orientation" value={rotation} onChange={setRotation} options={ROTATIONS} className="col-span-2" />
         </Section>
       }
       pricing={

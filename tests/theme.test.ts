@@ -1,21 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import { parseTheme, resolveTheme, THEME_META_COLOR } from '@/lib/theme'
+import { isMalaysiaNight, parseTheme, resolveTheme, THEME_META_COLOR } from '@/lib/theme'
+
+/** A time in Malaysia (UTC+8) as a timestamp. */
+const myt = (h: number, m = 0) => Date.UTC(2026, 11, 6, h - 8, m)
 
 describe('theme', () => {
-  it('parses stored theme values with safe fallback to system', () => {
+  it('parses stored theme values with safe fallback to auto', () => {
     expect(parseTheme('light')).toBe('light')
     expect(parseTheme('dark')).toBe('dark')
-    expect(parseTheme('system')).toBe('system')
-    expect(parseTheme(null)).toBe('system')
-    expect(parseTheme(undefined)).toBe('system')
-    expect(parseTheme('sepia')).toBe('system')
+    expect(parseTheme(null)).toBe('auto')
+    expect(parseTheme(undefined)).toBe('auto')
+    expect(parseTheme('sepia')).toBe('auto')
   })
 
-  it('resolves explicit and system preferences', () => {
-    expect(resolveTheme('light', true)).toBe('light')
-    expect(resolveTheme('dark', false)).toBe('dark')
-    expect(resolveTheme('system', true)).toBe('dark')
-    expect(resolveTheme('system', false)).toBe('light')
+  it('night in Malaysia is 7 pm to 7 am', () => {
+    expect(isMalaysiaNight(myt(18, 59))).toBe(false)
+    expect(isMalaysiaNight(myt(19))).toBe(true)
+    expect(isMalaysiaNight(myt(23, 30))).toBe(true)
+    expect(isMalaysiaNight(myt(6, 59))).toBe(true)
+    expect(isMalaysiaNight(myt(7))).toBe(false)
+    expect(isMalaysiaNight(myt(13))).toBe(false)
+  })
+
+  it('auto follows Malaysia time; light and dark are fixed', () => {
+    expect(resolveTheme('auto', myt(20))).toBe('dark')
+    expect(resolveTheme('auto', myt(10))).toBe('light')
+    expect(resolveTheme('light', myt(22))).toBe('light')
+    expect(resolveTheme('dark', myt(12))).toBe('dark')
   })
 
   it('defines meta theme-color for both modes', () => {

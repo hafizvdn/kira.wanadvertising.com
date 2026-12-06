@@ -98,12 +98,12 @@ export default function StickerPage() {
       actions={actions}
       form={
         <Section n="01" title="Specification">
-          <ChoiceField label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} cols={2} className="col-span-2" />
+          <ChoiceField label="Material" value={material} onChange={setMaterial} options={STICKER_MATERIALS} className="col-span-2" />
           <DimensionFields dims={dims} onChange={setDims} units={['in', 'cm', 'mm']} sizePresets={STICKER_PRESETS} />
           <NumberField id="qty" label="Quantity" value={qty} onChange={setQty} integer min={1} step={10} suffix="pcs" presets={[50, 100, 200, 500, 1000]} className="col-span-2" />
           <NumberField id="gap" label="Gap" value={gap} onChange={setGap} suffix="mm" presets={[0, 2, 3, 5]} />
           <NumberField id="margin" label="Extra margin" value={margin} onChange={setMargin} step={5} suffix="mm" presets={[0, 5, 10]} />
-          <ChoiceField label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} cols={3} className="col-span-2" />
+          <ChoiceField label="Orientation" value={orientation} onChange={setOrientation} options={ORIENT} className="col-span-2" />
         </Section>
       }
       pricing={
