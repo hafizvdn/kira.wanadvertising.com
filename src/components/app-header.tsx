@@ -2,7 +2,9 @@ import { ArrowLeft, Lock, Moon, RefreshCw, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePrices } from '@/lib/price-context'
 import { go, type Route } from '@/lib/router'
+import type { ThemePreference } from '@/lib/theme'
 import { useTheme } from '@/lib/theme-context'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 function PriceStatus() {
@@ -29,22 +31,31 @@ function PriceStatus() {
   )
 }
 
+const THEME_OPTIONS: Record<ThemePreference, string> = {
+  auto: 'Auto (Malaysia time)',
+  light: 'Light',
+  dark: 'Dark',
+}
+
+/** Theme dropdown: Auto follows Malaysia time (dark 7 pm – 7 am), or pick Light / Dark. */
 function ThemeToggle() {
-  const { theme, toggleTheme } = useTheme()
+  const { preference, theme, setTheme } = useTheme()
   const isDark = theme === 'dark'
-  const label = isDark ? 'Switch to light theme' : 'Switch to dark theme'
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="size-10 rounded-full hover:bg-black/10 dark:hover:bg-white/10"
-      onClick={toggleTheme}
-      aria-label={label}
-      aria-pressed={isDark}
-      title={label}
-    >
-      {isDark ? <Sun className="size-[18px] text-brand" /> : <Moon className="size-[18px]" />}
-    </Button>
+    <Select value={preference} onValueChange={(v) => setTheme(v as ThemePreference)}>
+      <SelectTrigger
+        aria-label={`Theme: ${THEME_OPTIONS[preference]}`}
+        title={`Theme: ${THEME_OPTIONS[preference]}`}
+        className="size-10 justify-center rounded-full border-0 bg-transparent p-0 shadow-none hover:bg-black/10 dark:bg-transparent dark:hover:bg-white/10 [&>svg:last-child]:hidden"
+      >
+        {isDark ? <Moon className="size-[18px] text-brand" /> : <Sun className="size-[18px]" />}
+      </SelectTrigger>
+      <SelectContent position="popper" align="end">
+        {(Object.keys(THEME_OPTIONS) as ThemePreference[]).map((k) => (
+          <SelectItem key={k} value={k} className="py-2.5">{THEME_OPTIONS[k]}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

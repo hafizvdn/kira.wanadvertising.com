@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  applyTheme, getSystemDark, parseTheme, readStoredTheme, resolveTheme, saveStoredTheme, THEME_STORAGE_KEY,
+  applyTheme, parseTheme, readStoredTheme, resolveTheme, saveStoredTheme, THEME_STORAGE_KEY,
   type ResolvedTheme, type ThemePreference,
 } from './theme'
 
@@ -8,27 +8,24 @@ interface ThemeCtx {
   preference: ThemePreference
   theme: ResolvedTheme
   setTheme: (next: ThemePreference) => void
-  toggleTheme: () => void
 }
 
 const ThemeContext = createContext<ThemeCtx | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>(readStoredTheme)
-  const [systemDark, setSystemDark] = useState<boolean>(getSystemDark)
+  const [now, setNow] = useState(Date.now)
 
-  const theme = resolveTheme(preference, systemDark)
+  const theme = resolveTheme(preference, now)
 
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
 
+  // Auto switches at 7 pm / 7 am Malaysia time while the app stays open.
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
   }, [])
 
   useEffect(() => {
@@ -45,13 +42,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     saveStoredTheme(next)
   }, [])
 
-  const toggleTheme = useCallback(() => {
-    const next: ResolvedTheme = theme === 'dark' ? 'light' : 'dark'
-    setPreference(next)
-    saveStoredTheme(next)
-  }, [theme])
-
-  const value = useMemo(() => ({ preference, theme, setTheme, toggleTheme }), [preference, theme, setTheme, toggleTheme])
+  const value = useMemo(() => ({ preference, theme, setTheme }), [preference, theme, setTheme])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 

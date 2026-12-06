@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Lock, Minus, PencilLine, Plus } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -191,51 +191,16 @@ export function NumberField({
   )
 }
 
-/** One-click option pills for fast mouse & touch selection without opening a dropdown. */
+/** A labelled dropdown of choices (ids are generated, so callers only pass label/value/options). */
 export function ChoiceField<T extends string>({
-  label, value, onChange, options, cols = 2, hint, className,
+  label, value, onChange, options, hint, className,
 }: {
   label: ReactNode; value: T; onChange: (v: T) => void
   options: Record<string, string> | readonly string[]
-  cols?: 2 | 3 | 4 | 'auto'
   hint?: ReactNode; className?: string
 }) {
-  const entries = Array.isArray(options) ? options.map((o) => [o, o] as const) : Object.entries(options)
-  const gridCls = cols === 'auto'
-    ? 'flex flex-wrap gap-1.5'
-    : cols === 4
-      ? 'grid grid-cols-2 gap-1.5 sm:grid-cols-4'
-      : cols === 3
-        ? 'grid grid-cols-3 gap-1.5'
-        : 'grid grid-cols-2 gap-1.5'
-
-  return (
-    <Field label={label} hint={hint} className={className}>
-      <div role="radiogroup" aria-label={typeof label === 'string' ? label : undefined} className={gridCls}>
-        {entries.map(([v, l]) => {
-          const active = value === v
-          return (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => onChange(v as T)}
-              className={cn(
-                'min-h-10 cursor-pointer rounded-lg border px-2.5 py-1.5 text-center text-[13px] leading-tight font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                cols === 'auto' && 'min-h-9 min-w-[3rem] px-3',
-                active
-                  ? 'border-brand bg-brand font-semibold text-brand-foreground shadow-2xs'
-                  : 'border-input bg-card text-foreground/85 hover:border-brand/60 hover:bg-muted/60 dark:bg-input/30 dark:hover:bg-input/50',
-              )}
-            >
-              {l}
-            </button>
-          )
-        })}
-      </div>
-    </Field>
-  )
+  const id = useId()
+  return <SelectField id={id} label={label} value={value} onChange={onChange} options={options} hint={hint} className={className} />
 }
 
 export function SelectField<T extends string>({ id, label, value, onChange, options, hint, className }: {
