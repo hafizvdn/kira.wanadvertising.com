@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, defaultBcState, deriveBcSpec, findBcPrice, formatCornerLabel,
+  isLockedBcCategory,
 } from '@/lib/pricing/business-card'
 
-describe('Business Card v73 parity', () => {
-  it('starts with exact v73 blank defaults until staff selects Size, Paper, Lamination & Quantity', () => {
+describe('Business Card v95 parity', () => {
+  it('starts with exact v95 blank defaults until staff selects Size, Paper, Lamination & Quantity', () => {
     const def = defaultBcState()
     expect(def).toMatchObject({
       category: 'Standard Card',
@@ -21,45 +22,67 @@ describe('Business Card v73 parity', () => {
     const d = deriveBcSpec(def)
     expect(d.key).toBeNull()
     expect(d.price).toBeUndefined()
+    expect(d.priceLocked).toBe(false)
     expect(d.pendingMessage).toBe('Choose a size from the list.')
   })
 
-  it('matches published Standard Card Gloss Lamination selling prices (2-sided & 1-sided)', () => {
+  it('matches all 3 worked examples in BUSINESS-CARD-CALCULATOR-SPEC.md (v95) to the exact sen', () => {
+    const base = { ...defaultBcState(), size: '89 × 54 mm', stock: 'Gloss Art Card 250 gsm', sides: '1 muka', surface: 'Laminasi gloss' }
+
+    // Example 1: Gloss 250, 4C Front, Gloss Lam, 500 pcs, no finishing -> WM 4,095 -> 6,552 sen (RM65.52)
+    const ex1 = deriveBcSpec({ ...base, quantity: '500' })
+    expect(ex1.price).toEqual({ base: 6552, extra: 0, design: 0 })
+    expect(ex1.priceLocked).toBe(true)
+
+    // Example 2: Gloss 250, 4C Front, Gloss Lam, 1,000 pcs, Hot Stamping 1C Front + Round Corner -> WM 7,970 + 5,660 + 1,500 = 15,130 -> 24,208 sen (RM242.08)
+    const ex2 = deriveBcSpec({
+      ...base,
+      quantity: '1000',
+      hotStamping: '1C (Front)',
+      foilFront1: 'Gold',
+      roundCorner: 'yes',
+      cornerPattern: 'RC0601',
+    })
+    expect(ex2.price).toEqual({ base: 24208, extra: 0, design: 0 })
+    expect(ex2.priceLocked).toBe(true)
+
+    // Example 3: Same as (1) but Package 2 In 1 -> WM 4,095 * 2 = 8,190 -> 13,104 sen (RM131.04)
+    const ex3 = deriveBcSpec({ ...base, quantity: '500', packageCount: 2 })
+    expect(ex3.multiDesign).toBe(true)
+    expect(ex3.totalCards).toBe(1000)
+    expect(ex3.price).toEqual({ base: 13104, extra: 0, design: 0 })
+  })
+
+  it('matches WM tables across Varnish, Soft Touch, Matte Lam, Gloss Lam, Spot UV & fine cards', () => {
     const base = { ...defaultBcState(), size: '89 × 54 mm' }
-    // Gloss Art 250gsm, 2-sided, Gloss Lam, 300 pcs -> RM 55.12 (5512 sen)
-    const d250Both = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi gloss', quantity: '300' })
-    expect(d250Both.price).toEqual({ base: 5512, extra: 0, design: 0 })
 
-    // Gloss Art 250gsm, 1-sided -> round((4504 + 5512) / 2) = 5008 sen (RM 50.08)
-    const d250Front = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '1 muka', surface: 'Laminasi gloss', quantity: '300' })
-    expect(d250Front.price).toEqual({ base: 5008, extra: 0, design: 0 })
+    // Gloss Art 250gsm, 2-sided, Matte Lam, 300 pcs: WM 2290 -> 2290 + max(1500, 1374) = 3790 sen
+    expect(deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '300' }).price)
+      .toEqual({ base: 3790, extra: 0, design: 0 })
 
-    // Gloss Art 310gsm, 2-sided, 1000 pcs -> 16448 sen (RM 164.48)
-    const d310 = deriveBcSpec({ ...base, stock: 'Gloss Art Card 310 gsm', sides: '2 muka', surface: 'Laminasi gloss', quantity: '1000' })
-    expect(d310.price).toEqual({ base: 16448, extra: 0, design: 0 })
+    // Gloss Art 250gsm, 2-sided, Matte Lam, 1000 pcs: WM 5660 -> 5660 + 3396 = 9056 sen
+    expect(deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '1000' }).price)
+      .toEqual({ base: 9056, extra: 0, design: 0 })
 
-    // Gloss Art 360gsm, 1-sided uses final selling table directly -> 14600 sen at 1000 pcs
-    const d360Front = deriveBcSpec({ ...base, stock: 'Gloss Art Card 360 gsm', sides: '1 muka', surface: 'Laminasi gloss', quantity: '1000' })
-    expect(d360Front.price).toEqual({ base: 14600, extra: 0, design: 0 })
+    // Varnish: Gloss 250, 1-sided, 500 pcs: WM 2310 -> 2310 + 1500 = 3810 sen
+    expect(deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '1 muka', surface: 'Varnis gloss', quantity: '500' }).price)
+      .toEqual({ base: 3810, extra: 0, design: 0 })
 
-    // Uncoated Linen 240gsm (surface becomes Tiada), 2-sided, 500 pcs -> 7896 sen
+    // Soft Touch: Gloss 310, 2-sided, 500 pcs: WM 5565 -> 5565 + 3339 = 8904 sen
+    expect(deriveBcSpec({ ...base, stock: 'Gloss Art Card 310 gsm', sides: '2 muka', surface: 'Soft Touch Lamination', quantity: '500' }).price)
+      .toEqual({ base: 8904, extra: 0, design: 0 })
+
+    // Fine card Linen 240 (uses Varnish Gloss 310 table): 2-sided, 500 pcs -> WM 4515 -> 4515 + 2709 = 7224 sen
     const dLinen = deriveBcSpec({ ...base, stock: 'Linen 240 gsm', sides: '2 muka', quantity: '500' })
     expect(dLinen.surfaceVisible).toBe(false)
     expect(dLinen.effectiveSurface).toBe('Tiada')
-    expect(dLinen.price).toEqual({ base: 7896, extra: 0, design: 0 })
-  })
+    expect(dLinen.price).toEqual({ base: 7224, extra: 0, design: 0 })
 
-  it('matches WM cost + max(RM 15, 60%) markup for Matte Lamination & Silkscreen Spot UV', () => {
-    const base = { ...defaultBcState(), size: '89 × 54 mm' }
-    // Gloss Art 250gsm, 2-sided, Matte Lam, 300 pcs: WM cost 2290 -> 2290 + max(1500, round(1374)) = 3790 sen
-    const matte300 = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '300' })
-    expect(matte300.price).toEqual({ base: 3790, extra: 0, design: 0 })
+    // Fine card Super White 250 promo (2-sided, 500 pcs): WM 3310 -> 3310 + 1986 = 5296 sen
+    expect(deriveBcSpec({ ...base, stock: 'Super White 250 gsm', sides: '2 muka', quantity: '500' }).price)
+      .toEqual({ base: 5296, extra: 0, design: 0 })
 
-    // Gloss Art 250gsm, 2-sided, Matte Lam, 1000 pcs: WM cost 5660 -> 5660 + round(5660 * 0.6 = 3396) = 9056 sen
-    const matte1000 = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '1000' })
-    expect(matte1000.price).toEqual({ base: 9056, extra: 0, design: 0 })
-
-    // Silkscreen Spot UV (Both sides) on Gloss Art 310gsm, 2-sided, Matte Lam, 500 pcs: WM cost 5755 -> 5755 + round(3453) = 9208 sen
+    // Silkscreen Spot UV (Both sides) on Gloss Art 310gsm, 2-sided, Matte Lam, 500 pcs: WM 5755 -> 9208 sen
     const uvBoth = deriveBcSpec({
       ...base,
       stock: 'Gloss Art Card 310 gsm',
@@ -70,22 +93,112 @@ describe('Business Card v73 parity', () => {
     })
     expect(uvBoth.spotAvailable).toBe(true)
     expect(uvBoth.price).toEqual({ base: 9208, extra: 0, design: 0 })
-
-    // Spot UV incompatible with Embossing
     expect(uvBoth.canEmboss).toBe(false)
     expect(uvBoth.effectiveEmbossing).toBe('Not Required')
   })
 
-  it('enforces custom size validation and orientation for Standard Card', () => {
+  it('auto-prices Round Corner, Hole Punching, Embossing, Hot Stamping (1C-4C) & combined finishes', () => {
+    const base = { ...defaultBcState(), size: '89 × 54 mm', stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi gloss' }
+    expect(BC_CORNER_CHOICES).toHaveLength(15)
+    expect(formatCornerLabel('RC0601')).toBe('RC0601 — All 4 corners')
+    expect(formatCornerLabel('RC0612')).toBe('RC0612 — Top left')
+    expect(BC_DESIGN_FEES_SEN).toEqual({ none: 0, one: 2000, double: 3000 })
+
+    // Round Corner: Gloss 250 Both, Gloss Lam, 300 pcs -> WM 3445 + 630 = 4075 -> 6520 sen
+    const rc = deriveBcSpec({ ...base, quantity: '300', roundCorner: 'yes', cornerPattern: 'RC0601' })
+    expect(rc.price).toEqual({ base: 6520, extra: 0, design: 0 })
+
+    // Hole Punching 3mm === 5mm === Round Corner surcharge
+    const hole3 = deriveBcSpec({ ...base, quantity: '300', holePunching: '3 mm' })
+    const hole5 = deriveBcSpec({ ...base, quantity: '300', holePunching: '5 mm' })
+    expect(hole3.price).toEqual({ base: 6520, extra: 0, design: 0 })
+    expect(hole5.price).toEqual(hole3.price)
+
+    // Embossing Front === Back: Gloss 250 Both, Gloss Lam, 500 pcs -> WM 4935 + 7875 = 12810 -> 20496 sen
+    const embFront = deriveBcSpec({ ...base, quantity: '500', embossing: 'Front' })
+    const embBack = deriveBcSpec({ ...base, quantity: '500', embossing: 'Back' })
+    expect(embFront.price).toEqual({ base: 20496, extra: 0, design: 0 })
+    expect(embBack.price).toEqual(embFront.price)
+
+    // Hot Stamping: 1C (Front) + 1C (Back) === 2C (Front) on coated card
+    const hs1f1b = deriveBcSpec({ ...base, quantity: '500', hotStamping: '1C (Front) + 1C (Back)' })
+    const hs2f = deriveBcSpec({ ...base, quantity: '500', hotStamping: '2C (Front)' })
+    // WM 4935 + 6720 = 11655 -> 11655 + round(6993) = 18648 sen
+    expect(hs1f1b.price).toEqual({ base: 18648, extra: 0, design: 0 })
+    expect(hs2f.price).toEqual(hs1f1b.price)
+
+    // Fine card allows 1C/2C Front or Back, but NOT Front + Back combos
+    const fineCard = deriveBcSpec({ ...defaultBcState(), size: '89 × 54 mm', stock: 'Linen 240 gsm', sides: '2 muka', quantity: '500' })
+    expect(fineCard.stampingModes.map((m) => m.label)).toEqual([
+      'No Hot Stamping', '1C (Front)', '1C (Back)', '2C (Front)', '2C (Back)',
+    ])
+
+    // Spot UV + Round Corner combined: Gloss 250 Both, Matte Lam, 500 pcs, Spot UV Front (WM 3780) + RC (840) = 4620 -> 7392 sen
+    const spotRc = deriveBcSpec({
+      ...defaultBcState(),
+      size: '89 × 54 mm',
+      stock: 'Gloss Art Card 250 gsm',
+      sides: '2 muka',
+      surface: 'Laminasi matte',
+      quantity: '500',
+      spotUV: 'Front',
+      roundCorner: 'yes',
+      cornerPattern: 'RC0615',
+    })
+    expect(spotRc.price).toEqual({ base: 7392, extra: 0, design: 0 })
+  })
+
+  it('locks calculated built-in prices over saved prices, while allowing saved manual prices for Custom Size', () => {
+    const std = deriveBcSpec({
+      ...defaultBcState(),
+      size: '89 × 54 mm',
+      stock: 'Gloss Art Card 250 gsm',
+      sides: '1 muka',
+      surface: 'Laminasi gloss',
+      quantity: '500',
+    })
+    // Even if a stale browser-saved price exists, built-in v95 price wins in deriveBcSpec
+    const withSaved = deriveBcSpec(
+      {
+        ...defaultBcState(),
+        size: '89 × 54 mm',
+        stock: 'Gloss Art Card 250 gsm',
+        sides: '1 muka',
+        surface: 'Laminasi gloss',
+        quantity: '500',
+      },
+      { [std.key!]: { base: 99999, extra: 0, design: 0 } },
+    )
+    expect(withSaved.priceLocked).toBe(true)
+    expect(withSaved.price).toEqual({ base: 6552, extra: 0, design: 0 })
+
+    // Custom size has no built-in price, so saved manual price works
+    const customSpec = {
+      ...defaultBcState(),
+      size: 'custom',
+      customH: '50',
+      customW: '85',
+      stock: 'Gloss Art Card 250 gsm',
+      sides: '2 muka',
+      surface: 'Laminasi matte',
+      quantity: '300',
+    }
+    const customDerived = deriveBcSpec(customSpec)
+    expect(customDerived.priceLocked).toBe(false)
+    expect(customDerived.price).toBeUndefined()
+    const override = { base: 19900, extra: 0, design: 1000 }
+    expect(findBcPrice(customDerived.key, { [customDerived.key!]: override })).toEqual(override)
+    expect(deriveBcSpec(customSpec, { [customDerived.key!]: override }).isCustomSavedPrice).toBe(true)
+  })
+
+  it('enforces custom size validation, orientation, and locked non-standard categories', () => {
     const base = defaultBcState()
-    // Equal sides (50 × 50) rejected for Standard Card
     const equal = deriveBcSpec({ ...base, size: 'custom', customH: '50', customW: '50' })
     expect(equal.wrongEqualDims).toBe(true)
     expect(equal.sizeReady).toBe(false)
     expect(equal.lockedBySize).toBe(true)
     expect(equal.key).toBeNull()
 
-    // Valid custom size (50 × 85) -> Landscape = 85 × 50, Portrait = 50 × 85
     const validLand = deriveBcSpec({ ...base, size: 'custom', customH: '50', customW: '85', orientation: 'Landscape' })
     expect(validLand.sizeReady).toBe(true)
     expect(validLand.previewWidth).toBe(85)
@@ -94,53 +207,12 @@ describe('Business Card v73 parity', () => {
     const validPort = deriveBcSpec({ ...base, size: 'custom', customH: '50', customW: '85', orientation: 'Portrait' })
     expect(validPort.previewWidth).toBe(50)
     expect(validPort.previewHeight).toBe(85)
-  })
 
-  it('supports 1-10 In 1 multi-design packages, 15 corner patterns, design fees, and saved overrides', () => {
-    const base = { ...defaultBcState(), size: '89 × 54 mm', stock: 'Gloss Art Card 250 gsm', surface: 'Laminasi gloss' }
-    expect(BC_CORNER_CHOICES).toHaveLength(15)
-    expect(BC_DESIGN_FEES_SEN).toEqual({ none: 0, one: 2000, double: 3000 })
-
-    const multi = deriveBcSpec({ ...base, quantity: '300', packageCount: 4, roundCorner: 'yes', cornerPattern: 'RC0612' })
-    expect(multi.multiDesign).toBe(true)
-    expect(multi.totalCards).toBe(1200)
-    expect(multi.roundedPattern).toBe('RC0612')
-    expect(formatCornerLabel('RC0601')).toBe('RC0601 — All 4 corners')
-    expect(formatCornerLabel('RC0612')).toBe('RC0612 — Top left')
-    expect(multi.key).not.toBeNull()
-
-    // Saved override takes precedence over built-in table lookup
-    const override = { base: 19900, extra: 2500, design: 1000 }
-    expect(findBcPrice(multi.key, { [multi.key!]: override })).toEqual(override)
-  })
-
-  it('auto-prices Round Corner (v74) across Gloss Lam, Uncoated, Matte Lam, 1-sided & 2-sided', () => {
-    const base = { ...defaultBcState(), size: '89 × 54 mm', roundCorner: 'yes' as const, cornerPattern: 'RC0601' }
-
-    // Direct WM cost: Gloss Art 250gsm, 2-sided, Gloss Lam, 300 pcs -> WM 4075 + round(4075*0.6=2445) = 6520 sen
-    const g250Both = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi gloss', quantity: '300' })
-    expect(g250Both.price).toEqual({ base: 6520, extra: 0, design: 0 })
-    expect(g250Both.extraLabels).toContain('Round Corner — RC0601 — All 4 corners')
-
-    // 4C (Front) derives from Both surcharge: frontPlain (5008) + (6520 - 5512) = 6016 sen
-    const g250Front = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '1 muka', surface: 'Laminasi gloss', quantity: '300' })
-    expect(g250Front.price).toEqual({ base: 6016, extra: 0, design: 0 })
-
-    // Estimated surcharge paper: Linen 240gsm (uncoated), 2-sided, 500 pcs
-    const linen500 = deriveBcSpec({ ...base, stock: 'Linen 240 gsm', sides: '2 muka', quantity: '500' })
-    expect(linen500.price).toBeDefined()
-    expect(linen500.price!.base).toBeGreaterThan(7896)
-
-    // Matte Lamination + Round Corner: Gloss Art 250gsm, 2-sided, Matte Lam, 300 pcs -> WM (2290 + 630 = 2920) -> 2920 + 1752 = 4672 sen
-    const matteRc = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '300', cornerPattern: 'RC0615' })
-    expect(matteRc.price).toEqual({ base: 4672, extra: 0, design: 0 })
-  })
-
-  it('handles Plastic Card category rules cleanly', () => {
-    const plastic = deriveBcSpec({ ...defaultBcState(), category: 'Plastic Card' })
-    expect(plastic.plastic).toBe(true)
-    expect(plastic.sizeOptions).toEqual(['89 × 54 mm'])
-    expect(plastic.sideOptions.map((s) => s.value)).toEqual(['plastic-4c', 'plastic-white'])
-    expect(plastic.legacyExtras).toEqual(['Tiada', 'Round Corner'])
+    // v95 locked categories
+    expect(isLockedBcCategory('Standard Card')).toBe(false)
+    expect(isLockedBcCategory('Thin Fold')).toBe(true)
+    expect(isLockedBcCategory('Fat Fold')).toBe(true)
+    expect(isLockedBcCategory('Custom Die-Cut')).toBe(true)
+    expect(isLockedBcCategory('Plastic Card')).toBe(true)
   })
 })

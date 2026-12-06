@@ -31,16 +31,16 @@ export function BusinessCardV73Preview({ state, derived, lang, expanded }: Previ
     : '2px'
 
   const isTwoSided = state.sides === '2 muka'
-  const isFold = state.category === 'Thin Fold' || state.category === 'Fat Fold'
+  const isFold = derived.fold
   const isPlastic = derived.plastic
-  const isDieCut = state.category === 'Custom Die-Cut'
-  const hasSpot = Boolean(derived.effectiveSpotUV) || derived.effectiveLegacyExtra === 'Spot UV'
-  const hasEmboss = derived.standard && derived.effectiveEmbossing !== 'Not Required'
-  const holeSize = derived.standard && state.holePunching !== 'no' ? state.holePunching : null
+  const isDieCut = derived.dieCut
+  const hasSpot = Boolean(derived.effectiveSpotUV)
+  const hasEmboss = !isDieCut && derived.effectiveEmbossing !== 'Not Required'
+  const holeSize = !isDieCut && !isPlastic && state.holePunching !== 'no' ? state.holePunching : null
 
   // Collect active foil colours for badge display
   const activeFoils: { name: string; hex: string }[] = []
-  if (derived.standard && (derived.activeStampingMode.front > 0 || derived.activeStampingMode.back > 0)) {
+  if (!isDieCut && !isPlastic && (derived.activeStampingMode.front > 0 || derived.activeStampingMode.back > 0)) {
     const names = [
       ...(derived.activeStampingMode.front >= 1 ? [state.foilFront1] : []),
       ...(derived.activeStampingMode.front >= 2 ? [state.foilFront2] : []),
@@ -50,13 +50,6 @@ export function BusinessCardV73Preview({ state, derived, lang, expanded }: Previ
     for (const n of names) {
       const f = BC_FOIL_COLOURS.find((c) => c.name === n)
       if (f && !activeFoils.some((x) => x.name === f.name)) activeFoils.push(f)
-    }
-  } else if (!derived.standard && derived.effectiveLegacyExtra === 'Hot Stamping') {
-    const f1 = BC_FOIL_COLOURS.find((c) => c.name === state.legacyFoil)
-    if (f1) activeFoils.push(f1)
-    if (state.legacySecondFoil !== 'None' && state.legacySecondFoil !== state.legacyFoil) {
-      const f2 = BC_FOIL_COLOURS.find((c) => c.name === state.legacySecondFoil)
-      if (f2) activeFoils.push(f2)
     }
   }
 
@@ -224,8 +217,8 @@ export function HotStampingGuideDialog({
         <div className="space-y-4 p-5">
           <p className="text-xs leading-relaxed text-muted-foreground">
             {lang === 'ms'
-              ? 'Hot stamping menggunakan foil logam berkilat pada logo atau nama. Pilihan bahagian Belakang memerlukan Gloss Art Card.'
-              : 'Hot stamping applies metallic foil onto your logo or text. Back-side stamping requires Gloss Art Card stock.'}
+              ? 'Hot stamping menggunakan foil logam berkilat pada logo atau nama. Gabungan Depan + Belakang memerlukan Gloss Art Card atau Matte Art Card.'
+              : 'Hot stamping applies metallic foil onto your logo or text. Front + Back combinations require Gloss Art Card or Matte Art Card.'}
           </p>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
