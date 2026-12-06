@@ -106,6 +106,8 @@ export function DesignEditor({
   })
   const [editingW, setEditingW] = useState<string | null>(null)
   const [editingH, setEditingH] = useState<string | null>(null)
+  const [editingSize, setEditingSize] = useState<string | null>(null)
+  const [editingRot, setEditingRot] = useState<string | null>(null)
 
   const spec: BoardSpec = useMemo(() => ({
     width: width > 0 ? width : 1,
@@ -434,6 +436,22 @@ export function DesignEditor({
     else setEditingH(null)
   }
 
+  const commitSizePct = (raw: string) => {
+    const v = Number(raw)
+    if (raw.trim() !== '' && Number.isFinite(v) && design.selected) {
+      design.updateSelected({ size: Math.max(1, Math.min(100, v)) }, true)
+    }
+    setEditingSize(null)
+  }
+
+  const commitRotation = (raw: string) => {
+    const v = Number(raw)
+    if (raw.trim() !== '' && Number.isFinite(v) && design.selected) {
+      design.rotateSelected(v)
+    }
+    setEditingRot(null)
+  }
+
   const availMaterials = materialsFor(isLightboard)
   const views: { id: ViewMode; label: string }[] = [
     { id: 'front', label: 'Front' },
@@ -742,15 +760,96 @@ export function DesignEditor({
               </Button>
             </div>
 
-            <div className="grid gap-2">
-              <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                <span className="flex justify-between"><span>Size</span><span className="tabular-nums">{Math.round(selObj.size)}%</span></span>
-                <input type="range" min={1} max={100} value={selObj.size} onChange={(e) => design.updateSelected({ size: Number(e.target.value) }, false)} className="accent-brand" />
-              </label>
-              <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
-                <span className="flex justify-between"><span>Rotation</span><span className="tabular-nums">{Math.round(selObj.rot)}°</span></span>
-                <input type="range" min={-180} max={180} value={selObj.rot} onChange={(e) => design.updateSelected({ rot: Number(e.target.value) }, false)} className="accent-brand" />
-              </label>
+            <div className="grid gap-2.5">
+              <div className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="studio-size-input">Size</label>
+                  <div className="flex items-center gap-1 rounded-md border border-input bg-background px-1.5 py-0.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30 dark:bg-input/30">
+                    <input
+                      id="studio-size-input"
+                      type="number"
+                      min={1}
+                      max={100}
+                      step={1}
+                      aria-label="Size percentage"
+                      value={editingSize ?? String(Math.round(selObj.size))}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        setEditingSize(raw)
+                        const v = Number(raw)
+                        if (raw.trim() !== '' && Number.isFinite(v)) {
+                          design.updateSelected({ size: Math.max(1, Math.min(100, v)) }, false)
+                        }
+                      }}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onBlur={(e) => commitSizePct(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+                        else if (e.key === 'Escape') { e.preventDefault(); setEditingSize(null); e.currentTarget.blur() }
+                      }}
+                      className="w-12 bg-transparent text-right text-xs font-semibold text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                    <span className="text-[11px] text-muted-foreground">%</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Size slider"
+                  min={1}
+                  max={100}
+                  value={selObj.size}
+                  onChange={(e) => {
+                    setEditingSize(null)
+                    design.updateSelected({ size: Number(e.target.value) }, false)
+                  }}
+                  className="accent-brand"
+                />
+              </div>
+
+              <div className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="studio-rot-input">Rotation</label>
+                  <div className="flex items-center gap-1 rounded-md border border-input bg-background px-1.5 py-0.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30 dark:bg-input/30">
+                    <input
+                      id="studio-rot-input"
+                      type="number"
+                      min={-180}
+                      max={180}
+                      step={1}
+                      aria-label="Rotation angle in degrees"
+                      value={editingRot ?? String(Math.round(selObj.rot))}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        setEditingRot(raw)
+                        const v = Number(raw)
+                        if (raw.trim() !== '' && Number.isFinite(v)) {
+                          design.updateSelected({ rot: Math.max(-180, Math.min(180, v)) }, false)
+                        }
+                      }}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onBlur={(e) => commitRotation(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+                        else if (e.key === 'Escape') { e.preventDefault(); setEditingRot(null); e.currentTarget.blur() }
+                      }}
+                      className="w-12 bg-transparent text-right text-xs font-semibold text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                    <span className="text-[11px] text-muted-foreground">°</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Rotation slider"
+                  min={-180}
+                  max={180}
+                  value={selObj.rot}
+                  onChange={(e) => {
+                    setEditingRot(null)
+                    design.updateSelected({ rot: Number(e.target.value) }, false)
+                  }}
+                  className="accent-brand"
+                />
+              </div>
             </div>
           </div>
 

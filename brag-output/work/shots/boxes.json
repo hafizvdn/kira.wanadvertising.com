@@ -1,0 +1,57 @@
+{
+ "home_Banner": {
+  "x": 296,
+  "y": 292.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Sticker": {
+  "x": 730,
+  "y": 292.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Board": {
+  "x": 296,
+  "y": 523.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Signboard": {
+  "x": 730,
+  "y": 523.25,
+  "width": 414,
+  "height": 211
+ },
+ "banner_preset": {
+  "x": 368.265625,
+  "y": 430,
+  "width": 57.625,
+  "height": 28
+ },
+ "banner_qty5": {
+  "x": 142.296875,
+  "y": 642,
+  "width": 25.671875,
+  "height": 28
+ },
+ "banner_eyelet": {
+  "x": 333.328125,
+  "y": 712,
+  "width": 244.328125,
+  "height": 40
+ },
+ "banner_total": {
+  "x": 626.65625,
+  "y": 188,
+  "width": 751.34375,
+  "height": 194.328125
+ },
+ "banner_whatsapp": {
+  "x": 886.4375,
+  "y": 318.328125,
+  "width": 231.78125,
+  "height": 44
+ },
+ "banner_text": "Banner\nSticker\nBoard\nSignboard\nBanner\n\nPrice / pc = max(area \u00d7 rate, minimum) + finishing.\n\n01\nSpecification\nMaterial\nTarpaulin\nBunting\nMesh Banner\nUnit\nSwap W\u2194H\nin\nft\ncm\nmm\nPresets:\n2\u00d75 ft\n3\u00d76 ft\n6\u00d72 ft\n8\u00d73 ft\n10\u00d74 ft\nWidth\nft\nHeight\nft\nQuantity\npcs\n1\n2\n5\n10\n20\nFinishing\nNo Finishing\nEyelet\nRope\nPole Pocket\n02\nPricing\nTarpaulin rate\nOverride\nRM/sqft\n\nFrom price sheet\n\nMinimum charge / pc\nOverride"
+}

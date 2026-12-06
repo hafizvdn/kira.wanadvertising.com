@@ -1,0 +1,179 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:P;font-weight:300;src:url(fonts/poppins-latin-300-normal.woff2)}
+@font-face{font-family:P;font-weight:400;src:url(fonts/poppins-latin-400-normal.woff2)}
+@font-face{font-family:P;font-weight:500;src:url(fonts/poppins-latin-500-normal.woff2)}
+@font-face{font-family:P;font-weight:600;src:url(fonts/poppins-latin-600-normal.woff2)}
+@font-face{font-family:P;font-weight:800;src:url(fonts/poppins-latin-800-normal.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#141311;font-family:P,sans-serif;-webkit-font-smoothing:antialiased}
+.scene{position:absolute;inset:0;display:none;overflow:hidden}
+.abs{position:absolute}
+.dark{background:radial-gradient(ellipse at 50% 40%,#1f1d19 0%,#141311 70%);color:#f4f2ec}
+.light{background:radial-gradient(ellipse at 50% 0%,#fbfaf6 0%,#f3f1ea 60%,#e9e6dc 100%);color:#242424}
+.eyebrow{font-weight:500;font-size:22px;letter-spacing:9px;color:#ffcc08}
+#win{position:absolute;left:310px;top:70px;width:1300px;height:812.5px;border-radius:18px;overflow:hidden;
+  box-shadow:0 50px 110px -30px rgba(40,30,0,.35),0 0 0 1px rgba(0,0,0,.07);background:#f7f6f2}
+#win img{position:absolute;left:0;top:0;width:1300px;height:812.5px}
+#cam{position:absolute;inset:0;transform-origin:0 0}
+#cursor{position:absolute;left:0;top:0;width:36px;height:36px;z-index:50;filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))}
+.ring{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2px solid rgba(36,36,36,.55);z-index:49}
+.cap{position:absolute;left:0;right:0;text-align:center;font-weight:300;font-size:38px;color:#3a3833;letter-spacing:.2px}
+.cap b{font-weight:600;color:#242424}
+.qcard{font-size:25px;line-height:1.45;color:#2a2a2a;background:#fff;border-radius:22px;padding:34px 40px;
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.7)}
+.qcard i{color:#6b6860}
+</style></head>
+<body>
+
+<div class="scene dark" id="s1">
+  <div class="abs" style="left:0;right:0;top:360px;text-align:center">
+    <div class="eyebrow" id="h_eye">WAN ADVERTISING</div>
+    <div id="h_line" style="font-weight:300;font-size:96px;letter-spacing:-2px;line-height:1.15;margin-top:34px">A price, before they<br><span style="font-weight:600;color:#ffcc08">finish asking.</span></div>
+  </div>
+</div>
+
+<div class="scene light" id="s2">
+  <div id="win"><div id="cam">
+    <img id="imA" src="shots/banner0.png"><img id="imB" src="shots/banner1.png">
+  </div></div>
+  <div class="cap" id="cap2" style="top:930px">Size, quantity, finishing. <b>Priced as you choose.</b></div>
+</div>
+
+<div class="scene light" id="s3">
+  <div class="abs" id="b_wrap" style="left:200px;top:110px;width:560px;height:860px;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 50px 110px -34px rgba(40,30,0,.3),0 0 0 1px rgba(0,0,0,.06)">
+    <img id="bA" src="shots/boardsvg0.png" style="position:absolute;height:820px;left:50%;top:20px;transform:translateX(-50%)">
+    <img id="bB" src="shots/boardsvg1.png" style="position:absolute;height:820px;left:50%;top:20px;transform:translateX(-50%)">
+  </div>
+  <div class="abs" id="b_text" style="left:880px;top:300px;width:900px">
+    <div class="eyebrow" style="color:#8a6d00">48 × 96″ BOARD</div>
+    <div style="font-weight:300;font-size:92px;letter-spacing:-2px;line-height:1.1;margin-top:26px">Board nesting,<br><span style="font-weight:600">worked out.</span></div>
+    <div id="b_line" style="font-weight:300;font-size:40px;margin-top:44px;color:#3a3833"></div>
+  </div>
+</div>
+
+<div class="scene dark" id="s4">
+  <div class="abs qcard" id="o_q" style="left:170px;top:250px;width:640px">
+    <b>WAN ADVERTISING</b> — Quotation<br><br><b>Tarpaulin banner</b><br>• Size: 10 × 4 ft (40.00 sqft)<br>• Finishing: Eyelet<br>• Quantity: 5<br><br>Price / pc: RM 103.00<br><b>Total: RM 515.00</b><br><br><i>Valid for 14 days.</i>
+  </div>
+  <div class="abs" style="left:960px;top:330px;width:860px">
+    <img id="o_logo" src="shots/favicon.svg" style="width:110px;height:110px;border-radius:26px">
+    <div id="o_title" style="font-weight:800;font-size:112px;letter-spacing:-3px;line-height:1;margin-top:36px">Price Calculator</div>
+    <div id="o_list" style="font-weight:300;font-size:36px;margin-top:24px;color:#c9c5bb">Banner · Sticker · Board · Signboard</div>
+    <div id="o_brand" class="eyebrow" style="margin-top:56px;font-size:20px">WAN ADVERTISING · PRINT &amp; SIGNS</div>
+  </div>
+</div>
+
+<svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 9.2-6.6 1.3 3.9 7.4-3 1.6-3.9-7.4L4 18.6z" fill="#fff" stroke="#242424" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="ring" id="ring"></div>
+<div class="abs" id="veil" style="inset:0;background:#141311;pointer-events:none;z-index:100"></div>
+
+<script>
+const B = {
+ "home_Banner": {
+  "x": 296,
+  "y": 292.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Sticker": {
+  "x": 730,
+  "y": 292.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Board": {
+  "x": 296,
+  "y": 523.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Signboard": {
+  "x": 730,
+  "y": 523.25,
+  "width": 414,
+  "height": 211
+ },
+ "banner_preset": {
+  "x": 368.265625,
+  "y": 430,
+  "width": 57.625,
+  "height": 28
+ },
+ "banner_qty5": {
+  "x": 142.296875,
+  "y": 642,
+  "width": 25.671875,
+  "height": 28
+ },
+ "banner_eyelet": {
+  "x": 333.328125,
+  "y": 712,
+  "width": 244.328125,
+  "height": 40
+ },
+ "banner_total": {
+  "x": 626.65625,
+  "y": 188,
+  "width": 751.34375,
+  "height": 194.328125
+ },
+ "banner_whatsapp": {
+  "x": 886.4375,
+  "y": 318.328125,
+  "width": 231.78125,
+  "height": 44
+ },
+ "banner_text": "Banner\nSticker\nBoard\nSignboard\nBanner\n\nPrice / pc = max(area \u00d7 rate, minimum) + finishing.\n\n01\nSpecification\nMaterial\nTarpaulin\nBunting\nMesh Banner\nUnit\nSwap W\u2194H\nin\nft\ncm\nmm\nPresets:\n2\u00d75 ft\n3\u00d76 ft\n6\u00d72 ft\n8\u00d73 ft\n10\u00d74 ft\nWidth\nft\nHeight\nft\nQuantity\npcs\n1\n2\n5\n10\n20\nFinishing\nNo Finishing\nEyelet\nRope\nPole Pocket\n02\nPricing\nTarpaulin rate\nOverride\nRM/sqft\n\nFrom price sheet\n\nMinimum charge / pc\nOverride"
+};
+const K = 1300/1440, WX = 310, WY = 70;
+const $ = id => document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lin=(t,a,b)=>clamp((t-a)/(b-a));
+const sm=x=>x*x*(3-2*x), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eo=x=>1-Math.pow(1-x,3), mix=(a,b,k)=>a+(b-a)*k;
+const ctr=b=>[(b.x+b.width/2)*K,(b.y+b.height/2)*K];
+function show(id){document.querySelectorAll('.scene').forEach(s=>s.style.display=s.id===id?'block':'none')}
+function fadeIn(id,t,a,d=.8,dy=24){const k=eo(lin(t,a,a+d)); $(id).style.opacity=k; $(id).style.transform=`translateY(${(1-k)*dy}px)`;}
+// dip through background: veil opacity around each cut
+const CUTS=[3.75,10,15];
+function veil(t){let v=0; CUTS.forEach(c=>{v=Math.max(v,1-Math.abs(t-c)/.4)}); v=Math.max(v,1-lin(t,0,.5), lin(t,19.3,20)); $('veil').style.opacity=sm(clamp(v));}
+function xfade(a,b,srcA,srcB,k){ if($(a).dataset.s!==srcA){$(a).src=srcA;$(a).dataset.s=srcA} if($(b).dataset.s!==srcB){$(b).src=srcB;$(b).dataset.s=srcB} $(b).style.opacity=k; }
+let cam={s:1,tx:0,ty:0};
+function camSet(s,tx,ty){ $('cam').style.transform=`translate(${tx}px,${ty}px) scale(${s})`; cam={s,tx,ty}; }
+const scr=p=>[WX+cam.tx+p[0]*cam.s, WY+cam.ty+p[1]*cam.s];
+
+window.render=function(t){
+  $('cursor').style.display='none'; $('ring').style.display='none'; veil(t);
+  if(t<3.75){ show('s1'); fadeIn('h_eye',t,.3,1.0,0); fadeIn('h_line',t,.7,1.2,30); return; }
+  if(t<10){ show('s2');
+    const states=[[3.75,'banner0'],[5.0,'banner1'],[6.25,'banner2'],[7.5,'banner3']];
+    let i=0; states.forEach((s,k)=>{if(t>=s[0])i=k});
+    const prev=states[i][1], cur=states[i][1], k=1;
+    xfade('imA','imB','shots/'+prev+'.png','shots/'+cur+'.png',k);
+    // slow push, then ease to the total card
+    const s0=mix(1.0,1.04,lin(t,3.75,8.1)); const f=ctr(B.banner_total); const z=eio(lin(t,8.1,9.5)); const s1=1.55;
+    const s=mix(s0,s1,z), tx=mix(650-650*s0, 650-f[0]*s1, z), ty=mix(406-406*s0, 406-f[1]*s1, z); camSet(s,tx,ty);
+    const W=$('win'); const w=eo(lin(t,3.75,4.6)); W.style.transform=`translateY(${(1-w)*40}px)`;
+    const clicks=[[5.0,'banner_preset'],[6.25,'banner_qty5'],[7.5,'banner_eyelet']];
+    let p=[800,700]; const pts=[[4.4,p],...clicks.map(([c,n])=>[c,ctr(B[n])])];
+    for(let j=1;j<pts.length;j++){const [tc,q]=pts[j],[,pp]=pts[j-1]; if(t>=tc-.8){const e=eio(lin(t,tc-.8,tc-.1)); p=[mix(pp[0],q[0],e),mix(pp[1],q[1],e)];}}
+    if(t>=4.4&&t<8.2){ const c=$('cursor'); c.style.display='block'; const o=Math.min(lin(t,4.4,4.7),1-lin(t,7.9,8.2));
+      const pr=clicks.some(([c])=>t>=c&&t<c+.12); const q=scr(p); c.style.opacity=o; c.style.transform=`translate(${q[0]-6}px,${q[1]-3}px) scale(${pr?.9:1})`; }
+    clicks.forEach(([c,n])=>{ const k=lin(t,c,c+.6); if(t>=c&&k<1){const r=$('ring'),q=scr(ctr(B[n])); r.style.display='block'; r.style.left=q[0]+'px'; r.style.top=q[1]+'px'; r.style.opacity=.8*(1-k); r.style.transform=`scale(${.4+eo(k)})`;}});
+    fadeIn('cap2',t,4.6,.9,16); return; }
+  if(t<15){ show('s3');
+    const st=[[10,0],[10.625,1],[11.25,2],[11.875,3]]; let i=0; st.forEach((s,k)=>{if(t>=s[0])i=k});
+    const k=i===0?1:sm(lin(t,st[i][0],st[i][0]+.4));
+    xfade('bA','bB','shots/boardsvg'+Math.max(0,i-1)+'.png','shots/boardsvg'+i+'.png',k);
+    fadeIn('b_wrap',t,10,1.0,30); fadeIn('b_text',t,10.4,1.0,20);
+    $('b_line').innerHTML = t<12.3 ? '&nbsp;' : '<b style="font-weight:600;color:#242424">20 pieces.</b> 93.8% of the sheet used.';
+    fadeIn('b_line',t,12.3,.8,14); return; }
+  show('s4'); fadeIn('o_q',t,15.2,1.1,30); fadeIn('o_logo',t,15.7,.9,0); fadeIn('o_title',t,15.9,1.0,24); fadeIn('o_list',t,16.4,1.0,18); fadeIn('o_brand',t,16.9,1.0,12);
+};
+window.ready=async()=>{
+  await Promise.all([300,400,500,600,800].map(w=>document.fonts.load(w+' 40px P','Ab'))); await document.fonts.ready;
+  const srcs=['banner0','banner1','banner2','banner3',...[0,1,2,3].map(i=>'boardsvg'+i)];
+  await Promise.all(srcs.map(s=>{const im=new Image(); im.src='shots/'+s+'.png'; return im.decode();})); return true;
+};
+</script>
+</body></html>

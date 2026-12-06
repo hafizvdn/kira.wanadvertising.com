@@ -1,0 +1,285 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:P;font-weight:500;src:url(fonts/poppins-latin-500-normal.woff2)}
+@font-face{font-family:P;font-weight:600;src:url(fonts/poppins-latin-600-normal.woff2)}
+@font-face{font-family:P;font-weight:700;src:url(fonts/poppins-latin-700-normal.woff2)}
+@font-face{font-family:P;font-weight:800;src:url(fonts/poppins-latin-800-normal.woff2)}
+@font-face{font-family:P;font-weight:900;src:url(fonts/poppins-latin-900-normal.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#f7f6f2;font-family:P,sans-serif;color:#242424;-webkit-font-smoothing:antialiased}
+.scene{position:absolute;inset:0;display:none;overflow:hidden}
+.abs{position:absolute}
+.yellow{background:#ffcc08}
+.light{background:radial-gradient(ellipse at 50% 0%,#fffaf0 0%,#f7f6f2 55%,#efece3 100%)}
+/* app window */
+#win{position:absolute;left:200px;top:65px;width:1520px;height:950px;border-radius:22px;overflow:hidden;
+  box-shadow:0 40px 90px -20px rgba(60,45,0,.35),0 0 0 1px rgba(0,0,0,.08);background:#f7f6f2}
+#win img.shot{position:absolute;left:0;top:0;width:1520px;height:950px}
+#cam{position:absolute;inset:0;transform-origin:0 0}
+.card{position:absolute;background-image:url(shots/home.png);background-size:1520px 950px;border-radius:16px}
+.cover{position:absolute;background:#f7f6f2}
+.pill{position:absolute;left:50%;transform:translateX(-50%);background:#242424;color:#fff;font-weight:700;font-size:40px;
+  padding:18px 40px;border-radius:999px;white-space:nowrap;box-shadow:0 18px 40px -12px rgba(0,0,0,.4)}
+.pill b{color:#ffcc08;font-weight:800}
+.steps span{opacity:.35;transition:none;margin:0 14px}
+.steps span.on{opacity:1;color:#ffcc08}
+.steps span.done{opacity:.85}
+#cursor{position:absolute;left:0;top:0;width:44px;height:44px;z-index:50;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.ripple{position:absolute;width:80px;height:80px;margin:-40px 0 0 -40px;border-radius:50%;border:5px solid #ffcc08;z-index:49}
+/* chat */
+.chat{position:absolute;width:640px;border-radius:28px;background:#efe7dc;padding:26px 26px 30px;box-shadow:0 40px 90px -20px rgba(0,0,0,.45)}
+.chat .top{display:flex;align-items:center;gap:14px;margin:-26px -26px 22px;padding:18px 26px;background:#1f6f5c;color:#fff;border-radius:28px 28px 0 0;font-weight:700;font-size:24px}
+.chat .av{width:46px;height:46px;border-radius:50%;background:#cfd8d4;display:grid;place-items:center;color:#1f6f5c;font-weight:800}
+.bub{font-size:27px;line-height:1.38;padding:16px 22px;border-radius:20px;max-width:540px;box-shadow:0 2px 2px rgba(0,0,0,.08)}
+.bub.in{background:#fff;border-top-left-radius:6px}
+.bub.out{background:#dcf8c6;margin-left:auto;border-top-right-radius:6px;margin-top:16px}
+.bub i{font-style:italic;color:#555}
+</style></head>
+<body>
+
+<!-- 1 HOOK -->
+<div class="scene yellow" id="s1">
+  <div class="abs bub in" id="h_bub" style="left:50%;top:300px;font-size:46px;max-width:none;white-space:nowrap;padding:28px 40px;border-radius:30px;border-top-left-radius:8px;box-shadow:0 24px 50px -16px rgba(87,68,0,.45)">Boss, 10×4 ft banner, eyelet, 5 pcs. How much?</div>
+  <div class="abs" id="h_head" style="left:0;right:0;top:520px;text-align:center;font-weight:900;font-size:150px;letter-spacing:-5px;line-height:1">Quote it in <span style="background:#242424;color:#ffcc08;padding:0 28px;border-radius:24px">3 taps.</span></div>
+</div>
+
+<!-- 2,3,5 APP WINDOW (reveal / banner / whatsapp) -->
+<div class="scene light" id="sApp">
+  <div id="win"><div id="cam">
+    <img class="shot" id="shot" src="shots/home.png">
+    <div id="homeCards"></div>
+  </div></div>
+  <div class="pill" id="pill" style="top:960px"></div>
+  <div class="chat" id="chat" style="left:1180px;top:140px">
+    <div class="top"><div class="av">C</div>Customer</div>
+    <div class="bub in">Boss, 10×4 ft banner, eyelet, 5 pcs. How much?</div>
+    <div class="bub out" id="reply"><b>WAN ADVERTISING</b> — Quotation<br><br><b>Tarpaulin banner</b><br>• Size: 10 × 4 ft (40.00 sqft)<br>• Finishing: Eyelet<br>• Quantity: 5<br><br>Price / pc: RM 103.00<br><b>Total: RM 515.00</b><br><br><i>Valid for 14 days.</i></div>
+  </div>
+</div>
+
+<!-- 4 BOARD -->
+<div class="scene light" id="s4">
+  <div class="abs" id="b_svgwrap" style="left:110px;top:80px;width:600px;height:920px;border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 40px 90px -24px rgba(60,45,0,.3),0 0 0 1px rgba(0,0,0,.07)">
+    <img id="b_svg" src="shots/boardsvg0.png" style="position:absolute;height:880px;left:50%;top:20px;transform:translateX(-50%)">
+  </div>
+  <div class="abs" id="b_title" style="left:800px;top:120px;width:1040px">
+    <div style="font-weight:700;font-size:30px;letter-spacing:4px;color:#574400">48 × 96″ BOARD</div>
+    <div style="font-weight:900;font-size:104px;line-height:1;letter-spacing:-3px;margin-top:14px">Board nesting,<br>worked out.</div>
+  </div>
+  <div class="abs" id="b_count" style="left:800px;top:470px;font-weight:800;font-size:64px;letter-spacing:-1px;line-height:1.15"></div>
+  <div class="abs" id="b_statwrap" style="left:800px;top:700px;width:1040px;height:110px;overflow:hidden"><img id="b_stats" src="shots/boardstats0.png" style="width:1040px"></div>
+</div>
+
+<!-- 6 OUTRO -->
+<div class="scene yellow" id="s6">
+  <div class="abs" style="left:0;right:0;top:180px;text-align:center">
+    <img id="o_logo" src="shots/favicon.svg" style="width:170px;height:170px;border-radius:38px;box-shadow:0 24px 50px -14px rgba(87,68,0,.55)">
+    <div id="o_brand" style="font-weight:800;font-size:44px;letter-spacing:2px;margin-top:40px">WAN ADVERTISING</div>
+    <div id="o_title" style="font-weight:900;font-size:150px;letter-spacing:-5px;line-height:1.05">Price Calculator</div>
+    <div id="o_list" style="font-weight:600;font-size:42px;margin-top:26px;color:#574400">Banner · Sticker · Board · Signboard</div>
+    <div id="o_tag" style="display:inline-block;font-weight:700;font-size:32px;margin-top:40px;background:#242424;color:#ffcc08;padding:14px 34px;border-radius:999px">The staff quotation tool</div>
+  </div>
+</div>
+
+<svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 9.2-6.6 1.3 3.9 7.4-3 1.6-3.9-7.4L4 18.6z" fill="#fff" stroke="#242424" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="ripple" id="ripple"></div>
+
+<script>
+const B = {
+ "home_Banner": {
+  "x": 296,
+  "y": 292.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Sticker": {
+  "x": 730,
+  "y": 292.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Board": {
+  "x": 296,
+  "y": 523.25,
+  "width": 414,
+  "height": 211
+ },
+ "home_Signboard": {
+  "x": 730,
+  "y": 523.25,
+  "width": 414,
+  "height": 211
+ },
+ "banner_preset": {
+  "x": 368.265625,
+  "y": 430,
+  "width": 57.625,
+  "height": 28
+ },
+ "banner_qty5": {
+  "x": 142.296875,
+  "y": 642,
+  "width": 25.671875,
+  "height": 28
+ },
+ "banner_eyelet": {
+  "x": 333.328125,
+  "y": 712,
+  "width": 244.328125,
+  "height": 40
+ },
+ "banner_total": {
+  "x": 626.65625,
+  "y": 188,
+  "width": 751.34375,
+  "height": 194.328125
+ },
+ "banner_whatsapp": {
+  "x": 886.4375,
+  "y": 318.328125,
+  "width": 231.78125,
+  "height": 44
+ },
+ "banner_text": "Banner\nSticker\nBoard\nSignboard\nBanner\n\nPrice / pc = max(area \u00d7 rate, minimum) + finishing.\n\n01\nSpecification\nMaterial\nTarpaulin\nBunting\nMesh Banner\nUnit\nSwap W\u2194H\nin\nft\ncm\nmm\nPresets:\n2\u00d75 ft\n3\u00d76 ft\n6\u00d72 ft\n8\u00d73 ft\n10\u00d74 ft\nWidth\nft\nHeight\nft\nQuantity\npcs\n1\n2\n5\n10\n20\nFinishing\nNo Finishing\nEyelet\nRope\nPole Pocket\n02\nPricing\nTarpaulin rate\nOverride\nRM/sqft\n\nFrom price sheet\n\nMinimum charge / pc\nOverride"
+};
+const K = 1520/1440, WX = 200, WY = 65;
+const $ = id => document.getElementById(id);
+const clamp = (x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const lin = (t,a,b)=>clamp((t-a)/(b-a));
+const eo = x=>1-Math.pow(1-x,3);              // ease out cubic
+const eio = x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back = x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const pop = (t,a,d=.35)=>back(lin(t,a,a+d));
+const mix=(a,b,k)=>a+(b-a)*k;
+const ctr = b => [(b.x+b.width/2)*K, (b.y+b.height/2)*K];   // in window px
+
+// home cards
+const names=['Banner','Sticker','Board','Signboard'];
+const hc=$('homeCards');
+names.forEach(n=>{const b=B['home_'+n];
+  const cv=document.createElement('div');cv.className='cover';cv.id='cv_'+n;
+  Object.assign(cv.style,{left:(b.x*K-4)+'px',top:(b.y*K-4)+'px',width:(b.width*K+8)+'px',height:(b.height*K+8)+'px'});hc.appendChild(cv);
+  const c=document.createElement('div');c.className='card';c.id='cd_'+n;
+  Object.assign(c.style,{left:b.x*K+'px',top:b.y*K+'px',width:b.width*K+'px',height:b.height*K+'px',
+    backgroundPosition:(-b.x*K)+'px '+(-b.y*K)+'px',transformOrigin:'50% 60%'});hc.appendChild(c);});
+
+function show(id){document.querySelectorAll('.scene').forEach(s=>s.style.display=s.id===id?'block':'none')}
+let cam={s:1,x:0,y:0};
+function setCam(s,fx,fy){ // zoom s about window point (fx,fy) -> keeps it centered-ish
+  const tx = 760 - fx*s, ty = 475 - fy*s;
+  const k = (s-1)/Math.max(1e-6,s-1);
+  $('cam').style.transform = s===1?'none':`translate(${tx}px,${ty}px) scale(${s})`; cam={s,tx,ty};
+}
+function camLerp(s, fx, fy){ // blended: s=1 => identity
+  const tx = mix(0, 760 - fx*s, (s-1)/Math.max(1e-6,(s-1))), ty = mix(0, 475 - fy*s,1);
+}
+// screen pos of a window point under current cam
+function scr(p){ if(cam.s===1) return [WX+p[0],WY+p[1]]; return [WX+cam.tx+p[0]*cam.s, WY+cam.ty+p[1]*cam.s]; }
+function zoomTo(k, s1, f){ // k in [0,1]: identity -> zoom s1 on window point f
+  const s=mix(1,s1,k), tx=mix(0,760-f[0]*s1,k), ty=mix(0,475-f[1]*s1,k);
+  $('cam').style.transform=`translate(${tx}px,${ty}px) scale(${s})`; cam={s:s===1?1.000001:s,tx,ty};
+}
+
+function cursorAt(p, vis, press){ const c=$('cursor'); c.style.display=vis?'block':'none';
+  c.style.transform=`translate(${p[0]-8}px,${p[1]-4}px) scale(${press?0.86:1})`; }
+function ripple(t,tc,p){ const r=$('ripple'); const k=lin(t,tc,tc+.45);
+  if(t<tc||k>=1){r.style.display='none';return} r.style.display='block';
+  r.style.left=p[0]+'px';r.style.top=p[1]+'px';r.style.opacity=1-k;r.style.transform=`scale(${.3+eo(k)*1.3})`; }
+// path through clicks: list of [time, windowPoint]
+function cursorPath(t, pts){ // before first: at first pos; moves over 0.55s before each click
+  let p=pts[0][1];
+  for(let i=1;i<pts.length;i++){ const [tc,q]=pts[i], [tp,pp]=pts[i-1];
+    const k=eio(lin(t,tc-.6,tc-.08)); if(t>=tc-.6){ p=[mix(pp[0],q[0],k),mix(pp[1],q[1],k)]; } }
+  return p;
+}
+function pill(html, a, b, t){ const p=$('pill'); if(t<a||t>=b){p.style.display='none';return}
+  p.style.display='block'; p.innerHTML=html; const k=eo(lin(t,a,a+.3)), o=1-lin(t,b-.18,b);
+  p.style.opacity=Math.min(k,o); p.style.transform=`translateX(-50%) translateY(${(1-k)*40}px)`; }
+
+const shotSrc = {};
+function setShot(n){ if(shotSrc.cur!==n){ $('shot').src='shots/'+n+'.png'; shotSrc.cur=n; } }
+
+window.render = function(t){
+  $('ripple').style.display='none'; cursorAt([0,0],false);
+  if(t<3){ // HOOK
+    show('s1');
+    const k=pop(t,.15,.4); const b=$('h_bub');
+    b.style.opacity=clamp(k*2); b.style.transform=`translateX(-50%) scale(${.6+.4*k})`; b.style.transformOrigin='0% 100%';
+    const h=pop(t,1.0,.45); const hd=$('h_head');
+    hd.style.opacity=clamp(h*2); hd.style.transform=`scale(${1.25-.25*h})`;
+    const out=lin(t,2.82,3); b.style.opacity*=1-out; hd.style.opacity*=1-out;
+    return;
+  }
+  if(t<10.5 || (t>=14.5&&t<18)){
+    show('sApp'); $('chat').style.display='none'; $('homeCards').style.display='none';
+    const W=$('win');
+    if(t<6){ // REVEAL
+      setShot('home'); $('homeCards').style.display='block'; zoomTo(0,1,[0,0]);
+      const k=eo(lin(t,3,3.55)); W.style.transform=`translateY(${(1-k)*700}px) scale(${.9+.1*k})`; W.style.opacity=1;
+      names.forEach((n,i)=>{ const a=3.5+i*.25, c=pop(t,a,.4); const el=$('cd_'+n);
+        el.style.opacity=clamp(c*1.5); let s=.7+.3*c; if(n==='Banner'&&t>=5.5) s*=1-.04*Math.sin(Math.PI*lin(t,5.5,5.75));
+        el.style.transform=`scale(${s})`; });
+      pill('<b>4</b> calculators. One staff app.',4.4,5.95,t);
+      const start=[1300,900], card=ctr(B.home_Banner);
+      const p=cursorPath(t,[[4.6,start],[5.5,card]]);
+      if(t>=4.6){ cursorAt(scr(p),true, t>=5.5&&t<5.62); ripple(t,5.5,scr(card)); }
+      const o=lin(t,5.82,6); W.style.opacity=1-o;
+      return;
+    }
+    if(t<10.5){ // BANNER
+      W.style.opacity=1; W.style.transform=`translateY(${(1-eo(lin(t,6,6.4)))*60}px)`; W.style.opacity=eo(lin(t,6,6.3));
+      const clicks=[[7,'banner_preset'],[8,'banner_qty5'],[9,'banner_eyelet']];
+      setShot(t<7?'banner0':t<8?'banner1':t<9?'banner2':'banner3');
+      const z=eio(lin(t,9.35,10.1)); zoomTo(z,1.75,ctr(B.banner_total));
+      const pts=[[6.4,[700,820]],...clicks.map(([tc,n])=>[tc,ctr(B[n])])];
+      const p=cursorPath(t,pts);
+      cursorAt(scr(p), t>=6.3 && t<9.4, clicks.some(([tc])=>t>=tc&&t<tc+.12));
+      clicks.forEach(([tc,n])=>ripple(t,tc,scr(ctr(B[n]))));
+      const st=t<7?0:t<8?1:t<9?2:3;
+      const lab=['Size','Qty','Finishing'].map((s,i)=>`<span class="${i===st-1?'on':i<st-1?'done':''}">${['①','②','③'][i]} ${s}</span>`).join('');
+      pill(st<3?`<span class="steps">${lab}</span>`:'Priced <b>instantly.</b>',6.35,10.5,t);
+      if(st===3 && t<9.4) pill(`<span class="steps">${lab}</span>`,6.35,10.5,t);
+      return;
+    }
+    // WHATSAPP 14.5-18
+    setShot('banner3'); W.style.opacity=1; W.style.transform='none';
+    const f=ctr(B.banner_total); zoomTo(1,1.75,f);
+    const shift=eio(lin(t,15.2,15.75)); // slide window left to make room for chat
+    W.style.transform=`translateX(${-shift*420}px) scale(${1-shift*.12})`; W.style.filter=`brightness(${1-shift*.12})`;
+    const wa=ctr(B.banner_whatsapp);
+    if(t<15.25){ const p=cursorPath(t,[[14.5,[f[0]+80,f[1]+160]],[15,wa]]); cursorAt(scr(p),true,t>=15&&t<15.12); ripple(t,15,scr(wa)); }
+    const ch=$('chat'); const c=eo(lin(t,15.35,15.85)); ch.style.display=t>=15.35?'block':'none';
+    ch.style.transform=`translateX(${(1-c)*300}px)`; ch.style.opacity=c;
+    const r=pop(t,15.75,.4); $('reply').style.opacity=clamp(r*2); $('reply').style.transform=`scale(${.85+.15*r})`; $('reply').style.transformOrigin='100% 0';
+    pill('Quote sent. <b>One tap.</b>',15.6,18,t);
+    const o=lin(t,17.82,18); W.style.opacity=1-o; ch.style.opacity=c*(1-o);
+    return;
+  }
+  if(t<14.5){ // BOARD
+    show('s4'); const i=t<11?0:t<11.5?1:t<12?2:3;
+    $('b_svg').src='shots/boardsvg'+i+'.png'; $('b_stats').src='shots/boardstats'+i+'.png';
+    const qs=[1,5,10,20]; const us=['4.7','23.4','46.9','93.8'][i];
+    $('b_count').innerHTML=`<span style="color:#574400;font-weight:600;font-size:40px">12 × 18″ acrylic</span><br>${qs[i]} pcs → <span style="background:#ffcc08;padding:0 16px;border-radius:14px">${us}%</span> used`;
+    const w=eo(lin(t,10.5,10.9)); $('b_svgwrap').style.transform=`translateY(${(1-w)*80}px)`; $('b_svgwrap').style.opacity=w;
+    const tt=eo(lin(t,10.65,11.05)); $('b_title').style.transform=`translateX(${(1-tt)*60}px)`; $('b_title').style.opacity=tt;
+    const ss=eo(lin(t,10.9,11.3)); $('b_statwrap').style.opacity=ss; $('b_count').style.opacity=ss;
+    const bump=[11,11.5,12].reduce((a,tc)=>a+Math.max(0,1-lin(t,tc,tc+.25))*(t>=tc),0);
+    $('b_count').style.transform=`scale(${1+.08*bump})`; $('b_count').style.transformOrigin='0 50%';
+    const o=lin(t,14.32,14.5); document.getElementById('s4').style.opacity=1-o;
+    return;
+  }
+  // OUTRO 18-21
+  show('s6');
+  const l=pop(t,18.1,.45); $('o_logo').style.transform=`scale(${l})`; $('o_logo').style.opacity=clamp(l*2);
+  [['o_brand',18.3],['o_title',18.45],['o_list',18.7],['o_tag',19.0]].forEach(([id,a])=>{const k=eo(lin(t,a,a+.4));
+    $(id).style.opacity=k; $(id).style.transform=`translateY(${(1-k)*40}px)`;});
+};
+window.ready = async () => {
+  await Promise.all([500,600,700,800,900].map(w=>document.fonts.load(w+' 40px P','Ab'))); await document.fonts.ready;
+  const srcs=['home','banner0','banner1','banner2','banner3',...[0,1,2,3].flatMap(i=>['boardsvg'+i,'boardstats'+i])];
+  await Promise.all(srcs.map(s=>{const im=new Image(); im.src='shots/'+s+'.png'; return im.decode();}));
+  return true;
+};
+</script>
+</body></html>
