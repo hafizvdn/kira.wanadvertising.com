@@ -5,6 +5,7 @@
  */
 
 export const BC_STORAGE_KEY = 'wan-business-card-v1'
+export const BC_DRAFT_STORAGE_KEY = 'wan-business-card-draft-v1'
 
 export const BC_CATEGORIES = [
   'Standard Card',
@@ -390,16 +391,16 @@ export interface BcSpecState {
 export function defaultBcState(): BcSpecState {
   return {
     category: 'Standard Card',
-    size: '89 × 54 mm',
+    size: '',
     customH: '',
     customW: '',
     orientation: 'Landscape',
     designOption: 'none',
-    stock: 'Gloss Art Card 250 gsm',
-    sides: '2 muka',
-    surface: 'Laminasi gloss',
+    stock: '',
+    sides: '1 muka',
+    surface: '',
     spotUV: '',
-    quantity: '300',
+    quantity: '',
     packageCount: 1,
     hotStamping: 'No Hot Stamping',
     foilFront1: 'Gold',
@@ -416,6 +417,31 @@ export function defaultBcState(): BcSpecState {
     legacyFoil: 'Gold',
     legacySecondFoil: 'None',
   }
+}
+
+export function loadBcDraftState(): BcSpecState {
+  const def = defaultBcState()
+  try {
+    const raw = localStorage.getItem(BC_DRAFT_STORAGE_KEY)
+    if (!raw) return def
+    const parsed = JSON.parse(raw) as Partial<BcSpecState>
+    if (!parsed || typeof parsed !== 'object') return def
+    return { ...def, ...parsed }
+  } catch {
+    return def
+  }
+}
+
+export function saveBcDraftState(state: BcSpecState): void {
+  try {
+    localStorage.setItem(BC_DRAFT_STORAGE_KEY, JSON.stringify(state))
+  } catch { /* ignore */ }
+}
+
+export function clearBcDraftState(): void {
+  try {
+    localStorage.removeItem(BC_DRAFT_STORAGE_KEY)
+  } catch { /* ignore */ }
 }
 
 export interface BcDerived {

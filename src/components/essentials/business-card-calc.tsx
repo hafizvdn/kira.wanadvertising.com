@@ -1,19 +1,21 @@
-import { ArrowLeft, HelpCircle, Save, Trash2 } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { ArrowLeft, HelpCircle, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
-import { QuoteActions } from '@/components/calc/quote-actions'
 import { PreviewCard } from '@/components/calc/preview-card'
+import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useI18n } from '@/lib/i18n-context'
 import {
   BC_BEST_SELLERS, BC_CATEGORIES, BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, BC_FOIL_COLOURS, BC_FROSTED_STOCK,
-  BC_OTHER_PAPERS, BC_PACKAGES, BC_QUANTITIES, defaultBcState, deriveBcSpec, formatSizeOption, loadBcSavedPrices,
-  orientedSize, saveBcSavedPrices, type BcCategory, type BcDesignOption, type BcFoilColour, type BcOrientation,
-  type BcSavedPriceMap, type BcSpecState,
+  BC_OTHER_PAPERS, BC_PACKAGES, BC_QUANTITIES, clearBcDraftState, defaultBcState, deriveBcSpec, formatSizeOption,
+  loadBcDraftState, loadBcSavedPrices, orientedSize, saveBcDraftState, saveBcSavedPrices, type BcCategory,
+  type BcDesignOption, type BcFoilColour, type BcOrientation, type BcSavedPriceMap, type BcSpecState,
 } from '@/lib/pricing/business-card'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
 import type { QuoteLine } from '@/lib/quote'
@@ -29,8 +31,57 @@ const toSen = (raw: string) => {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0
 }
 
-const selectCls =
-  'h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55 dark:bg-input/30'
+const EMPTY_SENTINEL = '__empty__'
+
+interface SelectOpt {
+  value: string
+  label: string
+  badge?: string
+}
+
+function ShadSelect({
+  id,
+  value,
+  placeholder,
+  disabled,
+  options,
+  onChange,
+}: {
+  id: string
+  value: string
+  placeholder?: string
+  disabled?: boolean
+  options: readonly SelectOpt[]
+  onChange: (v: string) => void
+}) {
+  const hasEmptyOpt = options.some((o) => o.value === '')
+  const selectVal = value === '' ? (hasEmptyOpt ? EMPTY_SENTINEL : '') : value
+  return (
+    <Select
+      value={selectVal}
+      disabled={disabled}
+      onValueChange={(v) => onChange(v === EMPTY_SENTINEL ? '' : v)}
+    >
+      <SelectTrigger id={id} className="h-11 w-full bg-card text-sm data-[size=default]:h-11 dark:bg-input/30">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {options.map((o) => (
+          <SelectItem key={o.value || EMPTY_SENTINEL} value={o.value === '' ? EMPTY_SENTINEL : o.value} className="py-2 text-sm">
+            <span className="flex items-center gap-2">
+              <span>{o.label}</span>
+              {o.badge && (
+                <Badge variant="outline" className="border-rose-500/40 bg-rose-500/10 px-1.5 py-0 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                  {o.badge}
+                </Badge>
+              )}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 function PillRadioGroup<T extends string>({
   label,
@@ -50,18 +101,18 @@ function PillRadioGroup<T extends string>({
       {options.map((o) => {
         const active = value === o.value
         return (
-          <button
+          <Button
             key={o.value}
             type="button"
             role="radio"
             aria-checked={active}
+            variant={active ? 'default' : 'outline'}
+            size="sm"
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-45',
-              active
-                ? 'border-brand bg-brand text-brand-foreground shadow-2xs'
-                : 'border-border/80 bg-background text-foreground hover:border-brand/60',
+              'h-9 gap-1.5 px-2.5 text-xs font-semibold',
+              !active && 'bg-background text-foreground hover:border-brand/60',
             )}
           >
             {o.dotHex && (
@@ -72,7 +123,7 @@ function PillRadioGroup<T extends string>({
               />
             )}
             <span>{o.label}</span>
-          </button>
+          </Button>
         )
       })}
     </div>
@@ -83,9 +134,14 @@ export function BusinessCardCalculator() {
   const { lang, t } = useI18n()
   const ms = lang === 'ms'
 
-  const [spec, setSpec] = useState<BcSpecState>(defaultBcState)
+  const [spec, setSpec] = useState<BcSpecState>(loadBcDraftState)
   const [savedPrices, setSavedPrices] = useState<BcSavedPriceMap>(loadBcSavedPrices)
   const [stampingDialogOpen, setStampingDialogOpen] = useState(false)
+
+  // Persist current form selections across browser refresh until Reset is clicked
+  useEffect(() => {
+    saveBcDraftState(spec)
+  }, [spec])
 
   // Editable draft inputs in 02 Pricing (keyed by spec key so switching spec resets cleanly to found price)
   const derived = useMemo(() => deriveBcSpec(spec, savedPrices), [spec, savedPrices])
@@ -120,14 +176,21 @@ export function BusinessCardCalculator() {
       return {
         ...prev,
         category: nextCat,
-        stock: nextPlastic ? BC_FROSTED_STOCK : nextStd ? 'Gloss Art Card 250 gsm' : BC_OTHER_PAPERS[0],
-        size: nextPlastic ? '89 × 54 mm' : prevPlastic ? '89 × 54 mm' : prev.size,
-        sides: nextPlastic ? 'plastic-4c' : prevPlastic ? '2 muka' : prev.sides,
-        surface: nextPlastic ? 'Tiada' : nextStd ? 'Laminasi gloss' : 'Varnis gloss',
+        stock: nextPlastic ? BC_FROSTED_STOCK : nextStd ? '' : BC_OTHER_PAPERS[0],
+        size: nextPlastic ? '89 × 54 mm' : prevPlastic ? '' : prev.size,
+        sides: nextPlastic ? 'plastic-4c' : '1 muka',
+        surface: nextPlastic ? 'Tiada' : nextStd ? '' : 'Varnis gloss',
         spotUV: '',
         packageCount: nextStd ? prev.packageCount : 1,
       }
     })
+  }
+
+  const resetAll = () => {
+    clearBcDraftState()
+    setSpec(defaultBcState())
+    setRateDrafts({ key: null, base: '', extra: '', design: '' })
+    toast.success(ms ? 'Borang dikosongkan ke tetapan asal.' : 'Reset to default.')
   }
 
   // Orientation change (auto-swaps custom H/W when valid, matching v73)
@@ -185,8 +248,8 @@ export function BusinessCardCalculator() {
   const sidesLabel = derived.sideOptions.find((o) => o.value === spec.sides)?.label ?? spec.sides
   const surfaceLabel = derived.surfaceOptions.find((o) => o.value === derived.effectiveSurface)?.label ?? derived.effectiveSurface
   const designOptionLabel =
-    spec.designOption === 'one' ? (ms ? '1 Muka (+RM 20)' : 'One Sided (+RM 20)') :
-    spec.designOption === 'double' ? (ms ? '2 Muka (+RM 30)' : 'Double Sided (+RM 30)') :
+    spec.designOption === 'one' ? (ms ? '1 Muka' : 'One Sided') :
+    spec.designOption === 'double' ? (ms ? '2 Muka' : 'Double Sided') :
     (ms ? 'Tiada' : 'None')
 
   const summaryParts = [
@@ -289,7 +352,22 @@ export function BusinessCardCalculator() {
         }
         actions={actions}
         form={
-          <Section n="01" title={t.secSpec}>
+          <Section
+            n="01"
+            title={t.secSpec}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={resetAll}
+                className="h-8 gap-1.5 bg-card px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw className="size-3.5" />
+                {ms ? 'Set Semula' : 'Reset'}
+              </Button>
+            }
+          >
             {/* GENERAL BAND */}
             <div className="col-span-2 rounded-lg border border-brand/35 bg-cream px-3 py-1.5 text-xs font-bold text-cream-foreground">
               {ms ? 'Umum (General)' : 'General'}
@@ -314,18 +392,18 @@ export function BusinessCardCalculator() {
               <Label htmlFor="bc-size" className="text-xs font-medium text-muted-foreground">
                 {ms ? 'Saiz' : 'Size'} <span className="text-rose-600">*</span>
               </Label>
-              <select
+              <ShadSelect
                 id="bc-size"
                 value={spec.size}
-                onChange={(e) => setSpec((p) => ({ ...p, size: e.target.value }))}
-                className={selectCls}
-              >
-                {derived.sizeOptions.map((s) => (
-                  <option key={s || 'empty'} value={s}>
-                    {formatSizeOption(s, ms ? '-- Pilih Saiz --' : '-- Select Size --', ms ? 'Lain-lain (Saiz Khas)' : 'Other (Custom Size)')}
-                  </option>
-                ))}
-              </select>
+                placeholder={ms ? '-- Pilih Saiz --' : '-- Select Size --'}
+                options={derived.sizeOptions
+                  .filter((s) => s !== '')
+                  .map((s) => ({
+                    value: s,
+                    label: formatSizeOption(s, ms ? '-- Pilih Saiz --' : '-- Select Size --', ms ? 'Lain-lain (Saiz Khas)' : 'Other (Custom Size)'),
+                  }))}
+                onChange={(v) => setSpec((p) => ({ ...p, size: v }))}
+              />
               {derived.custom && (
                 <p className="text-[11px] italic text-rose-700/85 dark:text-rose-300/85">
                   {ms
@@ -418,16 +496,17 @@ export function BusinessCardCalculator() {
                 <Label htmlFor="bc-design-opt" className="text-xs font-medium text-muted-foreground">
                   {ms ? 'Rekaan (Design)' : 'Design'}
                 </Label>
-                <select
+                <ShadSelect
                   id="bc-design-opt"
                   value={spec.designOption}
-                  onChange={(e) => setSpec((p) => ({ ...p, designOption: e.target.value as BcDesignOption }))}
-                  className={selectCls}
-                >
-                  <option value="none">{ms ? 'Tiada (RM 0)' : 'None (RM 0)'}</option>
-                  <option value="one">{ms ? '1 Muka (+RM 20)' : 'One Sided (+RM 20)'}</option>
-                  <option value="double">{ms ? '2 Muka (+RM 30)' : 'Double Sided (+RM 30)'}</option>
-                </select>
+                  disabled={derived.lockedBySize}
+                  options={[
+                    { value: 'none', label: ms ? 'Tiada' : 'None' },
+                    { value: 'one', label: ms ? '1 Muka' : 'One Sided' },
+                    { value: 'double', label: ms ? '2 Muka' : 'Double Sided' },
+                  ]}
+                  onChange={(v) => setSpec((p) => ({ ...p, designOption: v as BcDesignOption }))}
+                />
               </div>
 
               {/* Paper */}
@@ -435,16 +514,14 @@ export function BusinessCardCalculator() {
                 <Label htmlFor="bc-stock" className="text-xs font-medium text-muted-foreground">
                   {ms ? 'Kertas' : 'Paper'} <span className="text-rose-600">*</span>
                 </Label>
-                <select
+                <ShadSelect
                   id="bc-stock"
                   value={spec.stock}
-                  onChange={(e) => setSpec((p) => ({ ...p, stock: e.target.value }))}
-                  className={selectCls}
-                >
-                  {derived.stockOptions.map((o) => (
-                    <option key={o.value || 'empty'} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
+                  disabled={derived.lockedBySize}
+                  placeholder={ms ? '-- Pilih Kertas --' : '-- Select Paper --'}
+                  options={derived.stockOptions.filter((o) => o.value !== '')}
+                  onChange={(v) => setSpec((p) => ({ ...p, stock: v }))}
+                />
               </div>
 
               {/* Print Colour */}
@@ -452,16 +529,13 @@ export function BusinessCardCalculator() {
                 <Label htmlFor="bc-sides" className="text-xs font-medium text-muted-foreground">
                   {ms ? 'Warna Cetakan' : 'Print Colour'} <span className="text-rose-600">*</span>
                 </Label>
-                <select
+                <ShadSelect
                   id="bc-sides"
                   value={spec.sides}
-                  onChange={(e) => setSpec((p) => ({ ...p, sides: e.target.value }))}
-                  className={selectCls}
-                >
-                  {derived.sideOptions.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
+                  disabled={derived.lockedBySize}
+                  options={derived.sideOptions}
+                  onChange={(v) => setSpec((p) => ({ ...p, sides: v }))}
+                />
               </div>
 
               {/* Paper Lamination / Surface finish */}
@@ -470,16 +544,14 @@ export function BusinessCardCalculator() {
                   <Label htmlFor="bc-surface" className="text-xs font-medium text-muted-foreground">
                     {derived.standard ? (ms ? 'Laminasi Kertas' : 'Paper Lamination') : (ms ? 'Kemasan Permukaan' : 'Surface finish')} <span className="text-rose-600">*</span>
                   </Label>
-                  <select
+                  <ShadSelect
                     id="bc-surface"
                     value={derived.effectiveSurface}
-                    onChange={(e) => setSpec((p) => ({ ...p, surface: e.target.value }))}
-                    className={selectCls}
-                  >
-                    {derived.surfaceOptions.map((o) => (
-                      <option key={o.value || 'empty'} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
+                    disabled={derived.lockedBySize}
+                    placeholder={ms ? '-- Pilih Laminasi Kertas --' : '-- Select Paper Lamination --'}
+                    options={derived.surfaceOptions.filter((o) => o.value !== '')}
+                    onChange={(v) => setSpec((p) => ({ ...p, surface: v }))}
+                  />
                 </div>
               )}
 
@@ -489,17 +561,13 @@ export function BusinessCardCalculator() {
                   <Label htmlFor="bc-spot-uv" className="text-xs font-medium text-muted-foreground">
                     Silkscreen Spot UV
                   </Label>
-                  <select
+                  <ShadSelect
                     id="bc-spot-uv"
                     value={derived.effectiveSpotUV}
-                    disabled={!derived.spotAvailable}
-                    onChange={(e) => setSpec((p) => ({ ...p, spotUV: e.target.value as '' | 'Front' | 'Both sides' }))}
-                    className={selectCls}
-                  >
-                    {derived.spotOptions.map((o) => (
-                      <option key={o.value || 'none'} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
+                    disabled={derived.lockedBySize || !derived.spotAvailable}
+                    options={derived.spotOptions}
+                    onChange={(v) => setSpec((p) => ({ ...p, spotUV: v as '' | 'Front' | 'Both sides' }))}
+                  />
                   <p className="text-[11px] italic leading-relaxed text-rose-700/85 dark:text-rose-300/85">
                     {ms
                       ? 'Tersedia dengan Matte Lamination (Both) pada Gloss Art Card 250gsm / 310gsm. Kuantiti: 300, 500, 1,000–10,000. Tidak serasi dengan Embossing.'
@@ -515,22 +583,18 @@ export function BusinessCardCalculator() {
                     ? (ms ? 'Kuantiti setiap rekaan' : 'Quantity per design')
                     : t.quantity} <span className="text-rose-600">*</span>
                 </Label>
-                <select
+                <ShadSelect
                   id="bc-qty"
                   value={spec.quantity}
-                  onChange={(e) => setSpec((p) => ({ ...p, quantity: e.target.value }))}
-                  className={selectCls}
-                >
-                  <option value="">{ms ? '-- Pilih Kuantiti --' : '-- Select Quantity --'}</option>
-                  {BC_QUANTITIES.map((q) => {
-                    const best = BC_BEST_SELLERS.includes(q)
-                    return (
-                      <option key={q} value={String(q)} className={best ? 'font-semibold text-rose-600' : undefined}>
-                        {fmtNum(q)}{best ? ' — Best Seller' : ''}
-                      </option>
-                    )
-                  })}
-                </select>
+                  disabled={derived.lockedBySize}
+                  placeholder={ms ? '-- Pilih Kuantiti --' : '-- Select Quantity --'}
+                  options={BC_QUANTITIES.map((q) => ({
+                    value: String(q),
+                    label: fmtNum(q),
+                    badge: BC_BEST_SELLERS.includes(q) ? 'Best Seller' : undefined,
+                  }))}
+                  onChange={(v) => setSpec((p) => ({ ...p, quantity: v }))}
+                />
                 {derived.standard && (
                   <p className="text-[11px] italic text-rose-700/85 dark:text-rose-300/85">
                     {ms
@@ -546,18 +610,16 @@ export function BusinessCardCalculator() {
                   <Label htmlFor="bc-package" className="text-xs font-medium text-muted-foreground">
                     {ms ? 'Pakej Rekaan' : 'Package'} <span className="text-rose-600">*</span>
                   </Label>
-                  <select
+                  <ShadSelect
                     id="bc-package"
                     value={String(spec.packageCount)}
-                    onChange={(e) => setSpec((p) => ({ ...p, packageCount: Number(e.target.value) }))}
-                    className={selectCls}
-                  >
-                    {BC_PACKAGES.map((n) => (
-                      <option key={n} value={String(n)}>
-                        {n === 1 ? 'Normal (1 Design)' : `${n} In 1 (${n} Designs)`}
-                      </option>
-                    ))}
-                  </select>
+                    disabled={derived.lockedBySize}
+                    options={BC_PACKAGES.map((n) => ({
+                      value: String(n),
+                      label: n === 1 ? 'Normal (1 Design)' : `${n} In 1 (${n} Designs)`,
+                    }))}
+                    onChange={(v) => setSpec((p) => ({ ...p, packageCount: Number(v) }))}
+                  />
                   <p className="text-[11px] italic leading-relaxed text-rose-700/85 dark:text-rose-300/85">
                     {ms
                       ? 'Tempah beberapa set dengan rekaan berbeza. Setiap set guna spesifikasi sama (saiz, kertas, kuantiti & Spot UV).'
@@ -599,16 +661,13 @@ export function BusinessCardCalculator() {
                         <span>{ms ? 'Contoh' : 'Guide'}</span>
                       </button>
                     </div>
-                    <select
+                    <ShadSelect
                       id="bc-stamping"
                       value={derived.activeStampingMode.label}
-                      onChange={(e) => setSpec((p) => ({ ...p, hotStamping: e.target.value }))}
-                      className={selectCls}
-                    >
-                      {derived.stampingModes.map((m) => (
-                        <option key={m.label} value={m.label}>{m.label}</option>
-                      ))}
-                    </select>
+                      disabled={derived.lockedBySize}
+                      options={derived.stampingModes.map((m) => ({ value: m.label, label: m.label }))}
+                      onChange={(v) => setSpec((p) => ({ ...p, hotStamping: v }))}
+                    />
                     <p className="text-[11px] italic text-rose-700/85 dark:text-rose-300/85">
                       {ms
                         ? '6 warna: Gold, Silver, Green, Blue, Black & Red. Bahagian Belakang perlukan Gloss Art Card.'
@@ -686,16 +745,13 @@ export function BusinessCardCalculator() {
                         <Label htmlFor="bc-corner-pattern" className="text-[11px] text-muted-foreground">
                           Rounded corners (R6 mm)
                         </Label>
-                        <select
+                        <ShadSelect
                           id="bc-corner-pattern"
                           value={spec.cornerPattern}
-                          onChange={(e) => setSpec((p) => ({ ...p, cornerPattern: e.target.value }))}
-                          className={selectCls}
-                        >
-                          {BC_CORNER_CHOICES.map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                          ))}
-                        </select>
+                          disabled={derived.lockedBySize}
+                          options={BC_CORNER_CHOICES.map((c) => ({ value: c, label: c }))}
+                          onChange={(v) => setSpec((p) => ({ ...p, cornerPattern: v }))}
+                        />
                       </div>
                     )}
                   </div>
@@ -722,21 +778,18 @@ export function BusinessCardCalculator() {
                   {!derived.effectiveSpotUV && (
                     <div className="col-span-2 grid gap-1.5">
                       <Label htmlFor="bc-emboss" className="text-xs font-medium text-muted-foreground">Embossing</Label>
-                      <select
+                      <ShadSelect
                         id="bc-emboss"
                         value={derived.effectiveEmbossing}
-                        disabled={!derived.canEmboss}
-                        onChange={(e) => setSpec((p) => ({ ...p, embossing: e.target.value as 'Not Required' | 'Front' | 'Back' }))}
-                        className={selectCls}
-                      >
-                        <option value="Not Required">Not Required</option>
-                        {derived.canEmboss && (
-                          <>
-                            <option value="Front">Front</option>
-                            <option value="Back">Back</option>
-                          </>
-                        )}
-                      </select>
+                        disabled={derived.lockedBySize || !derived.canEmboss}
+                        options={[
+                          { value: 'Not Required', label: 'Not Required' },
+                          ...(derived.canEmboss
+                            ? [{ value: 'Front', label: 'Front' }, { value: 'Back', label: 'Back' }]
+                            : []),
+                        ]}
+                        onChange={(v) => setSpec((p) => ({ ...p, embossing: v as 'Not Required' | 'Front' | 'Back' }))}
+                      />
                       <p className="text-[11px] italic leading-relaxed text-rose-700/85 dark:text-rose-300/85">
                         {ms
                           ? 'Satu muka sahaja (Front/Back). Tersedia pada Gloss Art 250/310, Linen 240, Super White 250 & Suwen 240. Tidak serasi dengan Spot UV. +1 hari produksi (cut-off 6 pm).'
@@ -752,58 +805,55 @@ export function BusinessCardCalculator() {
                     <Label htmlFor="bc-legacy-extra" className="text-xs font-medium text-muted-foreground">
                       {ms ? 'Tambahan (Add-on)' : 'Add-on'}
                     </Label>
-                    <select
+                    <ShadSelect
                       id="bc-legacy-extra"
                       value={derived.effectiveLegacyExtra}
-                      onChange={(e) => setSpec((p) => ({
-                        ...p,
-                        legacyExtra: e.target.value as BcSpecState['legacyExtra'],
+                      disabled={derived.lockedBySize}
+                      options={derived.legacyExtras.map((ex) => ({
+                        value: ex,
+                        label: ex === 'Tiada' ? (ms ? 'Tiada' : 'None') : ex,
                       }))}
-                      className={selectCls}
-                    >
-                      {derived.legacyExtras.map((ex) => (
-                        <option key={ex} value={ex}>{ex === 'Tiada' ? (ms ? 'Tiada' : 'None') : ex}</option>
-                      ))}
-                    </select>
+                      onChange={(v) => setSpec((p) => ({
+                        ...p,
+                        legacyExtra: v as BcSpecState['legacyExtra'],
+                      }))}
+                    />
                   </div>
 
                   {derived.effectiveLegacyExtra === 'Hot Stamping' && (
                     <>
                       <div className="col-span-2 grid gap-1.5">
                         <Label htmlFor="bc-legacy-side" className="text-xs font-medium text-muted-foreground">Add-on side</Label>
-                        <select
+                        <ShadSelect
                           id="bc-legacy-side"
                           value={derived.legacySideOptions.includes(spec.legacySide) ? spec.legacySide : 'Front'}
-                          onChange={(e) => setSpec((p) => ({ ...p, legacySide: e.target.value as BcSpecState['legacySide'] }))}
-                          className={selectCls}
-                        >
-                          {derived.legacySideOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
+                          disabled={derived.lockedBySize}
+                          options={derived.legacySideOptions.map((s) => ({ value: s, label: s }))}
+                          onChange={(v) => setSpec((p) => ({ ...p, legacySide: v as BcSpecState['legacySide'] }))}
+                        />
                       </div>
                       <div className="grid gap-1.5">
                         <Label htmlFor="bc-legacy-foil" className="text-xs font-medium text-muted-foreground">Foil colour</Label>
-                        <select
+                        <ShadSelect
                           id="bc-legacy-foil"
                           value={spec.legacyFoil}
-                          onChange={(e) => setSpec((p) => ({ ...p, legacyFoil: e.target.value as BcFoilColour }))}
-                          className={selectCls}
-                        >
-                          {BC_FOIL_COLOURS.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-                        </select>
+                          disabled={derived.lockedBySize}
+                          options={BC_FOIL_COLOURS.map((c) => ({ value: c.name, label: c.name }))}
+                          onChange={(v) => setSpec((p) => ({ ...p, legacyFoil: v as BcFoilColour }))}
+                        />
                       </div>
                       <div className="grid gap-1.5">
                         <Label htmlFor="bc-legacy-foil2" className="text-xs font-medium text-muted-foreground">Second foil</Label>
-                        <select
+                        <ShadSelect
                           id="bc-legacy-foil2"
                           value={spec.legacySecondFoil}
-                          onChange={(e) => setSpec((p) => ({ ...p, legacySecondFoil: e.target.value as 'None' | BcFoilColour }))}
-                          className={selectCls}
-                        >
-                          <option value="None">None</option>
-                          {BC_FOIL_COLOURS.filter((c) => c.name !== spec.legacyFoil).map((c) => (
-                            <option key={c.name} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
+                          disabled={derived.lockedBySize}
+                          options={[
+                            { value: 'None', label: 'None' },
+                            ...BC_FOIL_COLOURS.filter((c) => c.name !== spec.legacyFoil).map((c) => ({ value: c.name, label: c.name })),
+                          ]}
+                          onChange={(v) => setSpec((p) => ({ ...p, legacySecondFoil: v as 'None' | BcFoilColour }))}
+                        />
                       </div>
                     </>
                   )}
@@ -813,14 +863,13 @@ export function BusinessCardCalculator() {
                       <Label htmlFor="bc-legacy-corner" className="text-xs font-medium text-muted-foreground">
                         Rounded corners (R6 mm)
                       </Label>
-                      <select
+                      <ShadSelect
                         id="bc-legacy-corner"
                         value={spec.legacyDetail}
-                        onChange={(e) => setSpec((p) => ({ ...p, legacyDetail: e.target.value }))}
-                        className={selectCls}
-                      >
-                        {BC_CORNER_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
+                        disabled={derived.lockedBySize}
+                        options={BC_CORNER_CHOICES.map((c) => ({ value: c, label: c }))}
+                        onChange={(v) => setSpec((p) => ({ ...p, legacyDetail: v }))}
+                      />
                     </div>
                   )}
                 </>

@@ -4,8 +4,28 @@ import {
 } from '@/lib/pricing/business-card'
 
 describe('Business Card v73 parity', () => {
+  it('starts with exact v73 blank defaults until staff selects Size, Paper, Lamination & Quantity', () => {
+    const def = defaultBcState()
+    expect(def).toMatchObject({
+      category: 'Standard Card',
+      size: '',
+      orientation: 'Landscape',
+      designOption: 'none',
+      stock: '',
+      sides: '1 muka',
+      surface: '',
+      spotUV: '',
+      quantity: '',
+      packageCount: 1,
+    })
+    const d = deriveBcSpec(def)
+    expect(d.key).toBeNull()
+    expect(d.price).toBeUndefined()
+    expect(d.pendingMessage).toBe('Choose a size from the list.')
+  })
+
   it('matches published Standard Card Gloss Lamination selling prices (2-sided & 1-sided)', () => {
-    const base = defaultBcState()
+    const base = { ...defaultBcState(), size: '89 × 54 mm' }
     // Gloss Art 250gsm, 2-sided, Gloss Lam, 300 pcs -> RM 55.12 (5512 sen)
     const d250Both = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi gloss', quantity: '300' })
     expect(d250Both.price).toEqual({ base: 5512, extra: 0, design: 0 })
@@ -30,7 +50,7 @@ describe('Business Card v73 parity', () => {
   })
 
   it('matches WM cost + max(RM 15, 60%) markup for Matte Lamination & Silkscreen Spot UV', () => {
-    const base = defaultBcState()
+    const base = { ...defaultBcState(), size: '89 × 54 mm' }
     // Gloss Art 250gsm, 2-sided, Matte Lam, 300 pcs: WM cost 2290 -> 2290 + max(1500, round(1374)) = 3790 sen
     const matte300 = deriveBcSpec({ ...base, stock: 'Gloss Art Card 250 gsm', sides: '2 muka', surface: 'Laminasi matte', quantity: '300' })
     expect(matte300.price).toEqual({ base: 3790, extra: 0, design: 0 })
@@ -77,7 +97,7 @@ describe('Business Card v73 parity', () => {
   })
 
   it('supports 1-10 In 1 multi-design packages, 15 corner patterns, design fees, and saved overrides', () => {
-    const base = defaultBcState()
+    const base = { ...defaultBcState(), size: '89 × 54 mm', stock: 'Gloss Art Card 250 gsm', surface: 'Laminasi gloss' }
     expect(BC_CORNER_CHOICES).toHaveLength(15)
     expect(BC_DESIGN_FEES_SEN).toEqual({ none: 0, one: 2000, double: 3000 })
 
