@@ -102,10 +102,10 @@ export function Field({ label, htmlFor, hint, labelAction, children, className }
 export type NumberPreset = number | { label: string; value: number }
 
 export function NumberField({
-  id, label, value, onChange, suffix, hint, step, integer, min = 0, presets, className, placeholder,
+  id, label, value, onChange, onBlur, suffix, hint, step, integer, min = 0, presets, className, placeholder, disabled,
 }: {
-  id: string; label: ReactNode; value: string; onChange: (v: string) => void; suffix?: string; hint?: ReactNode
-  step?: number; integer?: boolean; min?: number; presets?: readonly NumberPreset[]; className?: string; placeholder?: string
+  id: string; label: ReactNode; value: string; onChange: (v: string) => void; onBlur?: () => void; suffix?: string; hint?: ReactNode
+  step?: number; integer?: boolean; min?: number; presets?: readonly NumberPreset[]; className?: string; placeholder?: string; disabled?: boolean
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const n = num(value)
@@ -135,7 +135,7 @@ export function NumberField({
         <StepButton
           side="left"
           label={`Decrease ${typeof label === 'string' ? label : 'value'} by ${delta}`}
-          disabled={Number.isFinite(n) && n <= min}
+          disabled={disabled || (Number.isFinite(n) && n <= min)}
           onStep={() => bump(-1)}
         >
           <Minus className="size-4" />
@@ -148,16 +148,19 @@ export function NumberField({
           step={step ?? (integer ? '1' : 'any')}
           min={min}
           value={value}
+          disabled={disabled}
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
           title="Click to scroll with mouse wheel or type"
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           onFocus={(e) => e.target.select()}
-          className="h-11 w-full min-w-0 bg-transparent px-2 text-center text-base font-medium tabular-nums outline-none placeholder:text-muted-foreground"
+          className="h-11 w-full min-w-0 bg-transparent px-2 text-center text-base font-medium tabular-nums outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
         />
         <StepButton
           side="right"
           label={`Increase ${typeof label === 'string' ? label : 'value'} by ${delta}`}
+          disabled={disabled}
           onStep={() => bump(1)}
         >
           <Plus className="size-4" />

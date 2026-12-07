@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Route = 'home' | 'inkjet' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote' | 'admin'
 const ROUTES: Route[] = ['home', 'inkjet', 'sticker', 'board', 'signboard', 'essentials', 'quote', 'admin']
@@ -20,10 +21,27 @@ export function parseHash(hash: string): LocationState {
 
 const read = (): LocationState => parseHash(window.location.hash)
 
+type DocWithViewTransition = Document & {
+  startViewTransition?: (cb: () => void) => { finished: Promise<void> }
+}
+
 export function useLocation(): LocationState {
   const [loc, setLoc] = useState<LocationState>(read)
   useEffect(() => {
-    const on = () => { setLoc(read()); window.scrollTo({ top: 0 }) }
+    const on = () => {
+      const next = read()
+      const doc = document as DocWithViewTransition
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      if (!reduced && typeof doc.startViewTransition === 'function') {
+        doc.startViewTransition(() => {
+          flushSync(() => setLoc(next))
+          window.scrollTo({ top: 0 })
+        })
+      } else {
+        setLoc(next)
+        window.scrollTo({ top: 0 })
+      }
+    }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])

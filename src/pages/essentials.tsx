@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, BookOpen, Briefcase, CreditCard, FileArchive, FolderClosed, Mail, ReceiptText } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Briefcase, CreditCard, FileArchive, FolderClosed, Mail, ReceiptText } from 'lucide-react'
 import { useMemo, useState, type ComponentType } from 'react'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
 import { CalcNav } from '@/components/calc/calc-nav'
@@ -71,14 +71,6 @@ function EssentialsPicker() {
       <div className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row-reverse lg:items-end lg:justify-between lg:border-b lg:border-border/60 lg:pb-5">
         <CalcNav current="essentials" />
         <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => go('home')}
-            className="mb-1.5 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {t.beBackHome}
-          </button>
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-500/12 text-violet-700 ring-1 ring-violet-500/30 dark:bg-violet-400/15 dark:text-violet-300 dark:ring-violet-400/30">
               <Briefcase className="size-5" strokeWidth={1.8} />
@@ -89,7 +81,7 @@ function EssentialsPicker() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+      <div className="stagger-cards grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
         {ESSENTIAL_PRODUCTS.map((product, idx) => {
           const Icon = PRODUCT_ICONS[product.id]
           const accent = ACCENT_STYLES[product.color]
@@ -183,15 +175,7 @@ function EssentialCalculator({ product }: { product: EssentialProduct }) {
   const actions = <QuoteActions line={line} />
 
   const topBar = (
-    <div className="mb-4 flex flex-col gap-2.5 lg:mb-5">
-      <button
-        type="button"
-        onClick={() => go('essentials')}
-        className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {t.beBackPicker}
-      </button>
+    <div className="mb-4 lg:mb-5">
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
         {ESSENTIAL_PRODUCTS.map((p) => {
           const active = p.id === product.id

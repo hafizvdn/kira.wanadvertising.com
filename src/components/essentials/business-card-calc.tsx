@@ -1,4 +1,4 @@
-import { ArrowLeft, HelpCircle, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { HelpCircle, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
@@ -311,15 +311,7 @@ export function BusinessCardCalculator() {
   const actions = <QuoteActions line={quoteLine} />
 
   const topBar = (
-    <div className="mb-4 flex flex-col gap-2.5 lg:mb-5">
-      <button
-        type="button"
-        onClick={() => go('essentials')}
-        className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {t.beBackPicker}
-      </button>
+    <div className="mb-4 lg:mb-5">
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
         {ESSENTIAL_PRODUCTS.map((p) => {
           const active = p.id === 'business_card'

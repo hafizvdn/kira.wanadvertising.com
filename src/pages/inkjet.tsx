@@ -1,10 +1,11 @@
 import {
-  ArrowLeft, ArrowUpRight, Lock, Minus, Plus, Printer, RotateCcw, Save, Trash2,
+  ArrowUpRight, Lock, Minus, Plus, Printer, RotateCcw, Save, Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
 import { CalcNav } from '@/components/calc/calc-nav'
+import { NumberField } from '@/components/calc/fields'
 import { PreviewCard } from '@/components/calc/preview-card'
 import { QuoteActions } from '@/components/calc/quote-actions'
 import { Stats, TotalCard } from '@/components/calc/total-card'
@@ -37,14 +38,6 @@ function InkjetPicker() {
       <div className="mb-5 flex flex-col gap-3 lg:mb-7 lg:flex-row-reverse lg:items-end lg:justify-between lg:border-b lg:border-border/60 lg:pb-5">
         <CalcNav current="inkjet" />
         <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => go('home')}
-            className="mb-1.5 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {t.beBackHome}
-          </button>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-500/12 text-sky-700 ring-1 ring-sky-500/30 dark:bg-sky-400/15 dark:text-sky-300 dark:ring-sky-400/30">
               <Printer className="size-5" strokeWidth={1.8} />
@@ -59,7 +52,7 @@ function InkjetPicker() {
       </div>
 
       {/* 10 Category Cards Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="stagger-cards grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {INKJET_CATEGORIES.map((c, idx) => {
           const cardInner = (
             <Card
@@ -250,16 +243,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
   const actions = <QuoteActions line={quoteLine} />
 
   const topBar = (
-    <div className="mb-4 flex flex-col gap-2.5 lg:mb-5">
-      <button
-        type="button"
-        onClick={() => go('inkjet')}
-        className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" />
-        {t.inkjetBackPicker}
-      </button>
-
+    <div className="mb-4 lg:mb-5">
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
         {INKJET_CATEGORIES.map((c) => {
           const active = c.slug === categoryDef.slug
@@ -398,40 +382,30 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
 
             {/* Step 3: Width & Height */}
             <fieldset disabled={stepLocked(3)} className="col-span-2 grid grid-cols-2 gap-3 disabled:opacity-45">
-              <div className="grid gap-1.5">
-                <Label htmlFor="ink-w" className="text-xs font-medium text-muted-foreground">
-                  {t.width} {d.unitObj ? `(${d.unitObj.abbr})` : ''} <span className="text-rose-600">*</span>
-                </Label>
-                <Input
-                  id="ink-w"
-                  type="number"
-                  inputMode="decimal"
-                  min="0.01"
-                  step="any"
-                  value={spec.width}
-                  placeholder={d.unitObj ? `Min ${d.minDimUnit} ${d.unitObj.abbr}` : ''}
-                  onChange={(e) => patch({ width: e.target.value })}
-                  onBlur={onDimBlur}
-                  className="h-11 bg-card text-base font-semibold tabular-nums dark:bg-input/30"
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="ink-h" className="text-xs font-medium text-muted-foreground">
-                  {t.height} {d.unitObj ? `(${d.unitObj.abbr})` : ''} <span className="text-rose-600">*</span>
-                </Label>
-                <Input
-                  id="ink-h"
-                  type="number"
-                  inputMode="decimal"
-                  min="0.01"
-                  step="any"
-                  value={spec.height}
-                  placeholder={d.unitObj ? `Min ${d.minDimUnit} ${d.unitObj.abbr}` : ''}
-                  onChange={(e) => patch({ height: e.target.value })}
-                  onBlur={onDimBlur}
-                  className="h-11 bg-card text-base font-semibold tabular-nums dark:bg-input/30"
-                />
-              </div>
+              <NumberField
+                id="ink-w"
+                label={<>{t.width} <span className="text-rose-600">*</span></>}
+                suffix={d.unitObj?.abbr}
+                value={spec.width}
+                min={0.01}
+                step={d.unitObj?.abbr === 'mm' ? 10 : 1}
+                disabled={stepLocked(3)}
+                placeholder={d.unitObj ? `Min ${d.minDimUnit}` : ''}
+                onChange={(v) => patch({ width: v })}
+                onBlur={onDimBlur}
+              />
+              <NumberField
+                id="ink-h"
+                label={<>{t.height} <span className="text-rose-600">*</span></>}
+                suffix={d.unitObj?.abbr}
+                value={spec.height}
+                min={0.01}
+                step={d.unitObj?.abbr === 'mm' ? 10 : 1}
+                disabled={stepLocked(3)}
+                placeholder={d.unitObj ? `Min ${d.minDimUnit}` : ''}
+                onChange={(v) => patch({ height: v })}
+                onBlur={onDimBlur}
+              />
               {d.sizeError && (
                 <p className="col-span-2 text-xs font-medium text-rose-600 dark:text-rose-400">{d.sizeError}</p>
               )}
@@ -444,19 +418,17 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
 
             {/* Step 4: Quantity */}
             <fieldset disabled={stepLocked(4)} className="col-span-2 grid gap-1.5 disabled:opacity-45">
-              <Label htmlFor="ink-qty" className="text-xs font-medium text-muted-foreground">
-                {t.quantity} <span className="text-rose-600">*</span>
-              </Label>
-              <Input
+              <NumberField
                 id="ink-qty"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                step="1"
+                label={<>{t.quantity} <span className="text-rose-600">*</span></>}
                 value={spec.qty}
-                placeholder={ms ? 'Masukkan kuantiti' : 'Enter quantity'}
-                onChange={(e) => patch({ qty: e.target.value })}
-                className="h-11 bg-card text-base font-semibold tabular-nums dark:bg-input/30"
+                integer
+                min={1}
+                suffix="pcs"
+                disabled={stepLocked(4)}
+                placeholder={ms ? 'Kuantiti' : 'Qty'}
+                presets={[1, 2, 5, 10, 20]}
+                onChange={(v) => patch({ qty: v })}
               />
             </fieldset>
 
@@ -559,60 +531,30 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
                   )}
 
                   {d.activeFinishingFields.includes('wood') && (
-                    <div className="grid gap-1">
-                      <Label htmlFor="ink-nw" className="text-[11px] text-muted-foreground">Wood / pc</Label>
-                      <Input id="ink-nw" type="number" min="0" step="1" value={spec.woodCount} onChange={(e) => patch({ woodCount: e.target.value })} className="h-9 bg-card text-sm" />
-                    </div>
+                    <NumberField id="ink-nw" label="Wood / pc" value={spec.woodCount} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ woodCount: v })} />
                   )}
                   {d.activeFinishingFields.includes('pipe') && (
-                    <div className="grid gap-1">
-                      <Label htmlFor="ink-np" className="text-[11px] text-muted-foreground">PVC pipes / pc</Label>
-                      <Input id="ink-np" type="number" min="0" step="1" value={spec.pipeCount} onChange={(e) => patch({ pipeCount: e.target.value })} className="h-9 bg-card text-sm" />
-                    </div>
+                    <NumberField id="ink-np" label="PVC pipes / pc" value={spec.pipeCount} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ pipeCount: v })} />
                   )}
                   {d.activeFinishingFields.includes('nail') && (
                     <>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nnt" className="text-[11px] text-muted-foreground">Nails top / pc</Label>
-                        <Input id="ink-nnt" type="number" min="0" step="1" value={spec.nailTop} onChange={(e) => patch({ nailTop: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nnb" className="text-[11px] text-muted-foreground">Nails bottom / pc</Label>
-                        <Input id="ink-nnb" type="number" min="0" step="1" value={spec.nailBottom} onChange={(e) => patch({ nailBottom: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
+                      <NumberField id="ink-nnt" label="Nails top / pc" value={spec.nailTop} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ nailTop: v })} />
+                      <NumberField id="ink-nnb" label="Nails bottom / pc" value={spec.nailBottom} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ nailBottom: v })} />
                     </>
                   )}
                   {d.activeFinishingFields.includes('wire') && (
                     <>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nwt" className="text-[11px] text-muted-foreground">Wires top / pc</Label>
-                        <Input id="ink-nwt" type="number" min="0" step="1" value={spec.wireTop} onChange={(e) => patch({ wireTop: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nwb" className="text-[11px] text-muted-foreground">Wires bottom / pc</Label>
-                        <Input id="ink-nwb" type="number" min="0" step="1" value={spec.wireBottom} onChange={(e) => patch({ wireBottom: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
+                      <NumberField id="ink-nwt" label="Wires top / pc" value={spec.wireTop} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ wireTop: v })} />
+                      <NumberField id="ink-nwb" label="Wires bottom / pc" value={spec.wireBottom} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ wireBottom: v })} />
                     </>
                   )}
 
                   {d.activeFinishingFields.includes('ceye') && (
                     <>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nct" className="text-[11px] text-muted-foreground">Eyelets top</Label>
-                        <Input id="ink-nct" type="number" min="0" step="1" value={spec.eyeTop} onChange={(e) => patch({ eyeTop: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-ncb" className="text-[11px] text-muted-foreground">Eyelets bottom</Label>
-                        <Input id="ink-ncb" type="number" min="0" step="1" value={spec.eyeBottom} onChange={(e) => patch({ eyeBottom: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-ncl" className="text-[11px] text-muted-foreground">Eyelets left</Label>
-                        <Input id="ink-ncl" type="number" min="0" step="1" value={spec.eyeLeft} onChange={(e) => patch({ eyeLeft: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-ncr" className="text-[11px] text-muted-foreground">Eyelets right</Label>
-                        <Input id="ink-ncr" type="number" min="0" step="1" value={spec.eyeRight} onChange={(e) => patch({ eyeRight: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
+                      <NumberField id="ink-nct" label="Eyelets top" value={spec.eyeTop} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ eyeTop: v })} />
+                      <NumberField id="ink-ncb" label="Eyelets bottom" value={spec.eyeBottom} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ eyeBottom: v })} />
+                      <NumberField id="ink-ncl" label="Eyelets left" value={spec.eyeLeft} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ eyeLeft: v })} />
+                      <NumberField id="ink-ncr" label="Eyelets right" value={spec.eyeRight} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ eyeRight: v })} />
                       <p className="col-span-2 text-[11px] text-muted-foreground">
                         1 eyelet is free for every 5 ft (60 in) of perimeter; each extra eyelet is RM 0.40.
                       </p>
@@ -621,14 +563,8 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
 
                   {d.activeFinishingFields.includes('stringw') && (
                     <>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nw2" className="text-[11px] text-muted-foreground">Strings / pc</Label>
-                        <Input id="ink-nw2" type="number" min="0" step="1" value={spec.stringFoldCount} onChange={(e) => patch({ stringFoldCount: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nst" className="text-[11px] text-muted-foreground">Outside length / side (ft)</Label>
-                        <Input id="ink-nst" type="number" min="1" step="0.5" value={spec.stringOutsideFt} onChange={(e) => patch({ stringOutsideFt: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
+                      <NumberField id="ink-nw2" label="Strings / pc" value={spec.stringFoldCount} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ stringFoldCount: v })} />
+                      <NumberField id="ink-nst" label="Outside / side" suffix="ft" value={spec.stringOutsideFt} min={1} step={0.5} disabled={stepLocked(7)} onChange={(v) => patch({ stringOutsideFt: v })} />
                       {d.stringSummaryNote && (
                         <p className="col-span-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                           {d.stringSummaryNote}
@@ -639,14 +575,8 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
 
                   {d.activeFinishingFields.includes('string') && (
                     <>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-ns" className="text-[11px] text-muted-foreground">Strings / pc</Label>
-                        <Input id="ink-ns" type="number" min="0" step="1" value={spec.stringLooseCount} onChange={(e) => patch({ stringLooseCount: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
-                      <div className="grid gap-1">
-                        <Label htmlFor="ink-nsl" className="text-[11px] text-muted-foreground">Length / string (ft)</Label>
-                        <Input id="ink-nsl" type="number" min="3" step="0.5" value={spec.stringLooseLengthFt} onChange={(e) => patch({ stringLooseLengthFt: e.target.value })} className="h-9 bg-card text-sm" />
-                      </div>
+                      <NumberField id="ink-ns" label="Strings / pc" value={spec.stringLooseCount} integer min={0} disabled={stepLocked(7)} onChange={(v) => patch({ stringLooseCount: v })} />
+                      <NumberField id="ink-nsl" label="Length / string" suffix="ft" value={spec.stringLooseLengthFt} min={3} step={0.5} disabled={stepLocked(7)} onChange={(v) => patch({ stringLooseLengthFt: v })} />
                       <p className="col-span-2 text-[11px] text-muted-foreground">
                         4mm string charged per length (minimum 3 ft per string).
                       </p>
@@ -688,22 +618,17 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
               )}
               {spec.design === 'CU' && (
                 <div className="grid gap-2.5 rounded-xl border border-border/80 bg-muted/25 p-3">
-                  <div className="grid gap-1">
-                    <Label htmlFor="ink-cu-fee" className="text-xs text-muted-foreground">
-                      Custom design price (RM) <span className="text-rose-600">*</span>
-                    </Label>
-                    <Input
-                      id="ink-cu-fee"
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={spec.customDesignFee}
-                      onChange={(e) => patch({ customDesignFee: e.target.value })}
-                      className="h-10 bg-card text-sm font-semibold tabular-nums"
-                    />
-                  </div>
+                  <NumberField
+                    id="ink-cu-fee"
+                    label={<>Custom design price <span className="text-rose-600">*</span></>}
+                    suffix="RM"
+                    min={0}
+                    step={5}
+                    disabled={stepLocked(8)}
+                    placeholder="0.00"
+                    value={spec.customDesignFee}
+                    onChange={(v) => patch({ customDesignFee: v })}
+                  />
                   <div className="grid gap-1">
                     <Label htmlFor="ink-cu-brief" className="text-xs text-muted-foreground">
                       Design brief (shown in the quote)

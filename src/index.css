@@ -165,6 +165,68 @@
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 }
 
+@keyframes page-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-enter {
+  animation: page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.stagger-cards > * {
+  animation: page-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.stagger-cards > *:nth-child(1) { animation-delay: 20ms; }
+.stagger-cards > *:nth-child(2) { animation-delay: 50ms; }
+.stagger-cards > *:nth-child(3) { animation-delay: 80ms; }
+.stagger-cards > *:nth-child(4) { animation-delay: 110ms; }
+.stagger-cards > *:nth-child(5) { animation-delay: 140ms; }
+.stagger-cards > *:nth-child(6) { animation-delay: 170ms; }
+.stagger-cards > *:nth-child(7) { animation-delay: 200ms; }
+.stagger-cards > *:nth-child(8) { animation-delay: 230ms; }
+.stagger-cards > *:nth-child(9) { animation-delay: 260ms; }
+.stagger-cards > *:nth-child(10) { animation-delay: 290ms; }
+
+::view-transition-old(root) {
+  animation: page-exit 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition-old(app-header),
+::view-transition-new(app-header) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .stagger-cards > *,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
 @media print {
   :root, .dark {
     color-scheme: light;

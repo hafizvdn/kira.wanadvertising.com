@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
+import { AppBreadcrumb } from '@/components/app-breadcrumb'
 import { AppHeader } from '@/components/app-header'
 import { StickyNote } from '@/components/sticky-note'
 import { useI18n } from '@/lib/i18n-context'
 import { PricesProvider } from '@/lib/price-context'
-import { useRoute } from '@/lib/router'
+import { useLocation } from '@/lib/router'
 import { clearStaff, loadStaffCred, loadStaffName, saveStaffCred, type StaffCred } from '@/lib/staff'
 import { loadStickyNote, type StickyNoteState } from '@/lib/sticky-note'
 import Home from '@/pages/home'
@@ -20,7 +21,7 @@ const pages = {
 }
 
 export default function App() {
-  const route = useRoute()
+  const { route, sub } = useLocation()
   const { lang, t } = useI18n()
   const [cred, setCred] = useState<StaffCred | null>(loadStaffCred)
   const [loginMessage, setLoginMessage] = useState<string | null>(null)
@@ -62,8 +63,11 @@ export default function App() {
           onToggleNote={toggleNote}
         />
         <div className="flex-1">
+          <AppBreadcrumb route={route} sub={sub} />
           <Suspense fallback={<div className="p-10 text-center text-muted-foreground">{t.loading}</div>}>
-            <Page key={route} />
+            <div key={`${route}/${sub ?? ''}`} className="page-enter">
+              <Page />
+            </div>
           </Suspense>
         </div>
         <footer className="no-print border-t border-border/60 py-5 pb-28 text-center text-xs text-muted-foreground lg:pb-6">

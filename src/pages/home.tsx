@@ -24,7 +24,7 @@ export default function Home() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+      <div className="stagger-cards grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-6">
         {CALCULATORS.map((c) => {
           const from = prices[c.rateKey]
           const isInkjet = c.id === 'inkjet'
@@ -35,7 +35,9 @@ export default function Home() {
               href={'#/' + c.id}
               className={cn(
                 'group rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
-                (isInkjet || isEssentials) && 'sm:col-span-2 lg:col-span-2',
+                isInkjet && 'sm:col-span-2 lg:col-span-3 lg:order-1',
+                isEssentials && 'lg:col-span-3 lg:order-2',
+                !isInkjet && !isEssentials && 'lg:col-span-2 lg:order-3',
               )}
             >
               <Card className={cn(
