@@ -1,13 +1,13 @@
-import { Briefcase, Flag, Layers, SignpostBig, Sticker } from 'lucide-react'
+import { Briefcase, Layers, Printer, SignpostBig, Sticker } from 'lucide-react'
 
 export const CALCULATORS = [
   {
-    id: 'banner',
-    nameKey: 'catBanner',
-    descKey: 'catBannerDesc',
-    name: 'Banner',
-    icon: Flag,
-    desc: 'Tarpaulin, bunting, mesh',
+    id: 'inkjet',
+    nameKey: 'catInkjet',
+    descKey: 'catInkjetDesc',
+    name: 'Inkjet Printing',
+    icon: Printer,
+    desc: 'Bunting, banner, backdrop, billboard, zigzag, poster',
     rateKey: 'banner.tarpaulin',
     accent: {
       icon: 'bg-sky-500/12 text-sky-700 ring-sky-500/30 dark:bg-sky-400/15 dark:text-sky-300 dark:ring-sky-400/30',

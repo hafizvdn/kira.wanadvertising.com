@@ -10,7 +10,7 @@ import Home from '@/pages/home'
 import StaffLogin from '@/pages/staff-login'
 
 const pages = {
-  banner: lazy(() => import('@/pages/banner')),
+  inkjet: lazy(() => import('@/pages/inkjet')),
   sticker: lazy(() => import('@/pages/sticker')),
   board: lazy(() => import('@/pages/board')),
   signboard: lazy(() => import('@/pages/signboard')),

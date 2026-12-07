@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-export type Route = 'home' | 'banner' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote' | 'admin'
-const ROUTES: Route[] = ['home', 'banner', 'sticker', 'board', 'signboard', 'essentials', 'quote', 'admin']
+export type Route = 'home' | 'inkjet' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote' | 'admin'
+const ROUTES: Route[] = ['home', 'inkjet', 'sticker', 'board', 'signboard', 'essentials', 'quote', 'admin']
 
 export interface LocationState {
   route: Route
@@ -11,7 +11,9 @@ export interface LocationState {
 export function parseHash(hash: string): LocationState {
   const clean = hash.replace(/^#\/?/, '').split('?')[0] ?? ''
   const parts = clean.split('/').filter(Boolean)
-  const first = parts[0] as Route | undefined
+  const rawFirst = parts[0]
+  const normalized = rawFirst === 'banner' ? 'inkjet' : rawFirst
+  const first = normalized as Route | undefined
   const route: Route = first && ROUTES.includes(first) ? first : 'home'
   return { route, sub: parts[1] ?? null }
 }

@@ -40,9 +40,15 @@ export const COPY = {
     customRate: 'Custom rate',
     openCta: 'Open →',
     chooseProductCta: 'Choose product →',
+    chooseCategoryCta: 'Choose category →',
     sixProductsBadge: '6 products',
+    tenCategoriesBadge: '10 categories',
 
     // Categories
+    catInkjet: 'Inkjet Printing',
+    catInkjetDesc: 'Bunting, banner, backdrop, billboard, zigzag, poster & more',
+    inkjetPickerSub: 'Choose one of the 10 inkjet printing categories below to open its price calculator.',
+    inkjetBackPicker: 'Back to Inkjet Printing',
     catBanner: 'Banner',
     catBannerDesc: 'Tarpaulin, bunting, mesh',
     catSticker: 'Sticker',
@@ -222,9 +228,15 @@ export const COPY = {
     customRate: 'Kadar khas',
     openCta: 'Buka →',
     chooseProductCta: 'Pilih produk →',
+    chooseCategoryCta: 'Pilih kategori →',
     sixProductsBadge: '6 produk',
+    tenCategoriesBadge: '10 kategori',
 
     // Categories
+    catInkjet: 'Cetakan Inkjet',
+    catInkjetDesc: 'Bunting, banner, backdrop, billboard, zigzag, poster & lagi',
+    inkjetPickerSub: 'Pilih salah satu daripada 10 kategori cetakan inkjet di bawah untuk buka kalkulator harga.',
+    inkjetBackPicker: 'Kembali ke Cetakan Inkjet',
     catBanner: 'Banner',
     catBannerDesc: 'Tarpaulin, banting, mesh',
     catSticker: 'Stiker',

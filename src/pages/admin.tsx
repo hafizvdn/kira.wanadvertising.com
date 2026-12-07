@@ -42,8 +42,8 @@ interface CategoryMeta {
 const CATEGORY_META: readonly CategoryMeta[] = [
   {
     id: 'banner',
-    name: { en: 'Banner', ms: 'Banner' },
-    tagline: { en: 'Tarpaulin, Bunting, Mesh & Finishing', ms: 'Tarpaulin, Bunting, Mesh & Kemasan' },
+    name: { en: 'Inkjet Printing', ms: 'Cetakan Inkjet' },
+    tagline: { en: 'Bunting, Banner, Backdrop, Poster & more', ms: 'Bunting, Banner, Backdrop, Poster & lagi' },
     Icon: Flag,
     tileActive: 'border-amber-500 bg-amber-500/12 ring-2 ring-amber-500/20',
     iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
@@ -802,9 +802,27 @@ export default function AdminPage() {
             </Card>
           )}
 
-          {/* 1. BANNER WORKSPACE */}
+          {/* 1. INKJET PRINTING / LEGACY BANNER WORKSPACE */}
           {category === 'banner' && (
             <div className="space-y-6">
+              <div className="flex flex-col gap-2 rounded-2xl border border-sky-500/35 bg-sky-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-foreground">
+                      {en ? 'Inkjet Printing Calculator' : 'Kalkulator Cetakan Inkjet'}
+                    </span>
+                    <Badge className="bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {en ? 'Built-in Retail & Agent Tables Active' : 'Jadual Retail & Ejen Aktif'}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {en
+                      ? 'Bunting, Banner, Backdrop, Billboard, Zigzag Banner & Poster use the built-in tiered rate tables (< 11 sqft vs 11+ sqft, Retail & Agent, LO/PO +15%). Legacy sheet banner.* rates below are kept for reference.'
+                      : 'Bunting, Banner, Backdrop, Billboard, Zigzag Banner & Poster menggunakan jadual harga bertingkat terbina dalam (< 11 kps vs 11+ kps, Retail & Ejen). Kadar helaian banner.* di bawah dikekalkan untuk rujukan.'}
+                  </p>
+                </div>
+              </div>
+
               <div>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">

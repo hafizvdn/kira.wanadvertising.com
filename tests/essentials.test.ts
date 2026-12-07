@@ -29,7 +29,8 @@ describe('Business Essentials catalog & routing', () => {
   it('parses sub-routes for #/essentials/<product>', () => {
     expect(parseHash('#/essentials')).toEqual({ route: 'essentials', sub: null })
     expect(parseHash('#/essentials/bill_book')).toEqual({ route: 'essentials', sub: 'bill_book' })
-    expect(parseHash('#/banner')).toEqual({ route: 'banner', sub: null })
+    expect(parseHash('#/banner')).toEqual({ route: 'inkjet', sub: null })
+    expect(parseHash('#/inkjet/bunting')).toEqual({ route: 'inkjet', sub: 'bunting' })
     expect(parseHash('#/unknown')).toEqual({ route: 'home', sub: null })
   })
 })

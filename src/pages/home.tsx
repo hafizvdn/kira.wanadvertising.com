@@ -4,6 +4,7 @@ import { CALCULATORS } from '@/lib/calculators'
 import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
+import { LIVE_INKJET_CATEGORIES } from '@/lib/pricing/inkjet'
 import { cn } from '@/lib/utils'
 
 export default function Home() {
@@ -26,6 +27,7 @@ export default function Home() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
         {CALCULATORS.map((c) => {
           const from = prices[c.rateKey]
+          const isInkjet = c.id === 'inkjet'
           const isEssentials = c.id === 'essentials'
           return (
             <a
@@ -33,11 +35,12 @@ export default function Home() {
               href={'#/' + c.id}
               className={cn(
                 'group rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
-                isEssentials && 'sm:col-span-2 lg:col-span-2',
+                (isInkjet || isEssentials) && 'sm:col-span-2 lg:col-span-2',
               )}
             >
               <Card className={cn(
                 'relative h-full gap-0 overflow-hidden border border-border/80 bg-card p-0 shadow-2xs ring-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md group-active:translate-y-0',
+                isInkjet && 'border-sky-500/40 dark:border-sky-400/35',
                 isEssentials && 'border-violet-500/40 dark:border-violet-400/35',
                 c.accent.cardHover,
               )}>
@@ -50,6 +53,11 @@ export default function Home() {
                       <c.icon className="size-6" strokeWidth={1.75} />
                     </div>
                     <div className="flex items-center gap-2">
+                      {isInkjet && (
+                        <span className="rounded-full bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
+                          {t.tenCategoriesBadge}
+                        </span>
+                      )}
                       {isEssentials && (
                         <span className="rounded-full bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">
                           {t.sixProductsBadge}
@@ -67,6 +75,21 @@ export default function Home() {
                   <div className="mt-5">
                     <h2 className="text-lg font-bold tracking-tight sm:text-xl">{t[c.nameKey]}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{t[c.descKey]}</p>
+                    {isInkjet && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {LIVE_INKJET_CATEGORIES.map((cat) => (
+                          <span
+                            key={cat.slug}
+                            className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:bg-sky-400/15 dark:text-sky-300"
+                          >
+                            {cat.name}
+                          </span>
+                        ))}
+                        <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          +4 {lang === 'ms' ? 'akan datang' : 'soon'}
+                        </span>
+                      </div>
+                    )}
                     {isEssentials && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {ESSENTIAL_PRODUCTS.map((p) => (
@@ -84,14 +107,16 @@ export default function Home() {
 
                 <div className="flex items-center justify-between border-t border-border/60 bg-muted/35 px-5 py-3 text-xs sm:px-6">
                   <span className={cn('font-semibold', c.accent.rate)}>
-                    {isEssentials
-                      ? t.sixProductsBadge
-                      : from != null
-                        ? `${t.fromLabel} ${from.toFixed(2)} / ${lang === 'ms' ? 'kps' : 'sqft'}`
-                        : t.customRate}
+                    {isInkjet
+                      ? `${t.fromLabel} 1.60 / ${lang === 'ms' ? 'kps' : 'sqft'}`
+                      : isEssentials
+                        ? t.sixProductsBadge
+                        : from != null
+                          ? `${t.fromLabel} ${from.toFixed(2)} / ${lang === 'ms' ? 'kps' : 'sqft'}`
+                          : t.customRate}
                   </span>
                   <span className="font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
-                    {isEssentials ? t.chooseProductCta : t.openCta}
+                    {isInkjet ? t.chooseCategoryCta : isEssentials ? t.chooseProductCta : t.openCta}
                   </span>
                 </div>
               </Card>
