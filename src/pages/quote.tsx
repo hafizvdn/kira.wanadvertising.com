@@ -30,7 +30,7 @@ export default function QuotePage() {
         <header className="flex flex-col gap-4 border-b-4 border-brand pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="inline-block rounded-md bg-brand px-2 py-1 text-xl font-extrabold tracking-tight text-brand-foreground">{COMPANY.name}</div>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{COMPANY.address}<br />{COMPANY.phone} · {COMPANY.web}<br />{COMPANY.ssm}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{COMPANY.address}<br />{COMPANY.phone} · {COMPANY.email} · {COMPANY.web}<br />{COMPANY.ssm}</p>
           </div>
           <div className="sm:text-right">
             <h1 className="text-2xl font-extrabold tracking-widest">{t.quoteHeading}</h1>
