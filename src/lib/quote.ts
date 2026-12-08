@@ -12,10 +12,10 @@ export interface QuoteLine {
 export const COMPANY = {
   name: 'WAN ADVERTISING',
   tagline: 'Print & Signs',
-  // TODO: fill in real details
-  address: 'Address line, City, State',
-  phone: '+60 1X-XXX XXXX',
-  ssm: 'SSM: XXXXXXXX-X',
+  // From wanadvertising.com/contact
+  address: '1019 B, Jalan Sultan Sulaiman, Kampung Ladang Padang Cicar, 20000 Kuala Terengganu, Terengganu',
+  phone: '013-402 7669 / 011-1103 8075',
+  ssm: 'SSM: TR0005336-H',
   web: 'wanadvertising.com',
 }
 
