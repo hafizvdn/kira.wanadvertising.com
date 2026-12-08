@@ -1,17 +1,21 @@
-import { ArrowLeft, Printer } from 'lucide-react'
-import { useMemo } from 'react'
+import { ArrowLeft, Download, Loader2, Printer, Share2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useI18n } from '@/lib/i18n-context'
 import { usePrice } from '@/lib/price-context'
-import { COMPANY, loadQuote, quoteNumber } from '@/lib/quote'
+import { COMPANY, loadQuote, quoteNumber, quoteText, whatsappUrl } from '@/lib/quote'
+import { buildQuotePdf, quotePdfName } from '@/lib/quote-pdf'
 import { money } from '@/lib/units'
 
 export default function QuotePage() {
   const { lang, t } = useI18n()
   const line = useMemo(loadQuote, [])
   const validity = usePrice('quote.validity_days', 14)
-  const now = new Date()
+  const now = useMemo(() => new Date(), [])
+  const no = useMemo(() => quoteNumber(now), [now])
+  const [busy, setBusy] = useState<'share' | 'download' | null>(null)
   if (!line) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
@@ -20,11 +24,50 @@ export default function QuotePage() {
       </main>
     )
   }
+
+  const makePdf = async () => new File([await buildQuotePdf(line, { no, date: now, validityDays: validity, lang })], quotePdfName(no), { type: 'application/pdf' })
+  const download = (file: File) => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(file)
+    a.download = file.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  }
+  const run = async (kind: 'share' | 'download') => {
+    setBusy(kind)
+    try {
+      const file = await makePdf()
+      if (kind === 'download') return download(file)
+      const text = quoteText(line, validity, lang)
+      if (navigator.canShare?.({ files: [file] })) {
+        // Phone share sheet: WhatsApp, Gmail, etc. with the PDF attached.
+        await navigator.share({ files: [file], title: file.name, text }).catch((e: Error) => {
+          if (e.name !== 'AbortError') throw e
+        })
+      } else {
+        // Desktop: no file sharing, so download it and open WhatsApp with the summary.
+        download(file)
+        window.open(whatsappUrl(text), '_blank', 'noopener')
+        toast.success(t.quotePdfDownloadedAttach)
+      }
+    } catch {
+      toast.error(t.quotePdfFailed)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8 print:max-w-none print:p-0">
-      <div className="no-print mb-5 flex items-center justify-between gap-2">
-        <Button variant="outline" className="h-10 bg-card px-4" onClick={() => history.back()}><ArrowLeft /> {t.quoteBack}</Button>
-        <Button className="h-10 px-5 font-semibold" onClick={() => window.print()}><Printer /> {t.quotePrint}</Button>
+      <div className="no-print mb-5 grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <Button className="col-span-2 h-11 bg-[#25D366] px-5 font-semibold text-white hover:bg-[#1ebe5b] sm:order-last sm:ml-auto" disabled={busy !== null} onClick={() => void run('share')}>
+          {busy === 'share' ? <Loader2 className="animate-spin" /> : <Share2 />} {t.quoteShare}
+        </Button>
+        <Button variant="outline" className="h-10 bg-card px-4 sm:order-first" onClick={() => history.back()}><ArrowLeft /> {t.quoteBack}</Button>
+        <Button variant="outline" className="h-10 bg-card px-4" disabled={busy !== null} onClick={() => void run('download')}>
+          {busy === 'download' ? <Loader2 className="animate-spin" /> : <Download />} {t.quoteDownloadPdf}
+        </Button>
+        <Button variant="outline" className="col-span-2 h-10 bg-card px-4 sm:col-span-1" onClick={() => window.print()}><Printer /> {t.quotePrint}</Button>
       </div>
       <article className="rounded-2xl border border-border/80 bg-card p-6 text-card-foreground shadow-sm sm:p-10 print:rounded-none print:border-0 print:bg-white print:p-0 print:text-[#242424] print:shadow-none">
         <header className="flex flex-col gap-4 border-b-4 border-brand pb-5 sm:flex-row sm:items-start sm:justify-between">
@@ -34,7 +77,7 @@ export default function QuotePage() {
           </div>
           <div className="sm:text-right">
             <h1 className="text-2xl font-extrabold tracking-widest">{t.quoteHeading}</h1>
-            <p className="text-sm">No: <b>{quoteNumber(now)}</b></p>
+            <p className="text-sm">No: <b>{no}</b></p>
             <p className="text-sm">{t.quoteDate} {now.toLocaleDateString(lang === 'ms' ? 'ms-MY' : 'en-MY', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
           </div>
         </header>

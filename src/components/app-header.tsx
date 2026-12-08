@@ -135,12 +135,12 @@ export function AppHeader({
             alt=""
             className="size-8 shrink-0 rounded-lg ring-1 ring-black/15 dark:ring-white/10"
           />
-          <span className="flex min-w-0 flex-col leading-none">
+          <span className="hidden min-w-0 flex-col leading-none sm:flex">
             <span className="truncate text-sm font-extrabold tracking-tight sm:text-lg dark:text-brand">WAN ADVERTISING</span>
             <span className="mt-0.5 text-[10px] font-medium tracking-[0.24em] text-black/60 dark:text-muted-foreground">PRINT &amp; SIGNS</span>
           </span>
         </a>
-        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
           {onToggleNote && (
             <button
               type="button"

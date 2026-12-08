@@ -1,4 +1,4 @@
-import { Check, Cloud, CloudOff, Copy, GripVertical, Loader2, Maximize2, Minimize2, Minus, RefreshCw, StickyNote as StickyNoteIcon, Trash2, X } from 'lucide-react'
+import { Check, Cloud, CloudOff, Copy, GripVertical, Loader2, Maximize2, Minimize2, Minus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useI18n } from '@/lib/i18n-context'
@@ -238,20 +238,8 @@ export function StickyNote({
     resizeRef.current = null
   }
 
-  if (note.hidden) {
-    return (
-      <button
-        type="button"
-        onClick={() => onChange((prev) => ({ ...prev, hidden: false, minimized: false }))}
-        aria-label={t.noteTitle}
-        className="no-print fixed right-4 bottom-20 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full border border-amber-500/50 bg-[#fef08a] px-3.5 py-2 text-xs font-extrabold text-[#422006] shadow-lg transition-transform hover:scale-105 lg:right-5 lg:bottom-5"
-      >
-        <StickyNoteIcon className="size-4" />
-        <span>{t.noteTitle}</span>
-        {note.text.trim() && <span className="size-2 rounded-full bg-emerald-600" />}
-      </button>
-    )
-  }
+  // Closed: the header's Note button opens it (a floating pill used to cover content on phones).
+  if (note.hidden) return null
 
   const firstLine = note.text.trim().split('\n')[0] ?? ''
   const titleText = note.minimized && firstLine ? `${t.noteTitle}: ${firstLine.slice(0, 24)}` : t.noteTitle
