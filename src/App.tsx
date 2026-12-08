@@ -10,6 +10,9 @@ import { loadStickyNote, type StickyNoteState } from '@/lib/sticky-note'
 import Home from '@/pages/home'
 import StaffLogin from '@/pages/staff-login'
 
+// shortcut: staff login temporarily bypassed so anyone can open the calculators; set true to re-enable
+const REQUIRE_STAFF_AUTH = false
+
 const pages = {
   inkjet: lazy(() => import('@/pages/inkjet')),
   sticker: lazy(() => import('@/pages/sticker')),
@@ -41,7 +44,7 @@ export default function App() {
     }))
   }
 
-  if (!cred) {
+  if (REQUIRE_STAFF_AUTH && !cred) {
     return (
       <StaffLogin
         message={loginMessage}
@@ -51,7 +54,7 @@ export default function App() {
   }
 
   const Page = route === 'home' ? Home : pages[route]
-  const staffName = loadStaffName()
+  const staffName = cred ? loadStaffName() : ''
   return (
     <PricesProvider cred={cred} onAuthFailed={onAuthFailed}>
       <div className="flex min-h-dvh flex-col">
@@ -73,10 +76,14 @@ export default function App() {
         <footer className="no-print border-t border-border/60 py-5 pb-28 text-center text-xs text-muted-foreground lg:pb-6">
           <span>WAN ADVERTISING © {new Date().getFullYear()} · {t.footerTag} · </span>
           <a href="#/admin" className="underline-offset-4 hover:text-foreground hover:underline">{t.adminLink}</a>
-          <span> · {staffName ? (lang === 'ms' ? `Log masuk sebagai ${staffName} · ` : `Logged in as ${staffName} · `) : ''}</span>
-          <button type="button" onClick={() => logout()} className="cursor-pointer underline-offset-4 hover:text-foreground hover:underline">
-            {lang === 'ms' ? 'Log keluar' : 'Log out'}
-          </button>
+          {cred && (
+            <>
+              <span> · {staffName ? (lang === 'ms' ? `Log masuk sebagai ${staffName} · ` : `Logged in as ${staffName} · `) : ''}</span>
+              <button type="button" onClick={() => logout()} className="cursor-pointer underline-offset-4 hover:text-foreground hover:underline">
+                {lang === 'ms' ? 'Log keluar' : 'Log out'}
+              </button>
+            </>
+          )}
         </footer>
         <StickyNote note={note} onChange={setNote} cred={cred} />
       </div>

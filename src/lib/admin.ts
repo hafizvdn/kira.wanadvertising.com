@@ -39,7 +39,7 @@ export interface AdminResponse {
   error?: string
 }
 
-export const ADMIN_CATEGORIES = ['banner', 'sticker', 'board', 'signboard', 'essentials', 'quote'] as const
+export const ADMIN_CATEGORIES = ['inkjet', 'sticker', 'board', 'signboard', 'essentials', 'quote', 'banner'] as const
 
 const SESSION_KEY = 'wan-admin-session-v1'
 

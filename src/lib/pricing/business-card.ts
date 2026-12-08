@@ -5,6 +5,8 @@
  * selection keys, and browser-saved manual overrides ("wan-business-card-v1").
  */
 
+import type { Prices } from '../prices'
+
 export const BC_STORAGE_KEY = 'wan-business-card-v1'
 export const BC_DRAFT_STORAGE_KEY = 'wan-business-card-draft-v1'
 
@@ -34,6 +36,44 @@ export const BC_DESIGN_FEES_SEN: Record<BcDesignOption, number> = {
   none: 0,
   one: 2000,
   double: 3000,
+}
+
+export const BC_DEFAULT_RATES = {
+  'essentials.bc_markup_pct': 60,
+  'essentials.bc_min_markup': 15,
+  'essentials.bc_design_1': 20,
+  'essentials.bc_design_2': 30,
+} as const
+
+export interface BcPricingConfig {
+  markupPct: number
+  minMarkupSen: number
+  designFeesSen: Record<BcDesignOption, number>
+  isDefaultMarkup: boolean
+}
+
+function bcSheetNum(prices: Prices | undefined, key: keyof typeof BC_DEFAULT_RATES): number {
+  const v = prices?.[key]
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : BC_DEFAULT_RATES[key]
+}
+
+export function resolveBcConfig(prices?: Prices): BcPricingConfig {
+  const markupPct = bcSheetNum(prices, 'essentials.bc_markup_pct')
+  const minMarkupRm = bcSheetNum(prices, 'essentials.bc_min_markup')
+  const design1Rm = bcSheetNum(prices, 'essentials.bc_design_1')
+  const design2Rm = bcSheetNum(prices, 'essentials.bc_design_2')
+  return {
+    markupPct,
+    minMarkupSen: Math.round(minMarkupRm * 100),
+    designFeesSen: {
+      none: 0,
+      one: Math.round(design1Rm * 100),
+      double: Math.round(design2Rm * 100),
+    },
+    isDefaultMarkup:
+      markupPct === BC_DEFAULT_RATES['essentials.bc_markup_pct']
+      && minMarkupRm === BC_DEFAULT_RATES['essentials.bc_min_markup'],
+  }
 }
 
 export const BC_STANDARD_SIZES = [
@@ -666,7 +706,11 @@ function finishSurcharge([name, mode]: readonly unknown[], qty: string): number 
   return undefined
 }
 
-export const addBcMarkup = (cost: number) => cost + Math.max(1500, Math.round(cost * 0.6))
+export const addBcMarkup = (cost: number, cfg?: Pick<BcPricingConfig, 'markupPct' | 'minMarkupSen'>) => {
+  const pct = cfg ? cfg.markupPct / 100 : 0.6
+  const floor = cfg ? cfg.minMarkupSen : 1500
+  return cost + Math.max(floor, Math.round(cost * pct))
+}
 
 function costBehindPrice(price: number): number | undefined {
   let best: number | undefined
@@ -849,9 +893,17 @@ function finishPriceDetails(name: string, details: string[]): string[] {
   return details
 }
 
-export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {}, ignoreSaved = false): BcSavedPrice | undefined {
+export function findBcPrice(
+  key: string | null,
+  savedPrices: BcSavedPriceMap = {},
+  ignoreSaved = false,
+  prices?: Prices,
+): BcSavedPrice | undefined {
   if (!key) return undefined
   if (!ignoreSaved && Object.hasOwn(savedPrices, key)) return savedPrices[key]
+
+  const cfg = resolveBcConfig(prices)
+  const markup = (cost: number) => addBcMarkup(cost, cfg)
 
   const [sizeKey, paper, print, lamination, finish, qty, ...additional] = JSON.parse(key) as [
     string, string, string, string, string, string, ...unknown[]
@@ -926,7 +978,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
         if (extra == null) return undefined
         setCost += extra
       }
-      return { base: addBcMarkup(setCost * designs), extra: 0, design: 0 }
+      return { base: markup(setCost * designs), extra: 0, design: 0 }
     }
   }
 
@@ -945,7 +997,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && additional[0] === 'Front'
     && Object.hasOwn(frontSpotUvWmCosts, qty)
   ) {
-    return { base: addBcMarkup(frontSpotUvWmCosts[qty]), extra: 0, design: 0 }
+    return { base: markup(frontSpotUvWmCosts[qty]), extra: 0, design: 0 }
   }
 
   const bothSidesSpotUvWmCosts = bothSidesSpotUvWmCostsByPaper[paper]
@@ -958,7 +1010,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && additional[0] === 'Both sides'
     && Object.hasOwn(bothSidesSpotUvWmCosts, qty)
   ) {
-    return { base: addBcMarkup(bothSidesSpotUvWmCosts[qty]), extra: 0, design: 0 }
+    return { base: markup(bothSidesSpotUvWmCosts[qty]), extra: 0, design: 0 }
   }
 
   const matteWmCosts =
@@ -974,7 +1026,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && finish === 'Tiada'
     && Object.hasOwn(matteWmCosts, qty)
   ) {
-    return { base: addBcMarkup(matteWmCosts[qty]), extra: 0, design: 0 }
+    return { base: markup(matteWmCosts[qty]), extra: 0, design: 0 }
   }
 
   const softTouchWmCosts = softTouchWmCostsBySide[print]?.[paper]
@@ -985,7 +1037,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && finish === 'Tiada'
     && Object.hasOwn(softTouchWmCosts, qty)
   ) {
-    return { base: addBcMarkup(softTouchWmCosts[qty]), extra: 0, design: 0 }
+    return { base: markup(softTouchWmCosts[qty]), extra: 0, design: 0 }
   }
 
   const varnishWmCosts = varnishWmCostsBySide[print]?.[paper]
@@ -996,7 +1048,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && finish === 'Tiada'
     && Object.hasOwn(varnishWmCosts, qty)
   ) {
-    return { base: addBcMarkup(varnishWmCosts[qty]), extra: 0, design: 0 }
+    return { base: markup(varnishWmCosts[qty]), extra: 0, design: 0 }
   }
 
   const roundCornerCosts = roundCornerGlossBothWmCostsByPaper[paper]
@@ -1011,19 +1063,20 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && Object.hasOwn(roundCornerSurcharge, qty)
   ) {
     const plainKey = (side: string) => JSON.stringify([sizeKey, paper, side, lamination, 'Tiada', qty])
-    const bothPlain = findBcPrice(plainKey('2 muka'), savedPrices, true)
-    if (!bothPlain) return undefined
+    const bothPlainDefault = findBcPrice(plainKey('2 muka'), savedPrices, true)
+    if (!bothPlainDefault) return undefined
     let bothWithCorner: number
     if (roundCornerCosts) {
-      bothWithCorner = addBcMarkup(roundCornerCosts[qty])
+      bothWithCorner = markup(roundCornerCosts[qty])
     } else {
-      const baseCost = costBehindPrice(bothPlain.base)
+      const baseCost = costBehindPrice(bothPlainDefault.base)
       if (baseCost == null) return undefined
-      bothWithCorner = addBcMarkup(baseCost + roundCornerSurcharge[qty])
+      bothWithCorner = markup(baseCost + roundCornerSurcharge[qty])
     }
     if (print === '2 muka') return { base: bothWithCorner, extra: 0, design: 0 }
-    const frontPlain = findBcPrice(plainKey('1 muka'), savedPrices, true)
-    if (!frontPlain) return undefined
+    const bothPlain = findBcPrice(plainKey('2 muka'), savedPrices, true, prices)
+    const frontPlain = findBcPrice(plainKey('1 muka'), savedPrices, true, prices)
+    if (!bothPlain || !frontPlain) return undefined
     return { base: frontPlain.base + (bothWithCorner - bothPlain.base), extra: 0, design: 0 }
   }
 
@@ -1043,7 +1096,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && Object.hasOwn(matteRoundCornerCosts, qty)
     && Object.hasOwn(roundCornerSurcharge, qty)
   ) {
-    return { base: addBcMarkup(matteRoundCornerCosts[qty] + roundCornerSurcharge[qty]), extra: 0, design: 0 }
+    return { base: markup(matteRoundCornerCosts[qty] + roundCornerSurcharge[qty]), extra: 0, design: 0 }
   }
 
   const varnishRoundCornerCosts =
@@ -1058,7 +1111,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     && Object.hasOwn(varnishRoundCornerCosts, qty)
     && Object.hasOwn(roundCornerSurcharge, qty)
   ) {
-    return { base: addBcMarkup(varnishRoundCornerCosts[qty] + roundCornerSurcharge[qty]), extra: 0, design: 0 }
+    return { base: markup(varnishRoundCornerCosts[qty] + roundCornerSurcharge[qty]), extra: 0, design: 0 }
   }
 
   // Single Embossing
@@ -1070,7 +1123,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
   ) {
     const embossBase = cardBaseWmCosts(paper, print, lamination)
     if (!embossBase || !Object.hasOwn(embossBase, qty)) return undefined
-    return { base: addBcMarkup(embossBase[qty] + embossingSurcharge[qty]), extra: 0, design: 0 }
+    return { base: markup(embossBase[qty] + embossingSurcharge[qty]), extra: 0, design: 0 }
   }
 
   // Single Hot Stamping
@@ -1095,7 +1148,7 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
     if (cardCost == null) return undefined
     const surcharge = hotStampingSurcharge(colours, qty)
     if (surcharge == null) return undefined
-    return { base: addBcMarkup(cardCost + surcharge), extra: 0, design: 0 }
+    return { base: markup(cardCost + surcharge), extra: 0, design: 0 }
   }
 
   // Legacy v74 published fallback tables (retained only as fallback if no WM table exists)
@@ -1138,14 +1191,16 @@ export function findBcPrice(key: string | null, savedPrices: BcSavedPriceMap = {
         : standardFrontPrices.get(rates)
   if (!selectedRates || !Object.hasOwn(selectedRates, qty)) return undefined
 
-  const base =
+  const rawBase =
     print === '1 muka' && rates !== published360Prices
       ? Math.round((selectedRates[qty] + rates[qty]) / 2)
       : selectedRates[qty]
-  return { base, extra: 0, design: 0 }
+  if (cfg.isDefaultMarkup) return { base: rawBase, extra: 0, design: 0 }
+  const wm = costBehindPrice(rawBase)
+  return { base: wm != null ? markup(wm) : rawBase, extra: 0, design: 0 }
 }
 
-export function deriveBcSpec(state: BcSpecState, savedPrices: BcSavedPriceMap = {}): BcDerived {
+export function deriveBcSpec(state: BcSpecState, savedPrices: BcSavedPriceMap = {}, prices?: Prices): BcDerived {
   const standard = state.category === 'Standard Card'
   const plastic = state.category === 'Plastic Card'
   const fold = state.category === 'Thin Fold' || state.category === 'Fat Fold'
@@ -1296,8 +1351,8 @@ export function deriveBcSpec(state: BcSpecState, savedPrices: BcSavedPriceMap = 
   }
 
   // v95 rule: calculated built-in prices ALWAYS win over browser-saved manual prices
-  const builtInPrice = findBcPrice(key, savedPrices, true)
-  const price = builtInPrice ?? findBcPrice(key, savedPrices, false)
+  const builtInPrice = findBcPrice(key, savedPrices, true, prices)
+  const price = builtInPrice ?? findBcPrice(key, savedPrices, false, prices)
   const priceLocked = Boolean(builtInPrice)
   const isCustomSavedPrice = !priceLocked && Boolean(key && Object.hasOwn(savedPrices, key))
 

@@ -4,12 +4,13 @@ import { CALCULATORS } from '@/lib/calculators'
 import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
-import { LIVE_INKJET_CATEGORIES } from '@/lib/pricing/inkjet'
+import { LIVE_INKJET_CATEGORIES, resolveInkjetConfig } from '@/lib/pricing/inkjet'
 import { cn } from '@/lib/utils'
 
 export default function Home() {
   const { prices } = usePrices()
   const { lang, t } = useI18n()
+  const inkjetFrom = resolveInkjetConfig(prices).base['Solvent Ink 720 Dpi'][1]
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6 sm:pt-14 2xl:max-w-[1520px] 2xl:px-8">
@@ -110,7 +111,7 @@ export default function Home() {
                 <div className="flex items-center justify-between border-t border-border/60 bg-muted/35 px-5 py-3 text-xs sm:px-6">
                   <span className={cn('font-semibold', c.accent.rate)}>
                     {isInkjet
-                      ? `${t.fromLabel} 1.60 / ${lang === 'ms' ? 'kps' : 'sqft'}`
+                      ? `${t.fromLabel} ${inkjetFrom.toFixed(2)} / ${lang === 'ms' ? 'kps' : 'sqft'}`
                       : isEssentials
                         ? t.sixProductsBadge
                         : from != null

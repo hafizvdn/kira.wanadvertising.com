@@ -18,11 +18,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useI18n } from '@/lib/i18n-context'
+import { usePrices } from '@/lib/price-context'
 import {
   clearInkjetDraft, defaultInkjetState, deleteInkjetSavedPrice, deriveInkjet, DESIGN_BY_CODE, DESIGN_TIERS,
   getInkjetCategoryBySlug, INKJET_CATEGORIES, INKJET_UNITS, loadInkjetDraft, loadInkjetSavedPrice,
-  PRINT_TYPE_NOTES, saveInkjetDraft, saveInkjetSavedPrice, type InkjetCategoryDef, type InkjetCustomerType,
-  type InkjetDesignCode, type InkjetOrientation, type InkjetPaymentTerm, type InkjetSpecState,
+  PRINT_TYPE_NOTES, resolveInkjetConfig, saveInkjetDraft, saveInkjetSavedPrice, type InkjetCategoryDef,
+  type InkjetCustomerType, type InkjetDesignCode, type InkjetOrientation, type InkjetPaymentTerm,
+  type InkjetSpecState,
 } from '@/lib/pricing/inkjet'
 import type { QuoteLine } from '@/lib/quote'
 import { go, useLocation } from '@/lib/router'
@@ -31,7 +33,15 @@ import { cn } from '@/lib/utils'
 
 function InkjetPicker() {
   const { lang, t } = useI18n()
+  const { prices } = usePrices()
+  const cfg = useMemo(() => resolveInkjetConfig(prices), [prices])
   const ms = lang === 'ms'
+  const minTarp = cfg.base['Solvent Ink 720 Dpi'][1]
+  const minPoster = Math.min(
+    cfg.base['UV Ink 1200 Dpi'][1] + cfg.matAddon['Synthetic Paper 180micron'],
+    cfg.base['Epson Ink 1440 Dpi'][1] + cfg.matAddon['Synthetic Paper 180micron'],
+    cfg.canvas,
+  )
 
   return (
     <main className="mx-auto max-w-6xl px-4 pt-4 pb-16 sm:px-6 lg:pt-6 xl:max-w-[1380px] xl:px-8 2xl:max-w-[1760px]">
@@ -115,7 +125,9 @@ function InkjetPicker() {
 
               <div className="flex items-center justify-between border-t border-border/60 bg-muted/30 px-5 py-3 text-xs font-semibold">
                 <span style={c.live ? { color: c.accentHex } : undefined} className={!c.live ? 'text-muted-foreground' : undefined}>
-                  {c.fromRate[lang]}
+                  {c.live
+                    ? `${t.fromLabel} ${(c.slug === 'poster' ? minPoster : minTarp).toFixed(2)} / ${ms ? 'kps' : 'sqft'}`
+                    : c.fromRate[lang]}
                 </span>
                 <span className={c.live ? 'text-muted-foreground transition-colors group-hover:text-foreground' : 'text-muted-foreground'}>
                   {c.live ? t.beCalcCta : (ms ? 'Belum sedia' : 'Not ready')}
@@ -149,6 +161,8 @@ function InkjetPicker() {
 
 function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
   const { lang, t } = useI18n()
+  const { prices } = usePrices()
+  const cfg = useMemo(() => resolveInkjetConfig(prices), [prices])
   const ms = lang === 'ms'
 
   const [spec, setSpec] = useState<InkjetSpecState>(() => loadInkjetDraft(categoryDef.name))
@@ -159,14 +173,14 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
   }, [spec])
 
   // Compute current storageKey first via a lightweight derive, then pull any saved custom manual price
-  const baseDerived = useMemo(() => deriveInkjet(spec, null), [spec])
+  const baseDerived = useMemo(() => deriveInkjet(spec, null, prices), [spec, prices])
   const savedManualPrice = useMemo(
     () => (savedTick >= 0 ? loadInkjetSavedPrice(baseDerived.storageKey) : null),
     [baseDerived.storageKey, savedTick],
   )
   const d = useMemo(
-    () => (savedManualPrice !== null && !baseDerived.rateLocked ? deriveInkjet(spec, savedManualPrice) : baseDerived),
-    [spec, savedManualPrice, baseDerived],
+    () => (savedManualPrice !== null && !baseDerived.rateLocked ? deriveInkjet(spec, savedManualPrice, prices) : baseDerived),
+    [spec, savedManualPrice, baseDerived, prices],
   )
 
   const patch = (next: Partial<InkjetSpecState>) => setSpec((prev) => ({ ...prev, ...next }))
@@ -232,7 +246,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
       ...(d.laminationNote ? [d.laminationNote] : []),
       ...(d.designFee > 0 ? [`Design: ${spec.design ? DESIGN_BY_CODE[spec.design].label : ''} ${money(d.designFee)}${spec.design === 'CU' && spec.designBrief.trim() ? ` (${spec.designBrief.trim()})` : ''}`] : []),
       ...(d.tripodQty > 0 ? [`Tripod stand: ${d.tripodQty} × ${money(d.tripodCost / d.tripodQty)} = ${money(d.tripodCost)}`] : []),
-      ...(d.isLoPo ? [`LO / PO Credit Surcharge (15%): ${money(d.creditSurcharge)}`] : []),
+      ...(d.isLoPo ? [`LO / PO Credit Surcharge (${cfg.lopoPct}%): ${money(d.creditSurcharge)}`] : []),
       ...(d.roundingDiscount > 0 ? [`Rounding discount: -${money(d.roundingDiscount)}`] : []),
     ],
     qty: d.qtyNum,
@@ -309,7 +323,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
           }
           notices={[
             spec.customerType === 'Agent' && 'Agent Price',
-            d.isLoPo && 'LO/PO +15%',
+            d.isLoPo && `LO/PO +${cfg.lopoPct}%`,
             d.roundingDiscount > 0 && `Rounding −${money(d.roundingDiscount)}`,
           ].filter(Boolean) as string[]}
           actions={actions}
@@ -594,6 +608,10 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
               <div className="flex flex-wrap gap-1.5">
                 {DESIGN_TIERS.map((dt) => {
                   const active = spec.design === dt.code
+                  const chipLabel =
+                    dt.code === 'No' || dt.code === 'CU'
+                      ? dt.chip
+                      : `RM ${cfg.design[dt.code]}`
                   return (
                     <Button
                       key={dt.code}
@@ -606,7 +624,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
                       })}
                       className={cn('h-9 px-3 text-xs font-semibold', !active && 'bg-background')}
                     >
-                      {dt.chip}
+                      {chipLabel}
                     </Button>
                   )
                 })}
@@ -657,7 +675,9 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
                   <div>
                     <div className="text-xs font-bold text-foreground">Tripod stand</div>
                     <div className="text-[11px] text-muted-foreground">
-                      {spec.customerType === 'Agent' ? 'RM 25 / pc' : 'RM 35 / pc (RM 30 if > 3)'} · per order
+                      {spec.customerType === 'Agent'
+                        ? `${money(cfg.tripodAgent)} / pc`
+                        : `${money(cfg.tripodRetail)} / pc (${money(cfg.tripodRetailBulk)} if > 3)`} · per order
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -731,7 +751,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
                 <div className="space-y-1.5">
                   {([
                     { id: 'cash' as InkjetPaymentTerm, title: 'Cash / Bank Transfer', sub: 'Standard price', tag: '0%' },
-                    { id: 'lo' as InkjetPaymentTerm, title: 'LO / PO (Credit Terms)', sub: 'Credit surcharge', tag: '+15%' },
+                    { id: 'lo' as InkjetPaymentTerm, title: 'LO / PO (Credit Terms)', sub: 'Credit surcharge', tag: `+${cfg.lopoPct}%` },
                   ]).map((opt) => {
                     const active = spec.paymentTerm === opt.id
                     return (
@@ -840,7 +860,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
               )}
               {d.isLoPo && (
                 <div className="flex justify-between gap-2 py-1.5">
-                  <dt className="text-muted-foreground">Credit surcharge (15%)</dt>
+                  <dt className="text-muted-foreground">Credit surcharge ({cfg.lopoPct}%)</dt>
                   <dd className="font-semibold text-amber-700 tabular-nums dark:text-amber-300">
                     {d.ready ? money(d.creditSurcharge) : '—'}
                   </dd>
@@ -919,7 +939,7 @@ function InkjetCalculator({ categoryDef }: { categoryDef: InkjetCategoryDef }) {
                     )}
                     {d.ready && d.isLoPo && (
                       <div className="flex justify-between gap-4 py-1.5">
-                        <dt className="text-muted-foreground">Credit surcharge (15%)</dt>
+                        <dt className="text-muted-foreground">Credit surcharge ({cfg.lopoPct}%)</dt>
                         <dd className="font-semibold tabular-nums">{money(d.creditSurcharge)}</dd>
                       </div>
                     )}

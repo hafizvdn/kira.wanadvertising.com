@@ -5,6 +5,8 @@ import {
   findInvalidDraftIds,
 } from '@/lib/admin-catalog'
 import defaults from '@/lib/defaults.json'
+import { BC_DEFAULT_RATES } from '@/lib/pricing/business-card'
+import { INKJET_DEFAULT_RATES } from '@/lib/pricing/inkjet'
 
 describe('admin helpers', () => {
   it('computes canonical full keys without duplicating calculator prefix', () => {
@@ -64,6 +66,12 @@ describe('admin price catalog & draft merging', () => {
       for (const mm of BOARD_MATRIX_THICKNESS) {
         expect(ADMIN_CATALOG_BY_ID.has(`board.${m.key}.${mm}`)).toBe(true)
       }
+    }
+    for (const key of Object.keys(INKJET_DEFAULT_RATES)) {
+      expect(ADMIN_CATALOG_BY_ID.has(key), `Missing catalog entry for ${key}`).toBe(true)
+    }
+    for (const key of Object.keys(BC_DEFAULT_RATES)) {
+      expect(ADMIN_CATALOG_BY_ID.has(key), `Missing catalog entry for ${key}`).toBe(true)
     }
   })
 

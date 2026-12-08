@@ -193,4 +193,45 @@ describe('Inkjet Printing Calculator (wan-inkjet-calculator parity)', () => {
     expect(tooWide.sizeValid).toBe(false)
     expect(tooWide.sizeError).toContain('maximum width is 60 in')
   })
+
+  it('applies live Google Sheet overrides for base rates, material add-ons, finishing, tripod, design, and LO/PO', () => {
+    const customPrices = {
+      'inkjet.rate.solvent720.hi': 2.0,
+      'inkjet.mat.tarp380': 0.5,
+      'inkjet.agent_disc.hi': 0.4,
+      'inkjet.lopo_pct': 20,
+      'inkjet.finish.eyelet': 0.5,
+      'inkjet.tripod.retail': 40,
+      'inkjet.design.w1': 8,
+    }
+    // Solvent 720 hi (2.0) + Tarp 380 (+0.5) = 2.50 Retail, 2.10 Agent
+    expect(inkjetRateOf('Retail', 'Solvent Ink 720 Dpi', 'Tarpaulin 380gsm', 12, customPrices)).toBe(2.5)
+    expect(inkjetRateOf('Agent', 'Solvent Ink 720 Dpi', 'Tarpaulin 380gsm', 12, customPrices)).toBe(2.1)
+
+    const res = deriveInkjet(
+      {
+        ...defaultInkjetState('Bunting'),
+        unit: '12',
+        width: '2',
+        height: '6',
+        qty: '1',
+        printType: 'Solvent Ink 720 Dpi',
+        material: 'Tarpaulin 380gsm',
+        finishing: '4 Eyelet Only',
+        design: 'W1',
+        tripodCount: 2,
+        paymentTerm: 'lo',
+      },
+      null,
+      customPrices,
+    )
+    // 12 sqft * 2.50 = 30.00; eyelets: perimeter 192in -> 3 free, 1 paid * 0.50 = 0.50; design = 8; tripod = 2*40 = 80
+    // sub0 = 118.50; LO/PO 20% = 23.70; subtotal = 142.20; Retail rounding (-0.20) -> 142.00
+    expect(res.packagePrice).toBe(30)
+    expect(res.finishingTotal).toBe(0.5)
+    expect(res.designFee).toBe(8)
+    expect(res.tripodCost).toBe(80)
+    expect(res.creditSurcharge).toBe(23.7)
+    expect(res.total).toBe(142)
+  })
 })

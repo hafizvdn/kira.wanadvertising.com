@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, defaultBcState, deriveBcSpec, findBcPrice, formatCornerLabel,
-  isLockedBcCategory,
+  isLockedBcCategory, resolveBcConfig,
 } from '@/lib/pricing/business-card'
 
 describe('Business Card v95 parity', () => {
@@ -214,5 +214,47 @@ describe('Business Card v95 parity', () => {
     expect(isLockedBcCategory('Fat Fold')).toBe(true)
     expect(isLockedBcCategory('Custom Die-Cut')).toBe(true)
     expect(isLockedBcCategory('Plastic Card')).toBe(true)
+  })
+
+  it('applies live Google Sheet markup, min profit floor, and design fees', () => {
+    const sheet = {
+      'essentials.bc_markup_pct': 80,
+      'essentials.bc_min_markup': 25,
+      'essentials.bc_design_1': 25,
+      'essentials.bc_design_2': 40,
+    }
+    const cfg = resolveBcConfig(sheet)
+    expect(cfg.designFeesSen).toEqual({ none: 0, one: 2500, double: 4000 })
+
+    // Gloss Art Card 250gsm, 2 sides, Matte, 300 pcs -> WM cost = 2290 sen
+    // 80% of 2290 = 1832 < min floor 2500 -> 2290 + 2500 = 4790 sen (RM 47.90)
+    const derived = deriveBcSpec(
+      {
+        ...defaultBcState(),
+        size: '89 × 54 mm',
+        stock: 'Gloss Art Card 250 gsm',
+        sides: '2 muka',
+        surface: 'Laminasi matte',
+        quantity: '300',
+      },
+      {},
+      sheet,
+    )
+    expect(derived.price).toEqual({ base: 4790, extra: 0, design: 0 })
+
+    // Higher qty (1000 pcs -> WM 5660 sen): 80% = 4528 > floor 2500 -> 10188 sen
+    const larger = deriveBcSpec(
+      {
+        ...defaultBcState(),
+        size: '89 × 54 mm',
+        stock: 'Gloss Art Card 250 gsm',
+        sides: '2 muka',
+        surface: 'Laminasi matte',
+        quantity: '1000',
+      },
+      {},
+      sheet,
+    )
+    expect(larger.price).toEqual({ base: 10188, extra: 0, design: 0 })
   })
 })

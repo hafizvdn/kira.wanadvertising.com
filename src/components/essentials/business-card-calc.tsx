@@ -11,11 +11,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useI18n } from '@/lib/i18n-context'
+import { usePrices } from '@/lib/price-context'
 import {
-  BC_BEST_SELLERS, BC_CATEGORIES, BC_CORNER_CHOICES, BC_DESIGN_FEES_SEN, BC_FOIL_COLOURS, BC_FROSTED_STOCK,
+  BC_BEST_SELLERS, BC_CATEGORIES, BC_CORNER_CHOICES, BC_FOIL_COLOURS, BC_FROSTED_STOCK,
   BC_OTHER_PAPERS, BC_PACKAGES, BC_QUANTITIES, clearBcDraftState, defaultBcState, deriveBcSpec, formatCornerLabel,
-  formatSizeOption, isLockedBcCategory, loadBcDraftState, loadBcSavedPrices, orientedSize, saveBcDraftState,
-  saveBcSavedPrices, type BcCategory, type BcDesignOption, type BcOrientation, type BcSavedPriceMap, type BcSpecState,
+  formatSizeOption, isLockedBcCategory, loadBcDraftState, loadBcSavedPrices, orientedSize, resolveBcConfig,
+  saveBcDraftState, saveBcSavedPrices, type BcCategory, type BcDesignOption, type BcOrientation,
+  type BcSavedPriceMap, type BcSpecState,
 } from '@/lib/pricing/business-card'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
 import type { QuoteLine } from '@/lib/quote'
@@ -135,6 +137,8 @@ function PillRadioGroup<T extends string>({
 
 export function BusinessCardCalculator() {
   const { lang, t } = useI18n()
+  const { prices } = usePrices()
+  const bcCfg = useMemo(() => resolveBcConfig(prices), [prices])
   const ms = lang === 'ms'
 
   const [spec, setSpec] = useState<BcSpecState>(loadBcDraftState)
@@ -147,7 +151,7 @@ export function BusinessCardCalculator() {
   }, [spec])
 
   // Editable draft inputs in 02 Pricing (keyed by spec key so switching spec resets cleanly to found price)
-  const derived = useMemo(() => deriveBcSpec(spec, savedPrices), [spec, savedPrices])
+  const derived = useMemo(() => deriveBcSpec(spec, savedPrices, prices), [spec, savedPrices, prices])
   const [rateDrafts, setRateDrafts] = useState<{
     key: string | null
     base: string
@@ -207,7 +211,7 @@ export function BusinessCardCalculator() {
 
   // Compute live totals (combining found/saved price + live manual design fee, matching v73)
   const manualDesignSen = syncedDrafts.design.trim() !== '' ? toSen(syncedDrafts.design) : 0
-  const designFeeSen = BC_DESIGN_FEES_SEN[spec.designOption] + manualDesignSen
+  const designFeeSen = bcCfg.designFeesSen[spec.designOption] + manualDesignSen
   const activePrice = derived.price
   const totalSen = activePrice ? activePrice.base + activePrice.extra + designFeeSen : null
   const perCardRm = totalSen !== null && derived.totalCards ? totalSen / 100 / derived.totalCards : null
@@ -526,8 +530,8 @@ export function BusinessCardCalculator() {
                   disabled={derived.lockedBySize}
                   options={[
                     { value: 'none', label: ms ? 'Tiada' : 'None' },
-                    { value: 'one', label: ms ? '1 Muka' : 'One Sided' },
-                    { value: 'double', label: ms ? '2 Muka' : 'Double Sided' },
+                    { value: 'one', label: `${ms ? '1 Muka' : 'One Sided'} (+${senToRm(bcCfg.designFeesSen.one)})` },
+                    { value: 'double', label: `${ms ? '2 Muka' : 'Double Sided'} (+${senToRm(bcCfg.designFeesSen.double)})` },
                   ]}
                   onChange={(v) => setSpec((p) => ({ ...p, designOption: v as BcDesignOption }))}
                 />

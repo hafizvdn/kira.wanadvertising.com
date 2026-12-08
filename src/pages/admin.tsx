@@ -23,7 +23,9 @@ import {
 } from '@/lib/admin-catalog'
 import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
-import { PRICES_URL } from '@/lib/prices'
+import { PRICES_URL, type Prices } from '@/lib/prices'
+import { findBcPrice, resolveBcConfig } from '@/lib/pricing/business-card'
+import { inkjetRateOf } from '@/lib/pricing/inkjet'
 import { currentDevice } from '@/lib/staff'
 import { money } from '@/lib/units'
 import { cn } from '@/lib/utils'
@@ -41,14 +43,14 @@ interface CategoryMeta {
 
 const CATEGORY_META: readonly CategoryMeta[] = [
   {
-    id: 'banner',
+    id: 'inkjet',
     name: { en: 'Inkjet Printing', ms: 'Cetakan Inkjet' },
     tagline: { en: 'Bunting, Banner, Backdrop, Poster & more', ms: 'Bunting, Banner, Backdrop, Poster & lagi' },
     Icon: Flag,
-    tileActive: 'border-amber-500 bg-amber-500/12 ring-2 ring-amber-500/20',
-    iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-    iconBadge: 'bg-amber-500 text-zinc-950',
-    stripBg: 'border-amber-500/35 bg-amber-500/10',
+    tileActive: 'border-sky-500 bg-sky-500/12 ring-2 ring-sky-500/20',
+    iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+    iconBadge: 'bg-sky-600 text-white',
+    stripBg: 'border-sky-500/35 bg-sky-500/10',
   },
   {
     id: 'sticker',
@@ -103,7 +105,8 @@ const CATEGORY_META: readonly CategoryMeta[] = [
 ]
 
 const CATEGORY_LABELS: Record<string, string> = {
-  banner: 'Banner',
+  inkjet: 'Inkjet Printing',
+  banner: 'Banner (Legacy)',
   sticker: 'Sticker',
   board: 'Board',
   signboard: 'Signboard',
@@ -136,6 +139,7 @@ function RateCard({
   const en = lang === 'en'
   const val = row?.rateText ?? ''
   const isEmpty = val.trim() === ''
+  const hasDefault = meta?.defaultRate !== undefined
   const title = meta ? meta.title[lang] : (row?.label || id)
   const desc = meta ? meta.desc[lang] : ''
   const unit = meta?.unit ?? 'RM'
@@ -148,7 +152,7 @@ function RateCard({
         compact ? 'p-3.5' : 'p-4',
         edited
           ? 'border-amber-500 bg-amber-500/[0.07] ring-2 ring-amber-500/15'
-          : isEmpty
+          : isEmpty && !hasDefault
             ? 'border-dashed border-border/80 bg-transparent'
             : 'border-border/90 bg-card shadow-2xs',
       )}
@@ -162,9 +166,11 @@ function RateCard({
                 'size-2 shrink-0 rounded-full',
                 edited
                   ? 'bg-amber-500'
-                  : isEmpty
-                    ? 'border border-muted-foreground/70 bg-transparent'
-                    : 'bg-emerald-500',
+                  : !isEmpty
+                    ? 'bg-emerald-500'
+                    : hasDefault
+                      ? 'bg-sky-500/75'
+                      : 'border border-muted-foreground/70 bg-transparent',
               )}
             />
             <span className="truncate text-sm font-bold text-foreground">{title}</span>
@@ -181,8 +187,13 @@ function RateCard({
             {badge}
           </Badge>
         ) : isEmpty ? (
-          <span className="shrink-0 rounded-full border border-dashed border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-            Manual
+          <span className={cn(
+            'shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium',
+            hasDefault
+              ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+              : 'border-dashed border-border text-muted-foreground',
+          )}>
+            {hasDefault ? (en ? 'Default' : 'Asal') : 'Manual'}
           </span>
         ) : null}
       </div>
@@ -191,12 +202,12 @@ function RateCard({
         <Input
           type="number"
           inputMode="decimal"
-          step={meta?.integer ? '1' : '0.01'}
+          step={meta?.step ?? (meta?.integer ? '1' : '0.01')}
           min={0}
           value={val}
           aria-invalid={invalid || undefined}
           aria-label={`${title} (${unit})`}
-          placeholder="Manual"
+          placeholder={hasDefault ? String(meta.defaultRate) : 'Manual'}
           onChange={(e) => onRateChange(id, e.target.value)}
           className={cn(
             'bg-background pr-20 text-right font-bold tabular-nums dark:bg-input/30',
@@ -280,7 +291,7 @@ export default function AdminPage() {
   const [originalRows, setOriginalRows] = useState<AdminRow[]>([])
   const [draftRows, setDraftRows] = useState<AdminDraftRow[]>([])
   const [topTab, setTopTab] = useState<'prices' | 'staff'>('prices')
-  const [category, setCategory] = useState<AdminCategoryId>('banner')
+  const [category, setCategory] = useState<AdminCategoryId>('inkjet')
   const [advanced, setAdvanced] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -391,7 +402,11 @@ export default function AdminPage() {
     [draftRows],
   )
   const extraRowsForActiveCat = useMemo(
-    () => extraRows.filter((r) => r.calculator === category || (!ADMIN_CATEGORIES.includes(r.calculator as AdminCategoryId) && category === 'quote')),
+    () => extraRows.filter((r) =>
+      r.calculator === category
+      || (category === 'inkjet' && r.calculator === 'banner')
+      || (!ADMIN_CATEGORIES.includes(r.calculator as (typeof ADMIN_CATEGORIES)[number]) && category === 'quote'),
+    ),
     [extraRows, category],
   )
 
@@ -399,17 +414,21 @@ export default function AdminPage() {
     const stats = {} as Record<AdminCategoryId, { filled: number; total: number; edited: number }>
     for (const meta of CATEGORY_META) {
       const items = catalogItemsFor(meta.id)
+      const allItems = catalogItemsFor(meta.id, true)
       let filled = 0
       let edited = 0
       for (const item of items) {
         const row = draftById.get(item.id)
-        if (row && row.rateText.trim() !== '') filled++
+        if ((row && row.rateText.trim() !== '') || item.defaultRate !== undefined) filled++
         if (changedIds.has(item.id)) edited++
       }
       // Also count edits on fallback or extra rows belonging to this category
-      if (meta.id === 'essentials' && changedIds.has('essentials.business_card')) edited++
+      for (const item of allItems) {
+        if (item.fallbackOnly && changedIds.has(item.id)) edited++
+      }
       for (const ex of extraRows) {
-        if (ex.calculator === meta.id && changedIds.has(rowFullKey(ex))) edited++
+        const matchesCat = ex.calculator === meta.id || (meta.id === 'inkjet' && ex.calculator === 'banner')
+        if (matchesCat && changedIds.has(rowFullKey(ex))) edited++
       }
       stats[meta.id] = { filled, total: items.length, edited }
     }
@@ -589,11 +608,20 @@ export default function AdminPage() {
     )
   }
 
-  // Live check calculations
-  const bannerTarp = numDraft('banner.tarpaulin')
-  const bannerEye = numDraft('banner.finish.eyelet') ?? 0
-  const bannerMin = numDraft('banner.minimum') ?? 0
-  const bannerSample = bannerTarp !== null ? Math.max(bannerMin, 12 * bannerTarp + bannerEye) : null
+  // Live check calculations (using live draft values so previews update as you type)
+  const draftPrices: Prices = {}
+  for (const r of draftRows) {
+    const k = rowFullKey(r)
+    if (k && r.rateText.trim() !== '' && r.rate !== null) draftPrices[k] = r.rate
+  }
+
+  const inkjetRetail380Hi = inkjetRateOf('Retail', 'Solvent Ink 720 Dpi', 'Tarpaulin 380gsm', 12, draftPrices)
+  const inkjetAgent380Hi = inkjetRateOf('Agent', 'Solvent Ink 720 Dpi', 'Tarpaulin 380gsm', 12, draftPrices)
+  const inkjetUv380Hi = inkjetRateOf('Retail', 'UV Ink 1200 Dpi', 'Tarpaulin 380gsm', 12, draftPrices)
+
+  const bcCfgDraft = resolveBcConfig(draftPrices)
+  const bcSampleKey = JSON.stringify(['89 × 54 mm', 'Gloss Art Card 250 gsm', '2 muka', 'Laminasi matte', 'Tiada', '300'])
+  const bcSamplePrice = findBcPrice(bcSampleKey, {}, true, draftPrices)
 
   const stickerCutoff = numDraft('sticker.short_run_max_in') ?? 12
   const stickerShort = numDraft('sticker.white_short')
@@ -802,74 +830,151 @@ export default function AdminPage() {
             </Card>
           )}
 
-          {/* 1. INKJET PRINTING / LEGACY BANNER WORKSPACE */}
-          {category === 'banner' && (
+          {/* 1. INKJET PRINTING WORKSPACE */}
+          {category === 'inkjet' && (
             <div className="space-y-6">
               <div className="flex flex-col gap-2 rounded-2xl border border-sky-500/35 bg-sky-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-bold text-foreground">
-                      {en ? 'Inkjet Printing Calculator' : 'Kalkulator Cetakan Inkjet'}
+                      {en ? 'Inkjet Printing — Live Rate Controls' : 'Cetakan Inkjet — Kawalan Harga Langsung'}
                     </span>
                     <Badge className="bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                      {en ? 'Built-in Retail & Agent Tables Active' : 'Jadual Retail & Ejen Aktif'}
+                      {en ? 'Synced to All 6 Categories' : 'Disegerak ke Semua 6 Kategori'}
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     {en
-                      ? 'Bunting, Banner, Backdrop, Billboard, Zigzag Banner & Poster use the built-in tiered rate tables (< 11 sqft vs 11+ sqft, Retail & Agent, LO/PO +15%). Legacy sheet banner.* rates below are kept for reference.'
-                      : 'Bunting, Banner, Backdrop, Billboard, Zigzag Banner & Poster menggunakan jadual harga bertingkat terbina dalam (< 11 kps vs 11+ kps, Retail & Ejen). Kadar helaian banner.* di bawah dikekalkan untuk rujukan.'}
+                      ? 'Edit any box below to override the built-in default in Google Sheets. Leave a box blank to keep its blue Default value.'
+                      : 'Ubah mana-mana kotak di bawah untuk ganti nilai asal dalam Google Sheets. Kosongkan kotak untuk kekalkan nilai Asal.'}
                   </p>
                 </div>
               </div>
 
+              {/* 1. Print Type Base Rates */}
+              <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5">
+                  <div>
+                    <CardTitle className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
+                      {en ? '1. Print Type Base Rates (Tarpaulin 340gsm Retail)' : '1. Kadar Asas Jenis Cetakan (Tarpaulin 340gsm Retail)'}
+                    </CardTitle>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {en
+                        ? 'Every material add-on below is added on top of these base rates. Agent rates subtract the Agent Discount.'
+                        : 'Setiap tambahan bahan di bawah ditambah atas kadar asas ini. Harga Ejen menolak Diskaun Ejen.'}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-[11px] font-bold">RM / sqft</Badge>
+                </CardHeader>
+                <div className="grid gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <RateCard {...cardProps('inkjet.rate.solvent720.lo', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.solvent720.hi', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.solvent1200.lo', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.solvent1200.hi', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.uv1200.lo', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.uv1200.hi', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.epson1440.lo', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.rate.epson1440.hi', { compact: true })} />
+                </div>
+                <div className="border-t border-border/60 bg-muted/20 p-4">
+                  <div className="max-w-sm">
+                    <RateCard {...cardProps('inkjet.rate.canvas', { compact: true })} />
+                  </div>
+                </div>
+              </Card>
+
+              {/* 2. Material Add-ons */}
               <div>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
-                    {en ? '1. Banner Materials (per sqft)' : '1. Bahan Banner (per sqft)'}
+                    {en ? '2. Material Add-ons (+RM/sqft above 340gsm)' : '2. Tambahan Bahan (+RM/kps atas 340gsm)'}
                   </h3>
                   <span className="text-xs text-muted-foreground">
-                    {en ? 'Multiplied by width × height in sqft' : 'Didarab dengan luas (sqft)'}
+                    {en ? 'Tarpaulin 340gsm = +0.00 base' : 'Tarpaulin 340gsm = +0.00 asas'}
                   </span>
                 </div>
-                <div className="grid gap-3.5 sm:grid-cols-3">
-                  <RateCard {...cardProps('banner.tarpaulin')} />
-                  <RateCard {...cardProps('banner.bunting')} />
-                  <RateCard {...cardProps('banner.mesh')} />
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <RateCard {...cardProps('inkjet.mat.tarp380', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.mat.tarp440', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.mat.tarp510', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.mat.blackback440', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.mat.mesh380', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.mat.syn180', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.mat.syn210', { compact: true })} />
                 </div>
               </div>
 
-              <div className="grid gap-5 lg:grid-cols-[1.75fr_1fr]">
-                <Card className="gap-0 border border-border/80 bg-card p-4 shadow-2xs ring-0">
+              {/* 3. Agent Discount & LO/PO Surcharge */}
+              <div className="rounded-2xl border border-amber-500/35 bg-amber-500/[0.06] p-4">
+                <h3 className="mb-3 text-xs font-extrabold tracking-wider text-amber-800 uppercase dark:text-amber-300">
+                  {en ? '3. Agent Discount & LO / PO Credit Terms' : '3. Diskaun Ejen & Terma Kredit LO / PO'}
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <RateCard {...cardProps('inkjet.agent_disc.lo', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.agent_disc.hi', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.lopo_pct', { compact: true })} />
+                </div>
+              </div>
+
+              {/* 4. Finishing & Tripod Stand */}
+              <div>
+                <h3 className="mb-3 text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
+                  {en ? '4. Finishing, White Space & Tripod Stand' : '4. Kemasan, Ruang Putih & Tripod Stand'}
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <RateCard {...cardProps('inkjet.finish.eyelet', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.string_ft', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.nail_wire', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.blank_std', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.blank_light', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.wood_ft.retail', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.wood_ft.agent', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.pipe.retail', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.finish.pipe.agent', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.tripod.retail', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.tripod.retail_bulk', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.tripod.agent', { compact: true })} />
+                </div>
+              </div>
+
+              {/* 5. Design Fees */}
+              <div>
+                <h3 className="mb-3 text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
+                  {en ? '5. Design Service Tiers' : '5. Kadar Servis Rekaan'}
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <RateCard {...cardProps('inkjet.design.w1', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.design.w4', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.design.ws', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.design.wl', { compact: true })} />
+                  <RateCard {...cardProps('inkjet.design.fd', { compact: true })} />
+                </div>
+              </div>
+
+              {advanced && (
+                <Card className="gap-0 border border-dashed border-border/80 bg-muted/20 p-4 shadow-none ring-0">
                   <h3 className="mb-3 text-xs font-extrabold tracking-wider text-muted-foreground uppercase">
-                    {en ? '2. Finishing Add-ons (per piece)' : '2. Kemasan Tambahan (per keping)'}
+                    {en ? 'Legacy Banner Sheet Keys (Reference Only)' : 'Kunci Banner Lama (Rujukan Sahaja)'}
                   </h3>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <RateCard {...cardProps('banner.tarpaulin', { compact: true })} />
+                    <RateCard {...cardProps('banner.bunting', { compact: true })} />
+                    <RateCard {...cardProps('banner.mesh', { compact: true })} />
                     <RateCard {...cardProps('banner.finish.eyelet', { compact: true })} />
                     <RateCard {...cardProps('banner.finish.rope', { compact: true })} />
                     <RateCard {...cardProps('banner.finish.pole_pocket', { compact: true })} />
+                    <RateCard {...cardProps('banner.minimum', { compact: true })} />
                   </div>
                 </Card>
-
-                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/[0.07] p-4">
-                  <h3 className="mb-3 text-xs font-extrabold tracking-wider text-amber-800 uppercase dark:text-amber-300">
-                    {en ? '3. Minimum Charge' : '3. Caj Minimum'}
-                  </h3>
-                  <RateCard {...cardProps('banner.minimum', { compact: true })} />
-                </div>
-              </div>
+              )}
 
               <LiveCheckBar>
-                {bannerSample !== null ? (
-                  <>
-                    {en ? 'A ' : 'Banner '}
-                    <b className="text-foreground">6 × 2 ft Tarpaulin</b> (12 sqft) + Eyelet ={' '}
-                    <b className="text-foreground">{money(bannerSample)}</b>
-                    {bannerSample === bannerMin && bannerMin > 0 ? (en ? ' (minimum applied)' : ' (caj minimum dikenakan)') : ''}
-                  </>
-                ) : (
-                  en ? 'Enter a Tarpaulin rate above to preview a 6 × 2 ft banner price.' : 'Masukkan kadar Tarpaulin di atas untuk pratonton harga banner 6 × 2 ft.'
-                )}
+                {en ? '6 × 2 ft Tarpaulin 380gsm (12 sqft): Solvent 720 Retail = ' : '6 × 2 ft Tarpaulin 380gsm (12 kps): Solvent 720 Retail = '}
+                <b className="text-foreground">{inkjetRetail380Hi !== null ? `${money(inkjetRetail380Hi)}/sqft (${money(inkjetRetail380Hi * 12)})` : '—'}</b>
+                {' · Agent = '}
+                <b className="text-foreground">{inkjetAgent380Hi !== null ? `${money(inkjetAgent380Hi)}/sqft (${money(inkjetAgent380Hi * 12)})` : '—'}</b>
+                {' · UV 1200 Retail = '}
+                <b className="text-foreground">{inkjetUv380Hi !== null ? `${money(inkjetUv380Hi)}/sqft (${money(inkjetUv380Hi * 12)})` : '—'}</b>
               </LiveCheckBar>
             </div>
           )}
@@ -1225,45 +1330,74 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 rounded-2xl border border-violet-500/35 bg-violet-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-foreground">Business Card</span>
-                    <Badge className="bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                      v95 Auto-Priced
-                    </Badge>
+              <div className="rounded-2xl border border-violet-500/35 bg-violet-500/[0.06] p-5">
+                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        {en ? '2. Business Card Pricing (v95)' : '2. Tetapan Harga Business Card (v95)'}
+                      </span>
+                      <Badge className="bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {en ? 'Live Markup & Design' : 'Markup & Rekaan Langsung'}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {en
+                        ? 'Controls the profit margin applied on top of all built-in WM supplier cost tables plus Business Card design fees. Leave blank to use Default.'
+                        : 'Mengawal margin keuntungan atas semua jadual kos pembekal WM serta caj rekaan Business Card. Kosongkan untuk guna nilai Asal.'}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {en
-                      ? 'No rate needed here — the Business Card calculator automatically calculates every paper, lamination, finishing & package from your built-in v95 supplier tables (WM + 60%, min RM 15).'
-                      : 'Tidak perlu isi harga di sini — kalkulator Business Card mengira automatik daripada jadual kos pembekal v95 (WM + 60%, min RM 15).'}
-                  </p>
-                  {advanced && (
-                    <code className="mt-1 inline-block rounded bg-card/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                      essentials.business_card
-                    </code>
-                  )}
+                </div>
+
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                  <RateCard {...cardProps('essentials.bc_markup_pct', { compact: true })} />
+                  <RateCard {...cardProps('essentials.bc_min_markup', { compact: true })} />
+                  <RateCard {...cardProps('essentials.bc_design_1', { compact: true })} />
+                  <RateCard {...cardProps('essentials.bc_design_2', { compact: true })} />
                 </div>
 
                 {advanced && (
-                  <div className="relative w-full shrink-0 sm:w-40">
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min={0}
-                      placeholder="Fallback"
-                      aria-label="Business card fallback rate (RM/box)"
-                      aria-invalid={invalidIds.has('essentials.business_card') || undefined}
-                      value={draftById.get('essentials.business_card')?.rateText ?? ''}
-                      onChange={(e) => updateRateText('essentials.business_card', e.target.value)}
-                      className="h-9 bg-background pr-16 text-right text-xs font-bold tabular-nums dark:bg-input/30"
-                    />
-                    <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[10px] font-semibold text-muted-foreground">
-                      RM/box
-                    </span>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-violet-500/25 pt-3">
+                    <div>
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {en ? 'Legacy fallback key:' : 'Kunci sandaran lama:'}
+                      </span>{' '}
+                      <code className="rounded bg-card/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        essentials.business_card
+                      </code>
+                    </div>
+                    <div className="relative w-full shrink-0 sm:w-40">
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min={0}
+                        placeholder="Fallback"
+                        aria-label="Business card fallback rate (RM/box)"
+                        aria-invalid={invalidIds.has('essentials.business_card') || undefined}
+                        value={draftById.get('essentials.business_card')?.rateText ?? ''}
+                        onChange={(e) => updateRateText('essentials.business_card', e.target.value)}
+                        className="h-9 bg-background pr-16 text-right text-xs font-bold tabular-nums dark:bg-input/30"
+                      />
+                      <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[10px] font-semibold text-muted-foreground">
+                        RM/box
+                      </span>
+                    </div>
                   </div>
                 )}
+
+                <LiveCheckBar>
+                  {en ? '300 pcs Gloss Art Card 250gsm (2 sides, Matte): ' : '300 keping Gloss Art Card 250gsm (2 muka, Matte): '}
+                  <b className="text-foreground">
+                    {bcSamplePrice ? money(bcSamplePrice.base / 100) : '—'}
+                  </b>
+                  {' '}
+                  ({en ? `WM + ${bcCfgDraft.markupPct}%, min ${money(bcCfgDraft.minMarkupSen / 100)}` : `WM + ${bcCfgDraft.markupPct}%, min ${money(bcCfgDraft.minMarkupSen / 100)}`})
+                  {' · Design: '}
+                  <b className="text-foreground">
+                    {money(bcCfgDraft.designFeesSen.one / 100)} / {money(bcCfgDraft.designFeesSen.double / 100)}
+                  </b>
+                </LiveCheckBar>
               </div>
             </div>
           )}

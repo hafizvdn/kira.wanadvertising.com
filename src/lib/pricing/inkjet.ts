@@ -5,6 +5,8 @@
  * discount (< RM0.50 on Bunting & Poster), 10-step gating, and safe-zone geometry.
  */
 
+import type { Prices } from '../prices'
+
 export type InkjetCategoryName =
   | 'Bunting'
   | 'Banner'
@@ -303,17 +305,122 @@ const FINISH_PARTS_MAP: Record<string, readonly ('wood' | 'nail' | 'wire' | 'pip
 export const WOOD_LENGTHS = [1.5, 2, 2.5, 3, 4] as const
 export const PIPE_LENGTHS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 10] as const
 
-const WOOD_PRICES: Record<InkjetCustomerType, Record<number, number>> = {
-  Retail: { 1.5: 1.0, 2: 1.0, 2.5: 1.25, 3: 1.5, 4: 2.0 },
-  Agent: { 1.5: 0.7, 2: 0.7, 2.5: 0.88, 3: 1.05, 4: 1.4 },
+/** Built-in default values for every Admin/Google Sheet inkjet.* key. */
+export const INKJET_DEFAULT_RATES = {
+  'inkjet.rate.solvent720.lo': 2.0,
+  'inkjet.rate.solvent720.hi': 1.6,
+  'inkjet.rate.solvent1200.lo': 2.2,
+  'inkjet.rate.solvent1200.hi': 1.8,
+  'inkjet.rate.uv1200.lo': 3.9,
+  'inkjet.rate.uv1200.hi': 3.5,
+  'inkjet.rate.epson1440.lo': 4.9,
+  'inkjet.rate.epson1440.hi': 4.5,
+  'inkjet.rate.canvas': 7.0,
+  'inkjet.mat.tarp380': 0.4,
+  'inkjet.mat.tarp440': 0.7,
+  'inkjet.mat.tarp510': 1.0,
+  'inkjet.mat.blackback440': 1.0,
+  'inkjet.mat.mesh380': 0.7,
+  'inkjet.mat.syn180': 1.3,
+  'inkjet.mat.syn210': 1.6,
+  'inkjet.agent_disc.lo': 0.8,
+  'inkjet.agent_disc.hi': 0.5,
+  'inkjet.lopo_pct': 15,
+  'inkjet.finish.eyelet': 0.4,
+  'inkjet.finish.string_ft': 0.105,
+  'inkjet.finish.nail_wire': 0.1,
+  'inkjet.finish.wood_ft.retail': 0.5,
+  'inkjet.finish.wood_ft.agent': 0.35,
+  'inkjet.finish.pipe.retail': 0.8,
+  'inkjet.finish.pipe.agent': 0.7,
+  'inkjet.finish.blank_std': 0.5,
+  'inkjet.finish.blank_light': 0.4,
+  'inkjet.tripod.retail': 35,
+  'inkjet.tripod.retail_bulk': 30,
+  'inkjet.tripod.agent': 25,
+  'inkjet.design.w1': 4,
+  'inkjet.design.w4': 6,
+  'inkjet.design.ws': 10,
+  'inkjet.design.wl': 15,
+  'inkjet.design.fd': 25,
+} as const
+
+export type InkjetRateKey = keyof typeof INKJET_DEFAULT_RATES
+
+export interface InkjetPricingConfig {
+  base: Record<string, [number, number]>
+  canvas: number
+  matAddon: Record<string, number>
+  agentDiscLo: number
+  agentDiscHi: number
+  lopoPct: number
+  eyelet: number
+  stringFt: number
+  nailWire: number
+  woodFt: Record<InkjetCustomerType, number>
+  pipeFt: Record<InkjetCustomerType, number>
+  blankStd: number
+  blankLight: number
+  tripodRetail: number
+  tripodRetailBulk: number
+  tripodAgent: number
+  design: Record<Exclude<InkjetDesignCode, ''>, number>
 }
 
-const FALLBACK_UNIT_PRICES: Record<InkjetCustomerType, { wood: number; pipe: number; ws: number }> = {
-  Retail: { wood: 0.5, pipe: 0.8, ws: 0.4 },
-  Agent: { wood: 0.35, pipe: 0.7, ws: 0.3 },
+function sheetNum(prices: Prices | undefined, key: InkjetRateKey): number {
+  const v = prices?.[key]
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : INKJET_DEFAULT_RATES[key]
 }
 
-const STRING_PER_FT: Record<InkjetCustomerType, number> = { Retail: 0.105, Agent: 0.105 }
+export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {
+  return {
+    base: {
+      'Solvent Ink 720 Dpi': [sheetNum(prices, 'inkjet.rate.solvent720.lo'), sheetNum(prices, 'inkjet.rate.solvent720.hi')],
+      'Solvent Ink 1200 Dpi': [sheetNum(prices, 'inkjet.rate.solvent1200.lo'), sheetNum(prices, 'inkjet.rate.solvent1200.hi')],
+      'UV Ink 1200 Dpi': [sheetNum(prices, 'inkjet.rate.uv1200.lo'), sheetNum(prices, 'inkjet.rate.uv1200.hi')],
+      'Epson Ink 1440 Dpi': [sheetNum(prices, 'inkjet.rate.epson1440.lo'), sheetNum(prices, 'inkjet.rate.epson1440.hi')],
+    },
+    canvas: sheetNum(prices, 'inkjet.rate.canvas'),
+    matAddon: {
+      'Tarpaulin 340gsm': 0,
+      'Tarpaulin 380gsm': sheetNum(prices, 'inkjet.mat.tarp380'),
+      'Tarpaulin 440gsm': sheetNum(prices, 'inkjet.mat.tarp440'),
+      'Tarpaulin 510gsm': sheetNum(prices, 'inkjet.mat.tarp510'),
+      'Tarpaulin Black Back 440gsm': sheetNum(prices, 'inkjet.mat.blackback440'),
+      'Mesh Vinyl 380gsm': sheetNum(prices, 'inkjet.mat.mesh380'),
+      'Synthetic Paper 180micron': sheetNum(prices, 'inkjet.mat.syn180'),
+      'Synthetic Paper 210micron': sheetNum(prices, 'inkjet.mat.syn210'),
+    },
+    agentDiscLo: sheetNum(prices, 'inkjet.agent_disc.lo'),
+    agentDiscHi: sheetNum(prices, 'inkjet.agent_disc.hi'),
+    lopoPct: sheetNum(prices, 'inkjet.lopo_pct'),
+    eyelet: sheetNum(prices, 'inkjet.finish.eyelet'),
+    stringFt: sheetNum(prices, 'inkjet.finish.string_ft'),
+    nailWire: sheetNum(prices, 'inkjet.finish.nail_wire'),
+    woodFt: {
+      Retail: sheetNum(prices, 'inkjet.finish.wood_ft.retail'),
+      Agent: sheetNum(prices, 'inkjet.finish.wood_ft.agent'),
+    },
+    pipeFt: {
+      Retail: sheetNum(prices, 'inkjet.finish.pipe.retail'),
+      Agent: sheetNum(prices, 'inkjet.finish.pipe.agent'),
+    },
+    blankStd: sheetNum(prices, 'inkjet.finish.blank_std'),
+    blankLight: sheetNum(prices, 'inkjet.finish.blank_light'),
+    tripodRetail: sheetNum(prices, 'inkjet.tripod.retail'),
+    tripodRetailBulk: sheetNum(prices, 'inkjet.tripod.retail_bulk'),
+    tripodAgent: sheetNum(prices, 'inkjet.tripod.agent'),
+    design: {
+      No: 0,
+      W1: sheetNum(prices, 'inkjet.design.w1'),
+      W4: sheetNum(prices, 'inkjet.design.w4'),
+      WS: sheetNum(prices, 'inkjet.design.ws'),
+      WL: sheetNum(prices, 'inkjet.design.wl'),
+      FD: sheetNum(prices, 'inkjet.design.fd'),
+      CU: 0,
+    },
+  }
+}
 
 export const DESIGN_TIERS: readonly {
   code: Exclude<InkjetDesignCode, ''>
@@ -323,11 +430,11 @@ export const DESIGN_TIERS: readonly {
   note: string
 }[] = [
   { code: 'No', chip: 'No', fee: 0, label: 'Not required', note: 'Customer sends a print-ready file. No design charge.' },
-  { code: 'W1', chip: 'RM 4', fee: 4, label: 'Wording only, 1C (Black)', note: 'Wording only, 1C (Black). RM 4.00.' },
-  { code: 'W4', chip: 'RM 6', fee: 6, label: 'Wording only, 4C (CMYK)', note: 'Wording only, 4C (CMYK). Example: Untuk Disewa, Sila Hubungi, Kini Dibuka. RM 6.00.' },
-  { code: 'WS', chip: 'RM 10', fee: 10, label: 'Wording, shaping, resizing, 4C (CMYK)', note: 'Wording, shaping, resizing to fit the print size and 4C (CMYK). RM 10.00.' },
-  { code: 'WL', chip: 'RM 15', fee: 15, label: 'Wording, shaping, logo inserted, resizing, 4C (CMYK)', note: 'Wording, shaping, logo inserted, resizing to fit the print size and 4C (CMYK). RM 15.00. The designer might charge more: choose Custom to enter a custom price.' },
-  { code: 'FD', chip: 'RM 25', fee: 25, label: 'Full design', note: 'Full design: layout from scratch, more than one logo or image, product photo editing, or many elements. RM 25.00. The designer might charge more: choose Custom to enter a custom price.' },
+  { code: 'W1', chip: 'RM 4', fee: 4, label: 'Wording only, 1C (Black)', note: 'Wording only, 1C (Black).' },
+  { code: 'W4', chip: 'RM 6', fee: 6, label: 'Wording only, 4C (CMYK)', note: 'Wording only, 4C (CMYK). Example: Untuk Disewa, Sila Hubungi, Kini Dibuka.' },
+  { code: 'WS', chip: 'RM 10', fee: 10, label: 'Wording, shaping, resizing, 4C (CMYK)', note: 'Wording, shaping, resizing to fit the print size and 4C (CMYK).' },
+  { code: 'WL', chip: 'RM 15', fee: 15, label: 'Wording, shaping, logo inserted, resizing, 4C (CMYK)', note: 'Wording, shaping, logo inserted, resizing to fit the print size and 4C (CMYK). The designer might charge more: choose Custom to enter a custom price.' },
+  { code: 'FD', chip: 'RM 25', fee: 25, label: 'Full design', note: 'Full design: layout from scratch, more than one logo or image, product photo editing, or many elements. The designer might charge more: choose Custom to enter a custom price.' },
   { code: 'CU', chip: 'Custom', fee: 0, label: 'Custom design project', note: 'Custom design project from scratch, quoted by the designer. Enter the agreed price below and a short brief.' },
 ]
 
@@ -336,86 +443,34 @@ export const DESIGN_BY_CODE = Object.fromEntries(DESIGN_TIERS.map((d) => [d.code
   (typeof DESIGN_TIERS)[number]
 >
 
-// --- Rate table construction (exact RB, RSTEP, RATES from wan-inkjet-calculator.html) ---
-const RB: Record<string, [number, number]> = {
-  'Solvent Ink 720 Dpi': [2.4, 2.0],
-  'Solvent Ink 1200 Dpi': [2.6, 2.2],
-  'UV Ink 1200 Dpi': [4.3, 3.9],
-  'Epson Ink 1440 Dpi': [5.3, 4.9],
-}
-
-const RSTEP: Record<string, number> = {
-  'Tarpaulin 380gsm': 0,
-  'Tarpaulin 440gsm': 1,
-  'Tarpaulin 510gsm': 2,
-  'Synthetic Paper 180micron': 3,
-  'Synthetic Paper 210micron': 4,
-  'Tarpaulin Black Back 440gsm': 2,
-  'Mesh Vinyl 380gsm': 1,
-}
-
-type RateFn = (totalArea: number) => number
-
-const RATES: Record<InkjetCustomerType, Record<string, RateFn>> = {
-  Retail: {
-    'Epson Ink 1440 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 4.9 : 4.5),
-    'UV Ink 1200 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 3.9 : 3.5),
-    'Solvent Ink 720 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 2.0 : 1.6),
-    'Solvent Ink 1200 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 2.2 : 1.8),
-    'UV Ink 1200 Dpi|Canvas 400micron': () => 7.0,
-  },
-  Agent: {
-    'Epson Ink 1440 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 4.1 : 4.0),
-    'UV Ink 1200 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 3.1 : 3.0),
-    'Solvent Ink 720 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 1.2 : 1.1),
-    'Solvent Ink 1200 Dpi|Tarpaulin 340gsm': (a) => (a < 11 ? 1.4 : 1.3),
-    'UV Ink 1200 Dpi|Canvas 400micron': (a) => (a < 11 ? 6.2 : 6.5),
-  },
-}
-
-for (const pt of Object.keys(RB)) {
-  for (const mt of Object.keys(RSTEP)) {
-    if (pt.startsWith('Solvent') && mt.startsWith('Synthetic')) continue
-    const [lo, hi] = RB[pt]
-    const k = RSTEP[mt]
-    const L = +(lo + k * 0.3).toFixed(2)
-    const H = +(hi + k * 0.3).toFixed(2)
-    RATES.Retail[`${pt}|${mt}`] = (a) => (a < 11 ? L : H)
-    RATES.Agent[`${pt}|${mt}`] = (a) => (a < 11 ? +(L - 0.8).toFixed(2) : +(H - 0.5).toFixed(2))
-  }
-}
-
-const BLANK_RATES: Record<InkjetCustomerType, Record<string, number>> = {
-  Retail: {
-    'Synthetic Paper 180micron': 0.4,
-    'Synthetic Paper 210micron': 0.4,
-    'Tarpaulin 340gsm': 0.4,
-    'Tarpaulin 380gsm': 0.5,
-    'Tarpaulin 440gsm': 0.5,
-    'Tarpaulin 510gsm': 0.5,
-    'Tarpaulin Black Back 440gsm': 0.5,
-    'Mesh Vinyl 380gsm': 0.5,
-  },
-  Agent: {
-    'Synthetic Paper 180micron': 0.3,
-    'Synthetic Paper 210micron': 0.3,
-    'Tarpaulin 340gsm': 0.3,
-    'Tarpaulin 380gsm': 0.4,
-    'Tarpaulin 440gsm': 0.4,
-    'Tarpaulin 510gsm': 0.4,
-    'Tarpaulin Black Back 440gsm': 0.4,
-    'Mesh Vinyl 380gsm': 0.4,
-  },
-}
+const LIGHT_BLANK_MATERIALS = new Set([
+  'Synthetic Paper 180micron',
+  'Synthetic Paper 210micron',
+  'Tarpaulin 340gsm',
+])
 
 export function inkjetRateOf(
   customerType: InkjetCustomerType,
   printType: string,
   material: string,
   totalArea: number,
+  prices?: Prices,
 ): number | null {
-  const fn = RATES[customerType][`${printType}|${material}`]
-  return fn ? fn(totalArea) : null
+  const cfg = resolveInkjetConfig(prices)
+  const small = totalArea < 11
+  let retail: number | null = null
+  if (printType === 'UV Ink 1200 Dpi' && material === 'Canvas 400micron') {
+    retail = cfg.canvas
+  } else {
+    if (printType.startsWith('Solvent') && material.startsWith('Synthetic')) return null
+    const pair = cfg.base[printType]
+    const addon = cfg.matAddon[material]
+    if (!pair || addon === undefined) return null
+    retail = +((small ? pair[0] : pair[1]) + addon).toFixed(2)
+  }
+  if (customerType === 'Retail') return retail
+  const disc = small ? cfg.agentDiscLo : cfg.agentDiscHi
+  return Math.max(0, +(retail - disc).toFixed(2))
 }
 
 // --- Category / Finishing predicates matching wan-inkjet-calculator.html ---
@@ -794,7 +849,12 @@ const toInt = (s: string) => Math.max(0, Math.floor(Number(s) || 0))
 const fmtIn = (n: number) => `${+n.toFixed(1)}"`
 const fmtRM = (n: number) => `RM ${n.toFixed(2)}`
 
-export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | null = null): InkjetDerived {
+export function deriveInkjet(
+  state: InkjetSpecState,
+  savedManualPrice: number | null = null,
+  prices?: Prices,
+): InkjetDerived {
+  const cfg = resolveInkjetConfig(prices)
   const cat = state.category
   const unitObj = INKJET_UNITS.find((u) => u.value === state.unit) ?? null
   const u = unitObj?.inchesPerUnit ?? 0
@@ -898,7 +958,7 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
 
   const ratePerSqft =
     sizeValid && qtyValid && effectivePrintType && effectiveMaterial
-      ? inkjetRateOf(state.customerType, effectivePrintType, effectiveMaterial, billedTotalArea)
+      ? inkjetRateOf(state.customerType, effectivePrintType, effectiveMaterial, billedTotalArea, prices)
       : null
 
   const storageKey =
@@ -943,7 +1003,9 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
 
   // Finishing charge calculation
   const ctype = state.customerType
-  const blankRate = (BLANK_RATES[ctype][effectiveMaterial] ?? FALLBACK_UNIT_PRICES[ctype].ws) * (cat === 'Billboard' ? 0.7 : 1)
+  const retailBlank = !effectiveMaterial || LIGHT_BLANK_MATERIALS.has(effectiveMaterial) ? cfg.blankLight : cfg.blankStd
+  const baseBlank = ctype === 'Agent' ? Math.max(0, +(retailBlank - 0.1).toFixed(2)) : retailBlank
+  const blankRate = baseBlank * (cat === 'Billboard' ? 0.7 : 1)
   const isTopBotWS = f === INKJET_WS_LABEL
   const awd = allRoundWhiteSpaceIn(f)
   const apd = allRoundPocketIn(f)
@@ -977,12 +1039,12 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
     let unitCost = 0
     if (k === 'wood') {
       const wl = widthFt !== null ? pickWoodLength(widthFt) : null
-      unitCost = wl ? WOOD_PRICES[ctype][wl] : 0
+      unitCost = wl ? Math.round(Math.max(2, wl) * cfg.woodFt[ctype] * 100) / 100 : 0
     } else if (k === 'pipe') {
       const pl = widthFt !== null ? pickPipeLength(widthFt) : null
-      unitCost = (pl ? Math.max(2, pl) : 0) * FALLBACK_UNIT_PRICES[ctype].pipe
+      unitCost = (pl ? Math.max(2, pl) : 0) * cfg.pipeFt[ctype]
     } else {
-      unitCost = 0.1
+      unitCost = cfg.nailWire
     }
     return { kind: k, count, cost: count * unitCost }
   })
@@ -995,13 +1057,13 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
   const stringLengthFt = stringWithFold
     ? (sizeValid ? widthIn / 12 : 0) + 2 * stringOutsideFt
     : Math.max(3, Number(state.stringLooseLengthFt) || 3)
-  const stringUnitPrice = Math.round(stringLengthFt * STRING_PER_FT[ctype] * 100) / 100
+  const stringUnitPrice = Math.round(stringLengthFt * cfg.stringFt * 100) / 100
   const stringCost = sizeValid && f.includes('String') ? stringCount * stringUnitPrice : 0
 
   const finishingPerPc =
     stringCost
     + (wsArea + pocketArea + foldArea) * blankRate
-    + eyeletPaid * 0.4
+    + eyeletPaid * cfg.eyelet
     + partTotals.reduce((acc, x) => acc + x.cost, 0)
 
   const hasFinishingCharge = isTopBotWS || awd > 0 || baseParts.length > 0 || topBotPocketIn > 0 || foldArea > 0 || isEyeletFinish(f)
@@ -1017,7 +1079,7 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
     if (foldArea > 0) bits.push(`1in fold ${foldArea.toFixed(2)} sqft × ${fmtRM(blankRate)}`)
     if (isEyeletFinish(f)) {
       bits.push(
-        `${zs ? `${eyeletCount} eyelets, ` : ''}${eyeletPaid} paid eyelet${eyeletPaid === 1 ? '' : 's'} × RM0.40 (${Math.min(eyeletCount, eyeletFree)} free)`,
+        `${zs ? `${eyeletCount} eyelets, ` : ''}${eyeletPaid} paid eyelet${eyeletPaid === 1 ? '' : 's'} × ${fmtRM(cfg.eyelet)} (${Math.min(eyeletCount, eyeletFree)} free)`,
       )
       if (f.includes('String')) {
         bits.push(`${stringCount} string${stringCount === 1 ? '' : 's'} × ${fmtRM(stringUnitPrice)} (${+stringLengthFt.toFixed(2)}ft each)`)
@@ -1044,13 +1106,12 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
     : ''
 
   // Design, tripod, LO/PO surcharge, Retail rounding discount
-  const dObj = state.design ? DESIGN_BY_CODE[state.design] : null
   const customFeeNum = Number(state.customDesignFee) || 0
-  const designFee = state.design === 'CU' ? Math.max(0, customFeeNum) : dObj ? dObj.fee : 0
+  const designFee = state.design === 'CU' ? Math.max(0, customFeeNum) : state.design ? cfg.design[state.design] : 0
   const designSelected = Boolean(state.design) && (state.design !== 'CU' || customFeeNum > 0)
 
   const tripodQty = cat === 'Bunting' ? Math.max(0, Math.floor(state.tripodCount || 0)) : 0
-  const tripodUnit = ctype === 'Agent' ? 25 : tripodQty > 3 ? 30 : 35
+  const tripodUnit = ctype === 'Agent' ? cfg.tripodAgent : tripodQty > 3 ? cfg.tripodRetailBulk : cfg.tripodRetail
   const tripodCost = tripodQty * tripodUnit
   const tripodWarning =
     tripodQty > 0 && sizeValid && (widthIn > 36 + 1e-9 || heightIn > 72 + 1e-9)
@@ -1077,7 +1138,7 @@ export function deriveInkjet(state: InkjetSpecState, savedManualPrice: number | 
   const pkgNum = packagePrice ?? 0
   const sub0 = pkgNum + finishingTotal + designFee + tripodCost
   const isLoPo = ctype === 'Retail' && state.paymentTerm === 'lo'
-  const creditSurcharge = isLoPo ? Math.round(sub0 * 15) / 100 : 0
+  const creditSurcharge = isLoPo ? Math.round(sub0 * cfg.lopoPct) / 100 : 0
   const subtotalGross = sub0 + creditSurcharge
   const hasRoundingRule = !isBannerFamily(cat)
   const cents = Math.round(subtotalGross * 100) % 100

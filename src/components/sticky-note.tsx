@@ -40,7 +40,7 @@ export function StickyNote({
 }: {
   note: StickyNoteState
   onChange: (updater: (prev: StickyNoteState) => StickyNoteState) => void
-  cred: StaffCred
+  cred: StaffCred | null
 }) {
   const { t } = useI18n()
   const boxRef = useRef<HTMLElement>(null)
@@ -69,6 +69,7 @@ export function StickyNote({
   }, [])
 
   const pullCloud = useCallback(async (forceApply = false) => {
+    if (!cred) { setSyncStatus('local'); return }
     setSyncStatus('syncing')
     const res = await fetchCloudNote(cred)
     if (res.ok && res.note) {
@@ -98,6 +99,11 @@ export function StickyNote({
   }, [pullCloud])
 
   const pushCloud = useCallback(async (text: string, theme: NoteThemeId, showFeedback: boolean) => {
+    if (!cred) {
+      setSyncStatus('local')
+      if (showFeedback) toast.info(t.noteLocalOnly)
+      return
+    }
     setSyncStatus('syncing')
     const res = await saveCloudNote(cred, text, theme)
     if (res.ok && res.note) {

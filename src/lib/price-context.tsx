@@ -15,8 +15,8 @@ const PriceContext = createContext<Ctx | null>(null)
 
 export function PricesProvider({ children, cred, onAuthFailed }: {
   children: ReactNode
-  /** This device's login, sent to the price sheet. */
-  cred: StaffCred
+  /** This device's login, sent to the price sheet (null when staff login is bypassed). */
+  cred: StaffCred | null
   /** Called when the sheet rejects the password (e.g. it was changed). */
   onAuthFailed: (message: string) => void
 }) {
@@ -28,7 +28,7 @@ export function PricesProvider({ children, cred, onAuthFailed }: {
     setLoading(true)
     const next = await fetchPrices(undefined, cred)
     setLoading(false)
-    if (next.authFailed) { onAuthFailed(next.error ?? 'Please log in again.'); return }
+    if (next.authFailed && cred) { onAuthFailed(next.error ?? 'Please log in again.'); return }
     setState(next)
   }, [cred, onAuthFailed])
 
