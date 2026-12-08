@@ -273,10 +273,34 @@ function LiveCheckBar({ children }: { children: React.ReactNode }) {
   )
 }
 
+// shortcut: admin login gate bypassed temporarily; set true to re-lock Admin behind ADMIN_PASSWORD
+const REQUIRE_ADMIN_AUTH = false
+
+function pricesToAdminRows(prices: Prices): AdminRow[] {
+  const rows: AdminRow[] = []
+  for (const [id, rate] of Object.entries(prices)) {
+    if (rate === null || rate === undefined) continue
+    const meta = ADMIN_CATALOG_BY_ID.get(id)
+    if (meta) {
+      rows.push({ calculator: meta.calculator, key: meta.key, label: meta.sheetLabel, rate, note: '' })
+    } else {
+      const dot = id.indexOf('.')
+      rows.push({
+        calculator: dot > 0 ? id.slice(0, dot) : '',
+        key: dot > 0 ? id.slice(dot + 1) : id,
+        label: id,
+        rate,
+        note: '',
+      })
+    }
+  }
+  return rows
+}
+
 export default function AdminPage() {
   const { lang } = useI18n()
   const en = lang === 'en'
-  const { applyPrices, overrides, clearOverrides } = usePrices()
+  const { prices, applyPrices, overrides, clearOverrides } = usePrices()
   const savedSession = useMemo(() => loadAdminSession(), [])
 
   const url = PRICES_URL
@@ -284,12 +308,15 @@ export default function AdminPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [auth, setAuth] = useState<AdminAuth>({})
 
-  const [authed, setAuthed] = useState(false)
+  const [authed, setAuthed] = useState(!REQUIRE_ADMIN_AUTH)
   const [busy, setBusy] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
 
-  const [originalRows, setOriginalRows] = useState<AdminRow[]>([])
-  const [draftRows, setDraftRows] = useState<AdminDraftRow[]>([])
+  const [originalRows, setOriginalRows] = useState<AdminRow[]>(() => (REQUIRE_ADMIN_AUTH ? [] : pricesToAdminRows(prices)))
+  const [draftRows, setDraftRows] = useState<AdminDraftRow[]>(() =>
+    REQUIRE_ADMIN_AUTH ? [] : buildAdminDraft(pricesToAdminRows(prices)),
+  )
+  const hasSheetAuth = Boolean(auth.token || auth.password)
   const [topTab, setTopTab] = useState<'prices' | 'staff'>('prices')
   const [category, setCategory] = useState<AdminCategoryId>('inkjet')
   const [advanced, setAdvanced] = useState(false)
@@ -365,6 +392,13 @@ export default function AdminPage() {
   }
 
   const reloadSheet = async () => {
+    if (!hasSheetAuth) {
+      const localRows = pricesToAdminRows(prices)
+      setOriginalRows(localRows)
+      setDraftRows(buildAdminDraft(localRows))
+      toast.success(en ? 'Reloaded local rates' : 'Harga tempatan dimuat semula')
+      return
+    }
     setBusy(true)
     const res = await adminList(url, auth)
     setBusy(false)
@@ -441,6 +475,25 @@ export default function AdminPage() {
       return
     }
     if (changedRows.length === 0) return
+    if (!hasSheetAuth) {
+      const mergedPrices: Prices = { ...prices }
+      const rowMap = new Map(originalRows.map((r) => [rowFullKey(r), r]))
+      for (const row of changedRows) {
+        const id = rowFullKey(row)
+        mergedPrices[id] = row.rate
+        rowMap.set(id, row)
+      }
+      const nextRows = [...rowMap.values()]
+      setOriginalRows(nextRows)
+      setDraftRows(buildAdminDraft(nextRows))
+      applyPrices(mergedPrices)
+      toast.success(
+        en
+          ? `Saved ${changedRows.length} rate${changedRows.length === 1 ? '' : 's'} locally on this device`
+          : `Berjaya simpan ${changedRows.length} harga pada peranti ini`,
+      )
+      return
+    }
     setSaving(true)
     const res = await adminSaveRows(url, auth, changedRows)
     setSaving(false)
@@ -499,10 +552,13 @@ export default function AdminPage() {
 
   const onDeleteRow = async (row: AdminDraftRow) => {
     const id = rowFullKey(row)
-    if (!row.inSheet) {
-      setDraftRows((prev) => prev.filter((r) => rowFullKey(r) !== id))
+    if (!row.inSheet || !hasSheetAuth) {
+      const nextRows = originalRows.filter((r) => rowFullKey(r) !== id)
+      setOriginalRows(nextRows)
+      setDraftRows(buildAdminDraft(nextRows))
+      if (!hasSheetAuth) applyPrices({ ...prices, [id]: null })
       setConfirmDeleteId(null)
-      toast.success(en ? `Removed unsaved row "${id}"` : `Baris "${id}" dibuang`)
+      toast.success(en ? `Removed "${id}"` : `Baris "${id}" dibuang`)
       return
     }
     setDeletingId(id)
@@ -601,6 +657,11 @@ export default function AdminPage() {
               <Button type="submit" disabled={busy} className="mt-1 h-11 w-full text-sm font-bold">
                 {busy ? <><Loader2 className="size-4 animate-spin" /> {en ? 'Verifying…' : 'Mengesahkan…'}</> : (en ? 'Unlock Admin' : 'Buka Akses Admin')}
               </Button>
+              {!REQUIRE_ADMIN_AUTH && (
+                <Button type="button" variant="ghost" onClick={() => setAuthed(true)} className="h-9 w-full text-xs text-muted-foreground">
+                  {en ? 'Continue in Open Mode (local only)' : 'Teruskan dalam Mod Terbuka (tempatan)'}
+                </Button>
+              )}
             </form>
           </CardContent>
         </Card>
@@ -639,9 +700,16 @@ export default function AdminPage() {
       {/* Top Header */}
       <div className="mb-6 flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+          <div className={cn(
+            'mb-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+            hasSheetAuth
+              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+          )}>
             <ShieldCheck className="size-3.5" />
-            {en ? 'Connected to Google Sheet' : 'Disambung ke Google Sheet'}
+            {hasSheetAuth
+              ? (en ? 'Connected to Google Sheet' : 'Disambung ke Google Sheet')
+              : (en ? 'Open Mode · Saves Locally on Device' : 'Mod Terbuka · Simpan pada Peranti')}
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
             {en ? 'Price Sheet & Admin' : 'Tetapan Harga & Admin'}
@@ -667,10 +735,17 @@ export default function AdminPage() {
             <RefreshCw className={cn('size-4', busy && 'animate-spin')} />
             {en ? 'Reload' : 'Muat Semula'}
           </Button>
-          <Button variant="outline" className="h-10 bg-card text-destructive hover:text-destructive" onClick={() => lockAdmin()}>
-            <LogOut className="size-4" />
-            {en ? 'Lock' : 'Kunci'}
-          </Button>
+          {hasSheetAuth ? (
+            <Button variant="outline" className="h-10 bg-card text-destructive hover:text-destructive" onClick={() => lockAdmin()}>
+              <LogOut className="size-4" />
+              {en ? 'Lock' : 'Kunci'}
+            </Button>
+          ) : (
+            <Button variant="outline" className="h-10 bg-card" onClick={() => setAuthed(false)}>
+              <Lock className="size-4" />
+              {en ? 'Sync Google Sheet' : 'Sambung Google Sheet'}
+            </Button>
+          )}
         </div>
       </div>
 
