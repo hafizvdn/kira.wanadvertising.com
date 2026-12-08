@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label'
 import { staffLogin } from '@/lib/prices'
 import { currentDevice, loadStaffName, STAFF_SESSION_DAYS, type StaffCred } from '@/lib/staff'
 
+const YEAR = new Date().getFullYear()
+
 /** Full-screen staff login shown before the calculators. The password is checked by the Google Apps Script. */
 export default function StaffLogin({ onSuccess, message }: { onSuccess: (cred: StaffCred, name: string, expires?: number) => void; message?: string | null }) {
   const [name, setName] = useState(loadStaffName)
@@ -31,19 +33,23 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (cred: S
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="bg-brand">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2.5 px-4">
-          <img src="/favicon.svg" alt="" className="size-8 rounded-lg" />
-          <div className="flex flex-col leading-none text-[#242424]">
-            <span className="text-lg font-extrabold tracking-tight">WAN ADVERTISING</span>
-            <span className="text-[10px] font-medium tracking-[0.25em] text-black/60">PRINT &amp; SIGNS</span>
+      <header className="border-b border-black/10 bg-brand text-brand-foreground dark:border-border dark:bg-card/90 dark:text-foreground dark:backdrop-blur-md">
+        <div className="mx-auto flex h-15 max-w-6xl items-center justify-center gap-2.5 px-4">
+          <img
+            src="/favicon.svg"
+            alt=""
+            className="size-8 shrink-0 rounded-lg ring-1 ring-black/15 dark:ring-white/10"
+          />
+          <div className="flex flex-col leading-none">
+            <span className="text-base font-extrabold tracking-tight sm:text-lg dark:text-brand">WAN ADVERTISING</span>
+            <span className="mt-0.5 text-[10px] font-medium tracking-[0.24em] text-black/60 dark:text-muted-foreground">PRINT &amp; SIGNS</span>
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-md flex-1 px-4 pt-10 pb-16 sm:pt-16">
-        <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-sm ring-0">
-          <CardHeader className="border-b border-border/60 px-6 py-5 text-center">
-            <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-cream text-cream-foreground ring-1 ring-brand/40 dark:ring-brand/25">
+      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
+        <Card className="w-full max-w-md gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-sm ring-0">
+          <CardHeader className="flex flex-col items-center gap-0 border-b border-border/60 px-6 py-6 text-center [.border-b]:pb-6">
+            <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-cream text-cream-foreground ring-1 ring-brand/40 dark:ring-brand/25">
               <ShieldCheck className="size-6" />
             </div>
             <CardTitle className="text-xl font-extrabold tracking-tight">Staff Login</CardTitle>
@@ -54,26 +60,26 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (cred: S
               <div className="grid gap-1.5">
                 <Label htmlFor="staff-name" className="text-[13px] font-medium text-muted-foreground">Your name</Label>
                 <div className="relative">
-                  <UserRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <UserRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="staff-name" autoComplete="name" autoCapitalize="words" maxLength={40} autoFocus={!name}
                     value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ali"
-                    className="h-11 bg-card pl-9 text-base dark:bg-input/30"
+                    className="h-11 bg-card pr-3.5 pl-10 text-base dark:bg-input/30"
                   />
                 </div>
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="staff-pw" className="text-[13px] font-medium text-muted-foreground">Staff password</Label>
                 <div className="relative">
-                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="staff-pw" type={show ? 'text' : 'password'} autoComplete="current-password" autoFocus={!!name}
                     value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password"
-                    className="h-11 bg-card pr-11 pl-9 text-base dark:bg-input/30"
+                    className="h-11 bg-card pr-10 pl-10 text-base dark:bg-input/30"
                   />
                   <button
                     type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-1 flex w-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                    className="absolute inset-y-0 right-1 flex w-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                   >
                     {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -85,7 +91,7 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (cred: S
                   <span>{error}</span>
                 </div>
               )}
-              <Button type="submit" disabled={busy} className="h-11 w-full text-sm font-bold">
+              <Button type="submit" disabled={busy} className="mt-1 h-11 w-full text-sm font-bold">
                 {busy ? <><Loader2 className="size-4 animate-spin" /> Checking…</> : 'Enter'}
               </Button>
               <p className="text-center text-xs text-muted-foreground">You'll stay logged in on this device for {STAFF_SESSION_DAYS} days.</p>
@@ -93,6 +99,9 @@ export default function StaffLogin({ onSuccess, message }: { onSuccess: (cred: S
           </CardContent>
         </Card>
       </main>
+      <footer className="py-4 text-center text-xs text-muted-foreground">
+        WAN ADVERTISING © {YEAR} · Price Calculator
+      </footer>
     </div>
   )
 }

@@ -529,10 +529,10 @@ export default function AdminPage() {
 
   if (!authed) {
     return (
-      <main className="mx-auto max-w-md px-4 pt-10 pb-16 sm:pt-16">
-        <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-sm ring-0">
-          <CardHeader className="border-b border-border/60 px-6 py-5 text-center">
-            <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-cream text-cream-foreground ring-1 ring-brand/40 dark:ring-brand/25">
+      <main className="flex min-h-[calc(100dvh-13rem)] items-center justify-center px-4 py-8 sm:py-12">
+        <Card className="w-full max-w-md gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-sm ring-0">
+          <CardHeader className="flex flex-col items-center gap-0 border-b border-border/60 px-6 py-6 text-center [.border-b]:pb-6">
+            <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-cream text-cream-foreground ring-1 ring-brand/40 dark:ring-brand/25">
               <Lock className="size-6" />
             </div>
             <CardTitle className="text-xl font-extrabold tracking-tight">
@@ -550,7 +550,7 @@ export default function AdminPage() {
                   {en ? 'Admin Password' : 'Kata Laluan Admin'}
                 </Label>
                 <div className="relative">
-                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="admin-pw"
                     type={showPassword ? 'text' : 'password'}
@@ -558,14 +558,14 @@ export default function AdminPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={en ? 'Enter password' : 'Masukkan kata laluan'}
-                    className="h-11 bg-card pr-11 pl-9 text-base dark:bg-input/30"
+                    className="h-11 bg-card pr-10 pl-10 text-base dark:bg-input/30"
                     autoFocus
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-1 flex w-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                    className="absolute inset-y-0 right-1 flex w-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -579,7 +579,7 @@ export default function AdminPage() {
                 </div>
               )}
 
-              <Button type="submit" disabled={busy} className="h-11 w-full text-sm font-bold">
+              <Button type="submit" disabled={busy} className="mt-1 h-11 w-full text-sm font-bold">
                 {busy ? <><Loader2 className="size-4 animate-spin" /> {en ? 'Verifying…' : 'Mengesahkan…'}</> : (en ? 'Unlock Admin' : 'Buka Akses Admin')}
               </Button>
             </form>
