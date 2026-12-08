@@ -6,6 +6,23 @@ export interface QuotePdfMeta {
   date: Date
   validityDays: number
   lang: Lang
+  /** PNG data URL of the logo (white + yellow), drawn on a black tile like wanadvertising.com. */
+  logo?: string | null
+}
+
+/** The website logo as a data URL for the PDF; null if it can't be loaded (the PDF is still made). */
+export async function loadLogo(url = '/wan-logo.png'): Promise<string | null> {
+  try {
+    const blob = await (await fetch(url)).blob()
+    return await new Promise((res) => {
+      const r = new FileReader()
+      r.onload = () => res(String(r.result))
+      r.onerror = () => res(null)
+      r.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
 }
 
 const BRAND: [number, number, number] = [255, 204, 8]
@@ -25,12 +42,18 @@ export async function buildQuotePdf(line: QuoteLine, meta: QuotePdfMeta): Promis
   const W = R - L
   const ink = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2])
 
-  // Header: brand label + company details (left), QUOTATION / no / date (right)
+  // Header: logo tile + brand label + company details (left), QUOTATION / no / date (right)
+  let bx = L
+  if (meta.logo) {
+    doc.setFillColor(0, 0, 0).roundedRect(L, 12, 14, 14, 2.5, 2.5, 'F')
+    doc.addImage(meta.logo, 'PNG', L + 2, 12 + (14 - 10 * 253 / 400) / 2, 10, 10 * 253 / 400)
+    bx = L + 17
+  }
   doc.setFont('helvetica', 'bold').setFontSize(16)
   const brandW = doc.getTextWidth(COMPANY.name) + 6
-  doc.setFillColor(...BRAND).roundedRect(L, 14, brandW, 10, 2, 2, 'F')
+  doc.setFillColor(...BRAND).roundedRect(bx, 14, brandW, 10, 2, 2, 'F')
   ink(INK)
-  doc.text(COMPANY.name, L + 3, 21)
+  doc.text(COMPANY.name, bx + 3, 21)
 
   doc.setFont('helvetica', 'bold').setFontSize(18)
   doc.text(t.quoteHeading, R, 20, { align: 'right' })

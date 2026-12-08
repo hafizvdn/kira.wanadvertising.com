@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildQuotePdf, quotePdfName } from '@/lib/quote-pdf'
 
@@ -16,5 +17,16 @@ describe('quotation PDF', () => {
   })
   it('names the file after the quote number', () => {
     expect(quotePdfName('Q-1')).toBe('WAN-Quotation-Q-1.pdf')
+  })
+})
+
+describe('quotation PDF logo', () => {
+  it('embeds the logo image when given', async () => {
+    const png = 'data:image/png;base64,' + readFileSync('public/wan-logo.png').toString('base64')
+    const meta = { no: 'Q-1', date: new Date(), validityDays: 14, lang: 'en' as const }
+    const withLogo = Buffer.from(await (await buildQuotePdf(line, { ...meta, logo: png })).arrayBuffer()).toString('latin1')
+    const without = Buffer.from(await (await buildQuotePdf(line, meta)).arrayBuffer()).toString('latin1')
+    expect(withLogo).toContain('/Subtype /Image')
+    expect(without).not.toContain('/Subtype /Image')
   })
 })

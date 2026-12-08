@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { useI18n } from '@/lib/i18n-context'
 import { usePrice } from '@/lib/price-context'
 import { COMPANY, loadQuote, quoteNumber, quoteText, whatsappUrl } from '@/lib/quote'
-import { buildQuotePdf, quotePdfName } from '@/lib/quote-pdf'
+import { buildQuotePdf, loadLogo, quotePdfName } from '@/lib/quote-pdf'
 import { money } from '@/lib/units'
 
 export default function QuotePage() {
@@ -25,7 +25,7 @@ export default function QuotePage() {
     )
   }
 
-  const makePdf = async () => new File([await buildQuotePdf(line, { no, date: now, validityDays: validity, lang })], quotePdfName(no), { type: 'application/pdf' })
+  const makePdf = async () => new File([await buildQuotePdf(line, { no, date: now, validityDays: validity, lang, logo: await loadLogo() })], quotePdfName(no), { type: 'application/pdf' })
   const download = (file: File) => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(file)
@@ -72,7 +72,12 @@ export default function QuotePage() {
       <article className="rounded-2xl border border-border/80 bg-card p-6 text-card-foreground shadow-sm sm:p-10 print:rounded-none print:border-0 print:bg-white print:p-0 print:text-[#242424] print:shadow-none">
         <header className="flex flex-col gap-4 border-b-4 border-brand pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="inline-block rounded-md bg-brand px-2 py-1 text-xl font-extrabold tracking-tight text-brand-foreground">{COMPANY.name}</div>
+            <div className="flex items-center gap-3">
+              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-black print:[print-color-adjust:exact]">
+                <img src="/wan-logo.png" alt="" className="w-10" />
+              </span>
+              <div className="inline-block rounded-md bg-brand px-2 py-1 text-xl font-extrabold tracking-tight text-brand-foreground">{COMPANY.name}</div>
+            </div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{COMPANY.address}<br />{COMPANY.phone} · {COMPANY.email} · {COMPANY.web}<br />{COMPANY.ssm}</p>
           </div>
           <div className="sm:text-right">
