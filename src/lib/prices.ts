@@ -1,10 +1,12 @@
 import type { StaffCred } from './staff'
 import defaults from './defaults.json'
+import { asObject, localEntry } from './local-store'
 
 export type Prices = Record<string, number | null>
 
 const CACHE_KEY = 'wan-prices-v1'
 const OVERRIDE_KEY = 'wan-rate-overrides-v1'
+const cacheEntry = localEntry<{ prices: Prices; updatedAt: number | null } | null>(CACHE_KEY, { fallback: () => null })
 /** WAN price sheet (Google Apps Script web app). VITE_PRICES_URL overrides it, e.g. for testing another sheet. */
 export const DEFAULT_PRICES_URL =
   'https://script.google.com/macros/s/AKfycbyRPP3ULbA0XKmVLMySsMKAHoIGot-NVAZRdkcd1W_7sYjliUWMSVq8zXd8178vJNoz6Q/exec'
@@ -84,21 +86,19 @@ export function parsePrices(body: string): Prices {
 }
 
 export function loadCached(): PriceState {
-  try {
-    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')
-    if (c?.prices) return { prices: { ...DEFAULT_PRICES, ...c.prices }, source: 'cache', updatedAt: c.updatedAt }
-  } catch { /* ignore */ }
+  const c = cacheEntry.get()
+  if (c?.prices) return { prices: { ...DEFAULT_PRICES, ...c.prices }, source: 'cache', updatedAt: c.updatedAt }
   return { prices: DEFAULT_PRICES, source: 'defaults', updatedAt: null }
 }
 
 export function cachePrices(prices: Prices, updatedAt = Date.now()): PriceState {
   const merged = { ...DEFAULT_PRICES, ...prices }
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ prices: merged, updatedAt })) } catch { /* ignore */ }
+  cacheEntry.set({ prices: merged, updatedAt })
   return { prices: merged, source: 'sheet', updatedAt }
 }
 
 export function clearCachedPrices() {
-  try { localStorage.removeItem(CACHE_KEY) } catch { /* ignore */ }
+  cacheEntry.clear()
 }
 
 export interface StaffInfo {
@@ -170,9 +170,8 @@ export async function staffLogin(url = PRICES_URL, password: string, info: Staff
 export const priceKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
 /** Staff overrides remembered per device (like v1.4 board rates). */
-export function loadOverrides(): Record<string, string> {
-  try { return JSON.parse(localStorage.getItem(OVERRIDE_KEY) ?? '{}') } catch { return {} }
-}
+const overrideEntry = localEntry<Record<string, string>>(OVERRIDE_KEY, { fallback: () => ({}), parse: asObject })
+export const loadOverrides = (): Record<string, string> => overrideEntry.get()
 export function saveOverrides(o: Record<string, string>) {
-  try { localStorage.setItem(OVERRIDE_KEY, JSON.stringify(o)) } catch { /* ignore */ }
+  overrideEntry.set(o)
 }

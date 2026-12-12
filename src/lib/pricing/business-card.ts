@@ -5,6 +5,7 @@
  * selection keys, and browser-saved manual overrides ("wan-business-card-v1").
  */
 
+import { asObject, localEntry } from '../local-store'
 import type { Prices } from '../prices'
 
 export const BC_STORAGE_KEY = 'wan-business-card-v1'
@@ -217,23 +218,11 @@ export interface BcSavedPrice {
 
 export type BcSavedPriceMap = Record<string, BcSavedPrice>
 
-export function loadBcSavedPrices(): BcSavedPriceMap {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BC_STORAGE_KEY) || '{}')
-    return parsed && typeof parsed === 'object' ? (parsed as BcSavedPriceMap) : {}
-  } catch {
-    return {}
-  }
-}
+const bcSavedEntry = localEntry<BcSavedPriceMap>(BC_STORAGE_KEY, { fallback: () => ({}), parse: asObject })
 
-export function saveBcSavedPrices(map: BcSavedPriceMap): boolean {
-  try {
-    localStorage.setItem(BC_STORAGE_KEY, JSON.stringify(map))
-    return true
-  } catch {
-    return false
-  }
-}
+export const loadBcSavedPrices = (): BcSavedPriceMap => bcSavedEntry.get()
+
+export const saveBcSavedPrices = (map: BcSavedPriceMap): boolean => bcSavedEntry.set(map)
 
 // --- Supplier WM cost tables & legacy v74 fallback tables (all values in integer sen, RM × 100) ---
 type QtyMap = Record<string, number>
@@ -805,36 +794,33 @@ export function defaultBcState(): BcSpecState {
 
 export function loadBcDraftState(): BcSpecState {
   const def = defaultBcState()
-  try {
-    const raw = localStorage.getItem(BC_DRAFT_STORAGE_KEY)
-    if (!raw) return def
-    const parsed = JSON.parse(raw) as Partial<BcSpecState>
-    if (!parsed || typeof parsed !== 'object') return def
-    const cat = parsed.category && BC_CATEGORIES.includes(parsed.category) && !isLockedBcCategory(parsed.category)
-      ? parsed.category
-      : 'Standard Card'
-    return {
-      ...def,
-      ...parsed,
-      category: cat,
-      cornerPattern: normalizeCornerCode(parsed.cornerPattern),
-      legacyDetail: normalizeCornerCode(parsed.legacyDetail),
-    }
-  } catch {
-    return def
-  }
+  return localEntry(BC_DRAFT_STORAGE_KEY, {
+    fallback: () => def,
+    parse: (raw) => {
+      const parsed = asObject<Partial<BcSpecState>>(raw)
+      if (!parsed) return undefined
+      const cat = parsed.category && BC_CATEGORIES.includes(parsed.category) && !isLockedBcCategory(parsed.category)
+        ? parsed.category
+        : 'Standard Card'
+      return {
+        ...def,
+        ...parsed,
+        category: cat,
+        cornerPattern: normalizeCornerCode(parsed.cornerPattern),
+        legacyDetail: normalizeCornerCode(parsed.legacyDetail),
+      }
+    },
+  }).get()
 }
 
+const bcDraftEntry = localEntry<BcSpecState | null>(BC_DRAFT_STORAGE_KEY, { fallback: () => null })
+
 export function saveBcDraftState(state: BcSpecState): void {
-  try {
-    localStorage.setItem(BC_DRAFT_STORAGE_KEY, JSON.stringify(state))
-  } catch { /* ignore */ }
+  bcDraftEntry.set(state)
 }
 
 export function clearBcDraftState(): void {
-  try {
-    localStorage.removeItem(BC_DRAFT_STORAGE_KEY)
-  } catch { /* ignore */ }
+  bcDraftEntry.clear()
 }
 
 export interface BcDerived {

@@ -7,6 +7,7 @@
  * payment deposit notice, lead time extraction, and minimum-order board geometry.
  */
 
+import { asObject, localEntry } from '../local-store'
 import type { Prices } from '../prices'
 import {
   billedRollWidthIn, calcSheetCapacity, calcStickerRatePerSqft, classifyStickerMode, computePanelSplit,
@@ -802,54 +803,34 @@ export function defaultInkjetState(category: InkjetCategoryName): InkjetSpecStat
 
 export function loadInkjetDraft(category: InkjetCategoryName): InkjetSpecState {
   const def = defaultInkjetState(category)
-  try {
-    const raw = localStorage.getItem(`${INKJET_DRAFT_KEY}:${category}`)
-    if (!raw) return def
-    const parsed = JSON.parse(raw) as Partial<InkjetSpecState>
-    if (!parsed || typeof parsed !== 'object') return def
-    return { ...def, ...parsed, category }
-  } catch {
-    return def
-  }
+  return localEntry(`${INKJET_DRAFT_KEY}:${category}`, {
+    fallback: () => def,
+    parse: (raw) => { const p = asObject<Partial<InkjetSpecState>>(raw); return p && { ...def, ...p, category } },
+  }).get()
 }
 
+const draftEntry = (category: InkjetCategoryName) =>
+  localEntry<InkjetSpecState | null>(`${INKJET_DRAFT_KEY}:${category}`, { fallback: () => null })
+
 export function saveInkjetDraft(state: InkjetSpecState): void {
-  try {
-    localStorage.setItem(`${INKJET_DRAFT_KEY}:${state.category}`, JSON.stringify(state))
-  } catch { /* ignore */ }
+  draftEntry(state.category).set(state)
 }
 
 export function clearInkjetDraft(category: InkjetCategoryName): void {
-  try {
-    localStorage.removeItem(`${INKJET_DRAFT_KEY}:${category}`)
-  } catch { /* ignore */ }
+  draftEntry(category).clear()
 }
 
-export function loadInkjetSavedPrice(key: string): number | null {
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw == null) return null
-    const parsed = Number(JSON.parse(raw))
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
-  } catch {
-    return null
-  }
-}
+const savedPriceEntry = (key: string) =>
+  localEntry<number | null>(key, {
+    fallback: () => null,
+    parse: (raw) => { const n = Number(raw); return Number.isFinite(n) && n >= 0 ? n : undefined },
+  })
 
-export function saveInkjetSavedPrice(key: string, value: number): boolean {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-    return true
-  } catch {
-    return false
-  }
-}
+export const loadInkjetSavedPrice = (key: string): number | null => savedPriceEntry(key).get()
 
-export function deleteInkjetSavedPrice(key: string): void {
-  try {
-    localStorage.removeItem(key)
-  } catch { /* ignore */ }
-}
+export const saveInkjetSavedPrice = (key: string, value: number): boolean => savedPriceEntry(key).set(value)
+
+export const deleteInkjetSavedPrice = (key: string): void => savedPriceEntry(key).clear()
 
 // --- Derived calculation output ---
 
