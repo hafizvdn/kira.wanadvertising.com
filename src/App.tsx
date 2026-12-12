@@ -74,7 +74,7 @@ export default function App() {
           </Suspense>
         </div>
         <footer className="no-print border-t border-border/60 py-5 pb-28 text-center text-xs text-muted-foreground lg:pb-6">
-          <span>WAN ADVERTISING © {new Date().getFullYear()} · {t.footerTag} · </span>
+          <span>WAN ADVERTISING © {new Date().getFullYear()} · {t.footerTag} · {__APP_VERSION__} · </span>
           <a href="#/admin" className="underline-offset-4 hover:text-foreground hover:underline">{t.adminLink}</a>
           {cred && (
             <>
