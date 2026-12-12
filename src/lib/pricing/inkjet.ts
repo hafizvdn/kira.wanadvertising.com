@@ -1,11 +1,23 @@
 /**
- * Pure WAN ADVERTISING Inkjet Printing Calculator engine.
- * Faithful port of wan-inkjet-calculator.html pricing tables, category rules,
- * finishing charges, Retail/Agent tiers, LO/PO +15% surcharge, Retail rounding
- * discount (< RM0.50 on Bunting & Poster), 10-step gating, and safe-zone geometry.
+ * Pure WAN ADVERTISING Inkjet Printing Calculator engine (v2).
+ * Faithful port of wan-inkjet-calculator (1).html + README1212.md covering all
+ * 9 live categories (Bunting, Banner, Backdrop, Billboard, Zigzag Banner,
+ * Poster, Sticker 6-type suite, Fabric, Magnetic Sheet), Poster ready sizes &
+ * Canvas rounding, Installation add-on, universal 10-sen floor rounding,
+ * payment deposit notice, lead time extraction, and minimum-order board geometry.
  */
 
 import type { Prices } from '../prices'
+import {
+  billedRollWidthIn, calcSheetCapacity, calcStickerRatePerSqft, classifyStickerMode, computePanelSplit,
+  DEFAULT_STICKER_MARKUPS, formatStdSheet, getAvailableStdSheets, getStickerFinishings, getStickerMaterialNote,
+  getStickerMaterials, getStickerPrintTypes, getStickerSubDesc, getStickerSubFieldMeta, INKJET_LABEL_SHEETS,
+  NOTE_DIGITAL_UV, NOTE_INKJET_LABEL, pickBestStandardSheet, roundStickerDimIn,
+  type MkLaminate, type PanelSplit, type SheetCapacity, type StickerMarkupConfig, type StickerMode,
+  type StickerSubFieldMeta, type StickerTypeName,
+} from './inkjet-sticker'
+
+export * from './inkjet-sticker'
 
 export type InkjetCategoryName =
   | 'Bunting'
@@ -15,9 +27,8 @@ export type InkjetCategoryName =
   | 'Zigzag Banner'
   | 'Poster'
   | 'Sticker'
-  | 'Signboard Printing Material'
-  | 'Lightbox Printing Material'
   | 'Fabric'
+  | 'Magnetic Sheet'
 
 export type InkjetCategorySlug =
   | 'bunting'
@@ -27,14 +38,14 @@ export type InkjetCategorySlug =
   | 'zigzag_banner'
   | 'poster'
   | 'sticker'
-  | 'signboard_material'
-  | 'lightbox_material'
   | 'fabric'
+  | 'magnetic_sheet'
 
 export type InkjetCustomerType = 'Retail' | 'Agent'
 export type InkjetPaymentTerm = 'cash' | 'lo'
 export type InkjetOrientation = '' | 'Landscape' | 'Portrait'
-export type InkjetDesignCode = '' | 'No' | 'W1' | 'W4' | 'WS' | 'WL' | 'FD' | 'CU'
+export type InkjetDesignCode = '' | 'No' | 'W1' | 'W4' | 'WS' | 'WL' | 'FD' | 'DX' | 'CU'
+export type PosterReadySizeCode = '' | 'A4' | 'A3' | 'A2' | 'A1' | 'A0'
 
 export interface InkjetCategoryDef {
   slug: InkjetCategorySlug
@@ -120,62 +131,49 @@ export const INKJET_CATEGORIES: readonly InkjetCategoryDef[] = [
     accentHex: '#6366f1',
     fromRate: { en: 'From RM 4.50 / sqft', ms: 'Dari RM 4.50 / kps' },
     desc: {
-      en: 'High-res UV & Epson print on Synthetic Paper or Canvas',
-      ms: 'Cetakan UV & Epson resolusi tinggi pada Kertas Sintetik / Kanvas',
+      en: 'High-res UV & Epson print on Synthetic Paper or Canvas with A4–A0 ready sizes',
+      ms: 'Cetakan UV & Epson pada Kertas Sintetik / Kanvas dengan saiz sedia A4–A0',
     },
-    tags: ['UV 1200 / Epson 1440', 'Synthetic · Canvas'],
+    tags: ['A4–A0 Ready Sizes', 'Synthetic · Canvas'],
     defaultOrientation: 'Landscape',
   },
   {
     slug: 'sticker',
     name: 'Sticker',
-    live: false,
-    accentHex: '#64748b',
-    fromRate: { en: 'Coming soon', ms: 'Akan datang' },
+    live: true,
+    accentHex: '#d97706',
+    fromRate: { en: '6 sticker types', ms: '6 jenis stiker' },
     desc: {
-      en: 'Large-format inkjet vinyl, clear & reflective sticker',
-      ms: 'Stiker vinyl, lutsinar & reflektif cetakan inkjet',
+      en: 'Label, Wall, Window (OWV/Clear/Frosted), Floor, Vehicle & Roadtax',
+      ms: 'Label, Dinding, Cermin (OWV/Clear/Frosted), Lantai, Kenderaan & Roadtax',
     },
-    tags: ['Pricing pending'],
-    defaultOrientation: 'Landscape',
-  },
-  {
-    slug: 'signboard_material',
-    name: 'Signboard Printing Material',
-    live: false,
-    accentHex: '#64748b',
-    fromRate: { en: 'Coming soon', ms: 'Akan datang' },
-    desc: {
-      en: 'Vinyl sticker & tarpaulin skins for signboard mounting',
-      ms: 'Bahan cetakan vinyl & tarpaulin untuk papan tanda',
-    },
-    tags: ['Pricing pending'],
-    defaultOrientation: 'Landscape',
-  },
-  {
-    slug: 'lightbox_material',
-    name: 'Lightbox Printing Material',
-    live: false,
-    accentHex: '#64748b',
-    fromRate: { en: 'Coming soon', ms: 'Akan datang' },
-    desc: {
-      en: 'Backlit film & translite prints for illuminated displays',
-      ms: 'Filem backlit & translite untuk kotak lampu',
-    },
-    tags: ['Pricing pending'],
+    tags: ['Sheet & Roll', 'Plot Cut · Panels'],
     defaultOrientation: 'Landscape',
   },
   {
     slug: 'fabric',
     name: 'Fabric',
-    live: false,
-    accentHex: '#64748b',
-    fromRate: { en: 'Coming soon', ms: 'Akan datang' },
+    live: true,
+    accentHex: '#7c3aed',
+    fromRate: { en: 'From RM 7.00 / sqft', ms: 'Dari RM 7.00 / kps' },
     desc: {
-      en: 'Satin, polyester & textile printing with SEG or hemming',
-      ms: 'Cetakan kain satin, poliester & tekstil dengan SEG / kelim',
+      en: 'Pongee, Polymesh & Trafela flags with stitching, left pocket & 2 tails',
+      ms: 'Bendera Pongee, Polymesh & Trafela dengan jahitan, poket kiri & 2 tali',
     },
-    tags: ['Pricing pending'],
+    tags: ['Pongee · Polymesh', 'Pocket + 2 Tails'],
+    defaultOrientation: 'Landscape',
+  },
+  {
+    slug: 'magnetic_sheet',
+    name: 'Magnetic Sheet',
+    live: true,
+    accentHex: '#475569',
+    fromRate: { en: 'From RM 4.60 / sqft', ms: 'Dari RM 4.60 / kps' },
+    desc: {
+      en: '0.8mm magnetic sheet — plain magnet or with UV 1200 Dpi white sticker',
+      ms: 'Kepingan magnet 0.8mm — kosong atau dengan stiker putih UV 1200 Dpi',
+    },
+    tags: ['0.8mm · 48″ Roll', 'Magnet Only / UV'],
     defaultOrientation: 'Landscape',
   },
 ] as const
@@ -205,6 +203,14 @@ export const INKJET_UNITS: readonly InkjetUnitOption[] = [
   { value: '0.03937007874', label: 'MM', abbr: 'mm', inchesPerUnit: 0.03937007874 },
 ]
 
+export const POSTER_READY_SIZES: readonly { code: Exclude<PosterReadySizeCode, ''>; wMm: number; hMm: number }[] = [
+  { code: 'A4', wMm: 210, hMm: 297 },
+  { code: 'A3', wMm: 297, hMm: 420 },
+  { code: 'A2', wMm: 420, hMm: 594 },
+  { code: 'A1', wMm: 594, hMm: 841 },
+  { code: 'A0', wMm: 841, hMm: 1189 },
+]
+
 export const INKJET_MIN_IN = 12
 export const INKJET_WS_LABEL = 'Top & Bottom 3in White Space'
 export const INKJET_FOLD_LABEL = 'All Round 1in Fold'
@@ -212,12 +218,15 @@ export const INKJET_CUSTOM_EYE_STRING = 'Custom Eyelet with String'
 export const INKJET_CUSTOM_EYE_ONLY = 'Custom Eyelet Only'
 
 export const PRINT_TYPE_NOTES: Record<string, string> = {
+  'UV Ink with Varnish 1200 dpi': 'Colour lasts around 24 months. For indoor and outdoor use.',
+  'Eco Solvent Ink 1440 Dpi': 'Colour lasts around 8 months. For indoor and outdoor use.',
   'Solvent Ink 720 Dpi': 'Colour lasts around 3 months. For outdoor use.',
   'Solvent Ink 1200 Dpi': 'Colour lasts around 6 months. For outdoor use.',
   'UV Ink 1200 Dpi': 'Colour lasts around 24 months. For indoor and outdoor use.',
   'Epson Ink 1440 Dpi': 'Colour lasts around 24 months. For indoor and outdoor use.',
 }
 
+// Per user confirmation (/grill-me Q2): keep Solvent Ink 1200 Dpi available on Bunting & Banner too.
 const ALL_PRINT_TYPES = [
   'Solvent Ink 720 Dpi',
   'UV Ink 1200 Dpi',
@@ -228,6 +237,7 @@ const ALL_PRINT_TYPES = [
 const BD_PRINT_TYPES = ['UV Ink 1200 Dpi', 'Solvent Ink 720 Dpi', 'Solvent Ink 1200 Dpi'] as const
 const BANNER_PRINT_TYPES = ['Solvent Ink 720 Dpi', 'UV Ink 1200 Dpi', 'Solvent Ink 1200 Dpi'] as const
 const POSTER_PRINT_TYPES = ['UV Ink 1200 Dpi', 'Epson Ink 1440 Dpi'] as const
+const MAGNETIC_PRINT_TYPES = ['No Print (Magnet Only)', 'UV Ink 1200 Dpi'] as const
 
 const BANNER_MATERIALS = [
   'Tarpaulin 340gsm',
@@ -236,6 +246,16 @@ const BANNER_MATERIALS = [
   'Tarpaulin 510gsm',
   'Tarpaulin Black Back 440gsm',
   'Mesh Vinyl 380gsm',
+] as const
+
+const FABRIC_MATERIALS = ['Pongee', 'Polymesh', 'Trafela'] as const
+const FABRIC_FINISHING_LIST = [
+  'Cut To Size',
+  'All Round Stitching',
+  '1in Pocket Left',
+  '2in Pocket Left',
+  '1in Pocket Left + 2 Tails',
+  '2in Pocket Left + 2 Tails',
 ] as const
 
 const BUNTING_FINISHING_LIST = [
@@ -343,6 +363,19 @@ export const INKJET_DEFAULT_RATES = {
   'inkjet.design.ws': 10,
   'inkjet.design.wl': 15,
   'inkjet.design.fd': 25,
+  'inkjet.design.dx': 5,
+  // New v2 high-level Admin levers (Fabric, Magnetic Sheet & Sticker markups)
+  'inkjet.fabric.cut': 7.0,
+  'inkjet.fabric.sewn': 7.5,
+  'inkjet.magnetic.cost': 2.1,
+  'inkjet.magnetic.retail_mult': 2.2,
+  'inkjet.magnetic.agent_mult': 1.9,
+  'inkjet.sticker.mk_retail_mult': DEFAULT_STICKER_MARKUPS.mkRetail,
+  'inkjet.sticker.mk_agent_mult': DEFAULT_STICKER_MARKUPS.mkAgent,
+  'inkjet.sticker.uv_retail_mult': DEFAULT_STICKER_MARKUPS.uvRetail,
+  'inkjet.sticker.uv_agent_mult': DEFAULT_STICKER_MARKUPS.uvAgent,
+  'inkjet.sticker.sheet_retail_mult': DEFAULT_STICKER_MARKUPS.sheetRetail,
+  'inkjet.sticker.sheet_agent_mult': DEFAULT_STICKER_MARKUPS.sheetAgent,
 } as const
 
 export type InkjetRateKey = keyof typeof INKJET_DEFAULT_RATES
@@ -365,6 +398,12 @@ export interface InkjetPricingConfig {
   tripodRetailBulk: number
   tripodAgent: number
   design: Record<Exclude<InkjetDesignCode, ''>, number>
+  fabricCut: number
+  fabricSewn: number
+  magneticCost: number
+  magneticRetailMult: number
+  magneticAgentMult: number
+  stickerMarkups: StickerMarkupConfig
 }
 
 function sheetNum(prices: Prices | undefined, key: InkjetRateKey): number {
@@ -417,7 +456,21 @@ export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {
       WS: sheetNum(prices, 'inkjet.design.ws'),
       WL: sheetNum(prices, 'inkjet.design.wl'),
       FD: sheetNum(prices, 'inkjet.design.fd'),
+      DX: sheetNum(prices, 'inkjet.design.dx'),
       CU: 0,
+    },
+    fabricCut: sheetNum(prices, 'inkjet.fabric.cut'),
+    fabricSewn: sheetNum(prices, 'inkjet.fabric.sewn'),
+    magneticCost: sheetNum(prices, 'inkjet.magnetic.cost'),
+    magneticRetailMult: sheetNum(prices, 'inkjet.magnetic.retail_mult'),
+    magneticAgentMult: sheetNum(prices, 'inkjet.magnetic.agent_mult'),
+    stickerMarkups: {
+      mkRetail: sheetNum(prices, 'inkjet.sticker.mk_retail_mult'),
+      mkAgent: sheetNum(prices, 'inkjet.sticker.mk_agent_mult'),
+      uvRetail: sheetNum(prices, 'inkjet.sticker.uv_retail_mult'),
+      uvAgent: sheetNum(prices, 'inkjet.sticker.uv_agent_mult'),
+      sheetRetail: sheetNum(prices, 'inkjet.sticker.sheet_retail_mult'),
+      sheetAgent: sheetNum(prices, 'inkjet.sticker.sheet_agent_mult'),
     },
   }
 }
@@ -435,6 +488,7 @@ export const DESIGN_TIERS: readonly {
   { code: 'WS', chip: 'RM 10', fee: 10, label: 'Wording, shaping, resizing, 4C (CMYK)', note: 'Wording, shaping, resizing to fit the print size and 4C (CMYK).' },
   { code: 'WL', chip: 'RM 15', fee: 15, label: 'Wording, shaping, logo inserted, resizing, 4C (CMYK)', note: 'Wording, shaping, logo inserted, resizing to fit the print size and 4C (CMYK). The designer might charge more: choose Custom to enter a custom price.' },
   { code: 'FD', chip: 'RM 25', fee: 25, label: 'Full design', note: 'Full design: layout from scratch, more than one logo or image, product photo editing, or many elements. The designer might charge more: choose Custom to enter a custom price.' },
+  { code: 'DX', chip: 'RM 5', fee: 5, label: 'Adding die cut files and process', note: 'Adding die cut files and process. RM 5.00.' },
   { code: 'CU', chip: 'Custom', fee: 0, label: 'Custom design project', note: 'Custom design project from scratch, quoted by the designer. Enter the agreed price below and a short brief.' },
 ]
 
@@ -473,7 +527,7 @@ export function inkjetRateOf(
   return Math.max(0, +(retail - disc).toFixed(2))
 }
 
-// --- Category / Finishing predicates matching wan-inkjet-calculator.html ---
+// --- Category / Finishing predicates matching wan-inkjet-calculator (1).html ---
 export const isBackdropOrBillboard = (c: string) => c === 'Backdrop' || c === 'Billboard'
 export const isZigzag = (c: string) => c === 'Zigzag Banner'
 export const isBannerFamily = (c: string) => c === 'Banner' || isBackdropOrBillboard(c) || isZigzag(c)
@@ -511,7 +565,10 @@ export function pickPipeLength(widthFt: number): number | null {
   return PIPE_LENGTHS.find((x) => x >= widthFt - 1e-9) ?? null
 }
 
-export function getPrintTypeOptions(category: InkjetCategoryName | ''): readonly string[] {
+export function getPrintTypeOptions(category: InkjetCategoryName | '', stickerMode?: StickerMode): readonly string[] {
+  if (category === 'Magnetic Sheet') return MAGNETIC_PRINT_TYPES
+  if (category === 'Fabric') return []
+  if (category === 'Sticker' && stickerMode) return getStickerPrintTypes(stickerMode)
   if (category === 'Poster') return POSTER_PRINT_TYPES
   if (isBackdropOrBillboard(category) || isZigzag(category)) return BD_PRINT_TYPES
   if (category === 'Banner') return BANNER_PRINT_TYPES
@@ -527,7 +584,21 @@ export interface InkjetOptionItem {
 export function getMaterialOptions(
   category: InkjetCategoryName | '',
   printType: string,
+  stickerMode?: StickerMode,
 ): { options: InkjetOptionItem[]; note: string } {
+  if (category === 'Magnetic Sheet') {
+    return { options: [{ value: 'Magnetic Sheet 0.8mm', label: 'Magnetic Sheet 0.8mm' }], note: '' }
+  }
+  if (category === 'Fabric') {
+    return {
+      options: FABRIC_MATERIALS.map((v) => ({ value: v, label: v })),
+      note: 'One side printing only, 2-3 working days.',
+    }
+  }
+  if (category === 'Sticker' && stickerMode) {
+    const list = getStickerMaterials(stickerMode, printType)
+    return { options: list.map((v) => ({ value: v, label: v })), note: '' }
+  }
   if (category === 'Poster') {
     const isEpson = printType.startsWith('Epson')
     const list = isEpson
@@ -583,7 +654,13 @@ export function getFinishingOptions(
   category: InkjetCategoryName | '',
   material: string,
   widthFt: number | null,
+  stickerMode?: StickerMode,
 ): InkjetOptionItem[] {
+  if (category === 'Magnetic Sheet') return [{ value: 'Cut To Size', label: 'Cut To Size' }]
+  if (category === 'Fabric') return FABRIC_FINISHING_LIST.map((f) => ({ value: f, label: f }))
+  if (category === 'Sticker' && stickerMode) {
+    return getStickerFinishings(stickerMode).map((f) => ({ value: f, label: f }))
+  }
   const rawList: readonly string[] =
     category === 'Poster'
       ? ['Cut To Size']
@@ -612,12 +689,13 @@ export function getFinishingOptions(
 
 // --- State & Storage ---
 
-export const INKJET_DRAFT_KEY = 'wan-inkjet-draft-v1'
+export const INKJET_DRAFT_KEY = 'wan-inkjet-draft-v2'
 export const INKJET_SAVED_PREFIX = 'wanink|'
 
 export interface InkjetSpecState {
   category: InkjetCategoryName
   orientation: InkjetOrientation
+  readySize: PosterReadySizeCode
   unit: string // '' | '1' | '12' | '0.3937007874' | '0.03937007874'
   width: string
   height: string
@@ -625,6 +703,20 @@ export interface InkjetSpecState {
   printType: string
   material: string
   finishing: string
+  // Sticker fields
+  stickerType: StickerTypeName
+  stickerOption: string
+  stickerSubOption: string
+  inkSheetSize: string // '24x33' .. '36x46'
+  stdSheetSize: string // '' (auto) or '24"(H) × 34"(W)'
+  mkLaminate: MkLaminate
+  mkDieCut: boolean
+  uvPrintOption: string
+  inkPrintOption: string
+  inkApplication: string
+  lamination: string
+  plotCutW: string
+  plotCutH: string
   // Finishing sub-inputs
   woodCount: string
   nailTop: string
@@ -640,11 +732,15 @@ export interface InkjetSpecState {
   stringOutsideFt: string
   stringLooseCount: string
   stringLooseLengthFt: string
-  // Design & add-on
+  // Design & add-ons
   design: InkjetDesignCode
   customDesignFee: string
   designBrief: string
   tripodCount: number
+  // Installation
+  installation: 'No' | 'Yes'
+  installationPrice: string
+  installationNote: string
   // Pricing controls
   customerType: InkjetCustomerType
   paymentTerm: InkjetPaymentTerm
@@ -656,13 +752,27 @@ export function defaultInkjetState(category: InkjetCategoryName): InkjetSpecStat
   return {
     category,
     orientation: def?.defaultOrientation ?? 'Landscape',
-    unit: '',
+    readySize: '',
+    unit: category === 'Fabric' ? '12' : '',
     width: '',
     height: '',
     qty: '',
     printType: '',
-    material: '',
-    finishing: category === 'Poster' ? 'Cut To Size' : '',
+    material: category === 'Magnetic Sheet' ? 'Magnetic Sheet 0.8mm' : '',
+    finishing: category === 'Poster' || category === 'Magnetic Sheet' ? 'Cut To Size' : '',
+    stickerType: '',
+    stickerOption: '',
+    stickerSubOption: '',
+    inkSheetSize: '24x33',
+    stdSheetSize: '',
+    mkLaminate: 'none',
+    mkDieCut: false,
+    uvPrintOption: '',
+    inkPrintOption: '',
+    inkApplication: '',
+    lamination: '',
+    plotCutW: '',
+    plotCutH: '',
     woodCount: '2',
     nailTop: '1',
     nailBottom: '1',
@@ -681,6 +791,9 @@ export function defaultInkjetState(category: InkjetCategoryName): InkjetSpecStat
     customDesignFee: '',
     designBrief: '',
     tripodCount: 0,
+    installation: 'No',
+    installationPrice: '',
+    installationNote: '',
     customerType: 'Retail',
     paymentTerm: 'cash',
     manualPackagePrice: '',
@@ -748,10 +861,59 @@ export interface EyeletLayout {
   z: number // 1 if Zigzag spacing
 }
 
+export interface SheetGeometry {
+  sheetWMm: number
+  sheetHMm: number
+  marginMm: number
+  usableWMm: number
+  usableHMm: number
+  gapMm: number
+}
+
+export interface MinOrderBoard {
+  bwIn: number
+  bhIn: number
+  cols: number
+  rows: number
+  shown: number
+  pminSqft: number
+}
+
 export type GuideMode = '' | 'rod' | 'cut' | 'ws' | 'eye' | 'fold' | 'aws' | 'apk' | 'pocket'
 
 export interface InkjetDerived {
   unitObj: InkjetUnitOption | null
+  hideOrientation: boolean
+  hidePrintType: boolean
+  hideMaterial: boolean
+  hideFinishing: boolean
+  hideFeetUnit: boolean
+  hideInstallation: boolean
+  allowedDesignCodes: readonly Exclude<InkjetDesignCode, ''>[]
+  // Sticker metadata
+  sticker: StickerMode
+  stickerSub: StickerSubFieldMeta
+  stickerSubDesc: string
+  stickerArtworkNote: string
+  mkAddOnLabel: string
+  availableStdSheets: readonly [number, number][]
+  effectiveStdSheet: string
+  autoStdSheet: string
+  sheetGeom: SheetGeometry
+  sheetCapacity: SheetCapacity
+  sheetsNeeded: number
+  moqSheets: number
+  moqError: string
+  sheetNote: string
+  // Plot cut (Frosted No Print)
+  plotCutActive: boolean
+  plotCutValid: boolean
+  plotCutWNum: number
+  plotCutHNum: number
+  plotCutArea: number
+  plotCutFee: number
+  plotCutNote: string
+  // Options
   printTypeOptions: readonly string[]
   materialOptions: InkjetOptionItem[]
   materialNote: string
@@ -759,6 +921,10 @@ export interface InkjetDerived {
   effectivePrintType: string
   effectiveMaterial: string
   effectiveFinishing: string
+  effectiveUvPrintOption: string
+  effectiveInkPrintOption: string
+  effectiveInkApplication: string
+  effectiveLamination: string
   // Dimensions
   widthNum: number
   heightNum: number
@@ -773,6 +939,12 @@ export interface InkjetDerived {
   widthExceedsMax: boolean
   sizeError: string
   sizeNote: string
+  qtyError: string
+  posterLowArea: boolean
+  posterMinQtyNeeded: number
+  panelSplit: PanelSplit | null
+  minOrderBoard: MinOrderBoard | null
+  minOrderSqft: number
   printTypeNote: string
   laminationNote: string
   finishingWarning: string
@@ -803,11 +975,12 @@ export interface InkjetDerived {
   finishingTotal: number
   finishingDesc: string
   hasFinishingCharge: boolean
-  // Design, Tripod, Surcharge, Discount, Totals
+  // Design, Tripod, Installation, Surcharge, Discount, Totals
   designFee: number
   designSelected: boolean
   tripodQty: number
   tripodCost: number
+  installationCost: number
   isLoPo: boolean
   creditSurcharge: number
   subtotalGross: number
@@ -815,6 +988,8 @@ export interface InkjetDerived {
   roundingDiscount: number
   total: number
   pricePerPc: number
+  paymentNote: string
+  leadTimeText: string
   // Step gating
   doneSteps: boolean[]
   openStep: number
@@ -837,10 +1012,10 @@ const STEP_PROMPTS = [
   'Select the orientation.',
   'Select the unit.',
   'Enter width and height (minimum 12 in × 12 in).',
-  'Enter the quantity.',
   'Select the print type.',
   'Select the material.',
   'Select the finishing.',
+  'Enter the quantity.',
   'Choose whether design is needed.',
   'Enter the package price in 02 Pricing.',
 ] as const
@@ -849,6 +1024,13 @@ const toInt = (s: string) => Math.max(0, Math.floor(Number(s) || 0))
 const fmtIn = (n: number) => `${+n.toFixed(1)}"`
 const fmtRM = (n: number) => `RM ${n.toFixed(2)}`
 
+function roundCanvasIn(d: number): number {
+  for (const x of [24, 36, 42, 48, 49, 60]) {
+    if (d <= x + 1e-9) return x
+  }
+  return Math.ceil(d / 12 - 1e-9) * 12
+}
+
 export function deriveInkjet(
   state: InkjetSpecState,
   savedManualPrice: number | null = null,
@@ -856,31 +1038,160 @@ export function deriveInkjet(
 ): InkjetDerived {
   const cfg = resolveInkjetConfig(prices)
   const cat = state.category
-  const unitObj = INKJET_UNITS.find((u) => u.value === state.unit) ?? null
+  const isPoster = cat === 'Poster'
+  const isFabric = cat === 'Fabric'
+  const isMagnetic = cat === 'Magnetic Sheet'
+  const sticker = classifyStickerMode(cat, state.stickerType, state.stickerOption, state.stickerSubOption)
+
+  // Mixed Shape Digital UV forces A4 (213×297 mm) in MM
+  const effectiveUnitVal = sticker.isMixedShape
+    ? '0.03937007874'
+    : (sticker.hideFeetUnit && state.unit === '12' ? '' : state.unit)
+  const unitObj = INKJET_UNITS.find((u) => u.value === effectiveUnitVal) ?? null
   const u = unitObj?.inchesPerUnit ?? 0
-  const w = Number(state.width)
-  const h = Number(state.height)
+
+  const rawWStr = sticker.isMixedShape ? '213' : state.width
+  const rawHStr = sticker.isMixedShape ? '297' : state.height
+  const w = Number(rawWStr)
+  const h = Number(rawHStr)
   const q = Number(state.qty)
   const qtyValid = Number.isInteger(q) && q >= 1
   const qtyNum = qtyValid ? q : 0
 
-  const printTypeOptions = getPrintTypeOptions(cat)
-  const effectivePrintType = printTypeOptions.includes(state.printType) ? state.printType : ''
+  // Print Type
+  const printTypeOptions = getPrintTypeOptions(cat, sticker)
+  const autoSinglePt = sticker.isDigitalUv ? 'Digital UV Ink 2880dpi' : ''
+  const candidatePt = autoSinglePt || state.printType
+  const effectivePrintType = printTypeOptions.includes(candidatePt) ? candidatePt : ''
 
-  const { options: materialOptions, note: materialNote } = getMaterialOptions(cat, effectivePrintType)
-  const validMat = materialOptions.find((o) => o.value === state.material && !o.disabled)
+  // Material
+  const matResult = getMaterialOptions(cat, effectivePrintType, sticker)
+  const materialOptions = matResult.options
+  const candidateMat = isMagnetic ? 'Magnetic Sheet 0.8mm' : state.material
+  const validMat = materialOptions.find((o) => o.value === candidateMat && !o.disabled)
   const effectiveMaterial = validMat ? validMat.value : ''
 
-  const isPoster = cat === 'Poster'
+  // Sticker sub-fields
+  const stickerSub = getStickerSubFieldMeta(
+    sticker,
+    effectivePrintType,
+    effectiveMaterial,
+    state.inkPrintOption,
+    state.inkApplication,
+  )
+  const effectiveUvPrintOption = stickerSub.showUvOpt && ['1 Layer Print (White)', '2 Layer Print (White) + (CMYK)'].includes(state.uvPrintOption)
+    ? state.uvPrintOption
+    : ''
+  const effectiveInkPrintOption = stickerSub.showIOpt && stickerSub.iOptOptions.includes(state.inkPrintOption)
+    ? state.inkPrintOption
+    : ''
+  const effectiveInkApplication = stickerSub.showIApp
+    ? (stickerSub.iAppForced ?? (stickerSub.iAppOptions.includes(state.inkApplication) ? state.inkApplication : ''))
+    : ''
+  const effectiveLamination = stickerSub.showILam && stickerSub.iLamOptions.includes(state.lamination)
+    ? state.lamination
+    : ''
+
+  // Sheet geometry (Mirrorkote / Digital UV / Inkjet Label / FSTD)
+  const availableStdSheets = getAvailableStdSheets(sticker, effectiveMaterial)
+  const stdSheetLabels = availableStdSheets.map(([sh, sw]) => formatStdSheet(sh, sw))
+  const stdGap = sticker.isVehicleDieCut ? 2 : 0
+  const wMmRaw = u > 0 && Number.isFinite(w) && w > 0 ? w * u * 25.4 : 0
+  const hMmRaw = u > 0 && Number.isFinite(h) && h > 0 ? h * u * 25.4 : 0
+  const autoStdPick = pickBestStandardSheet(availableStdSheets, wMmRaw, hMmRaw, qtyValid ? qtyNum : 1, stdGap)
+  const autoStdSheet = autoStdPick.label
+  const effectiveStdSheet = sticker.isFstd
+    ? (state.stdSheetSize && stdSheetLabels.includes(state.stdSheetSize) ? state.stdSheetSize : autoStdSheet)
+    : ''
+
+  let sheetWMm = 213
+  let sheetHMm = 297
+  let marginMm = 10
+  let gapMm = 2
+  if (sticker.isMirrorkote) {
+    sheetWMm = 330.2
+    sheetHMm = 482.6
+    marginMm = 8
+    gapMm = state.mkDieCut ? 5 : 1
+  } else if (sticker.isFstd) {
+    const m = /^(\d+)"\(H\) × (\d+)"/.exec(effectiveStdSheet)
+    if (m) {
+      sheetHMm = Number(m[1]) * 25.4
+      sheetWMm = Number(m[2]) * 25.4
+    }
+    marginMm = 10
+    gapMm = stdGap
+  } else if (stickerSub.showInkSheet) {
+    const found = INKJET_LABEL_SHEETS.find((s) => s.value === state.inkSheetSize) ?? INKJET_LABEL_SHEETS[0]
+    sheetHMm = found.hIn * 25.4
+    sheetWMm = found.wIn * 25.4
+    marginMm = 10
+    gapMm = 2
+  }
+  const usableWMm = sticker.isMirrorkote ? 314.2 : sheetWMm - 2 * marginMm
+  const usableHMm = sticker.isMirrorkote ? 466.6 : sheetHMm - 2 * marginMm
+  const sheetGeom: SheetGeometry = { sheetWMm, sheetHMm, marginMm, usableWMm, usableHMm, gapMm }
+
+  // Dimensions & roll limits (exact HTML line 225)
   const isSyn = effectiveMaterial.startsWith('Synthetic')
   const isCanvas = effectiveMaterial.startsWith('Canvas')
-  const minDimIn = isPoster ? 1 : INKJET_MIN_IN
-  const minDimUnit = u > 0 ? +(minDimIn / u).toFixed(2) : minDimIn
+  const isCoarse = effectiveMaterial.startsWith('Coarse')
+  const isPolymeric = effectiveMaterial.startsWith('Polymeric')
 
-  const hasDims = state.width.trim() !== '' && state.height.trim() !== '' && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0
-  const rawSizeOk = u > 0 && hasDims && w * u >= minDimIn - 1e-9 && h * u >= minDimIn - 1e-9
-  const maxWidthIn = isCanvas ? 70 : 60
-  const widthExceedsMax = (isSyn || isCanvas) && rawSizeOk && w * u > maxWidthIn + 1e-9
+  let minDimIn = INKJET_MIN_IN
+  if (isPoster) minDimIn = isCanvas ? 6 : 2
+  else if (sticker.isMirrorkote || sticker.isDigitalUv || sticker.isFstd) minDimIn = 0.3937
+  else if (sticker.isInkjetLabel) minDimIn = 0.0001
+  else if (isMagnetic) minDimIn = 6
+  else if (sticker.isFloor) minDimIn = 12
+  else if (sticker.isVehicleCut) minDimIn = isPolymeric ? 12 : 6
+  else if (sticker.isWall && !isCoarse) minDimIn = 6
+  else if (sticker.isClear || sticker.isOwv || sticker.isWindowWhite || sticker.isFrosted) minDimIn = 6
+
+  const minDimUnit = u > 0 ? +(minDimIn / u).toFixed(2) : minDimIn
+  const hasDims = rawWStr.trim() !== '' && rawHStr.trim() !== '' && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0
+  const baseMinOk = u > 0 && hasDims && w * u >= minDimIn - 1e-9 && h * u >= minDimIn - 1e-9
+
+  let fitsSheet = true
+  if (baseMinOk) {
+    if (sticker.isMirrorkote) {
+      fitsSheet = Math.min(w, h) * u <= 12.37 + 1e-9 && Math.max(w, h) * u <= 18.37 + 1e-9
+    } else if ((sticker.isDigitalUv || sticker.isInkjetLabel) && !sticker.isMixedShape) {
+      fitsSheet = Math.min(w, h) * u <= usableWMm / 25.4 + 1e-9 && Math.max(w, h) * u <= usableHMm / 25.4 + 1e-9
+    } else if (sticker.isFstd) {
+      const xm = w * u * 25.4
+      const ym = h * u * 25.4
+      fitsSheet = (xm <= usableWMm + 1e-6 && ym <= usableHMm + 1e-6) || (ym <= usableWMm + 1e-6 && xm <= usableHMm + 1e-6)
+    }
+  }
+  const rawSizeOk = baseMinOk && fitsSheet
+
+  // Roll width limits (synWide)
+  const posterLim = isCanvas ? 70 : 60
+  const stickerRollLim =
+    (sticker.isWindowWhite && effectivePrintType === 'UV Ink 1200 Dpi') || sticker.isFrosted || sticker.isOwv
+      ? 48
+      : isCoarse
+        ? 50
+        : effectivePrintType === 'UV Ink 1200 Dpi' && effectiveMaterial.startsWith('IQ')
+          ? 79
+          : 60
+
+  const stickerAllowsPanels =
+    ((sticker.isWall || sticker.isVehicleCut) && effectivePrintType === 'UV Ink 1200 Dpi' && effectiveMaterial.startsWith('IQ'))
+    || ((sticker.isWindow && !sticker.isWindowWhite && !sticker.isFrosted || sticker.isFloor) && effectivePrintType === 'UV Ink 1200 Dpi')
+
+  const stickerNeedsRollCheck =
+    sticker.active
+    && (sticker.isWall || sticker.isVehicleCut || (sticker.isFloor && !sticker.isFstd) || sticker.isClear || sticker.isWindowWhite || sticker.isFrosted)
+    && !stickerAllowsPanels
+    && Boolean(effectiveMaterial)
+
+  const widthExceedsMax =
+    ((isSyn || isCanvas) && rawSizeOk && (isCanvas ? Math.min(w, h) * u : w * u) > posterLim + 1e-9)
+    || (isMagnetic && rawSizeOk && Math.min(w, h) * u > 48 + 1e-9)
+    || (stickerNeedsRollCheck && rawSizeOk && Math.min(w, h) * u > stickerRollLim + 1e-9)
+
   const sizeValid = rawSizeOk && !widthExceedsMax
   const sizeBaseValid = rawSizeOk
 
@@ -888,8 +1199,19 @@ export function deriveInkjet(
   const heightIn = sizeValid ? h * u : 0
   const widthFt = sizeValid ? widthIn / 12 : null
 
-  const finishingOptions = getFinishingOptions(cat, effectiveMaterial, widthFt)
-  const rawFin = cat === 'Poster' ? 'Cut To Size' : state.finishing
+  // Finishing
+  const finishingOptions = getFinishingOptions(cat, effectiveMaterial, widthFt, sticker)
+  const autoSingleFin =
+    isPoster || isMagnetic || sticker.isWall || sticker.isOwv || sticker.isClear || sticker.isWindowWhite || sticker.isFrosted
+      ? 'Cut To Size'
+      : sticker.isInkjetLabel
+        ? 'Die-Cut Pages'
+        : sticker.isMixedShape
+          ? 'Sheet Form (Mixed Shapes)'
+          : (sticker.isVehicle || sticker.isFloor || sticker.isRoadtax)
+            ? (finishingOptions[0]?.value ?? '')
+            : ''
+  const rawFin = autoSingleFin || state.finishing
   const validFin = finishingOptions.find((o) => o.value === rawFin && !o.disabled)
   const effectiveFinishing = validFin ? validFin.value : ''
 
@@ -903,11 +1225,7 @@ export function deriveInkjet(
   const eyeB = toInt(state.eyeBottom)
   const eyeL = toInt(state.eyeLeft)
   const eyeR = toInt(state.eyeRight)
-  const eyeletCount = isCustomEyelet(f)
-    ? eyeT + eyeB + eyeL + eyeR
-    : zs
-      ? 2 * (zi + zj)
-      : 4
+  const eyeletCount = isCustomEyelet(f) ? eyeT + eyeB + eyeL + eyeR : zs ? 2 * (zi + zj) : 4
   const eyeletLayout: EyeletLayout = isCustomEyelet(f)
     ? { t: eyeT, b: eyeB, l: eyeL, r: eyeR, z: 0 }
     : zs
@@ -938,40 +1256,162 @@ export function deriveInkjet(
     const pl = pickPipeLength(widthFt)
     if (pl) finishingWarnParts.push(`PVC pipe used: ${pl}ft`)
   }
-  if (!isBannerFamily(cat) && (noWood || noPipe)) {
+  if (!isBannerFamily(cat) && !isFabric && !isMagnetic && !sticker.active && (noWood || noPipe)) {
     finishingWarnParts.push(`${noPipe ? 'Wood and PVC pipe are' : 'Wood is'} not available for this width.`)
   }
   const finishingWarning = finishingWarnParts.join(' · ')
 
-  // Poster charged-size rounding + minimum order area (4 sqft Synthetic / 9 sqft Canvas)
-  const roundSide = (d: number) => (d >= 12 - 1e-9 ? d : d <= 6 + 1e-9 ? 6 : 12)
+  // Charged-size rounding & minimum order sqft
+  const wl = sticker.active && (sticker.isWall || sticker.isVehicleCut || sticker.isWindowWhite) && Boolean(effectiveMaterial)
+  const ow = sticker.isOwv && Boolean(effectiveMaterial)
+  const fl = sticker.isFloor && Boolean(effectiveMaterial)
+  const wc = (sticker.isClear || sticker.isFrosted) && Boolean(effectiveMaterial)
+  const usesRollRounding = wl || wc || ow || (fl && !sticker.isFstd) || isMagnetic
+
+  const roundPosterSyn = (d: number) => (d >= 12 - 1e-9 ? d : d <= 6 + 1e-9 ? 6 : 12)
   const bothSmall = sizeValid && widthIn <= 6 + 1e-9 && heightIn <= 6 + 1e-9
-  const chargedWidthIn = isPoster && sizeValid ? (bothSmall ? 6 : roundSide(widthIn)) : widthIn
-  const chargedHeightIn = isPoster && sizeValid ? (bothSmall ? 12 : roundSide(heightIn)) : heightIn
-  const posterMinSqft = isCanvas ? 9 : 4
+  let chargedWidthIn = widthIn
+  let chargedHeightIn = heightIn
+  if (sizeValid) {
+    if (usesRollRounding) {
+      chargedWidthIn = roundStickerDimIn(widthIn, sticker, effectivePrintType, effectiveMaterial, isMagnetic)
+      chargedHeightIn = roundStickerDimIn(heightIn, sticker, effectivePrintType, effectiveMaterial, isMagnetic)
+    } else if (isPoster) {
+      chargedWidthIn = isCanvas ? roundCanvasIn(widthIn) : bothSmall ? 6 : roundPosterSyn(widthIn)
+      chargedHeightIn = isCanvas ? roundCanvasIn(heightIn) : bothSmall ? 12 : roundPosterSyn(heightIn)
+    }
+  }
+
+  const minOrderSqft = isMagnetic
+    ? 4
+    : fl
+      ? 1
+      : ow
+        ? 2
+        : wc
+          ? (sticker.isFrosted ? 4 : 5)
+          : wl
+            ? (isCoarse ? 16 : sticker.isVehicleCut && isPolymeric ? 20 : effectivePrintType === 'UV Ink 1200 Dpi' ? 4 : 5)
+            : isCanvas
+              ? 9
+              : 4
+
+  const chargedAreaSqIn = sizeValid ? chargedWidthIn * chargedHeightIn : 0
+  const posterLowArea = isPoster && sizeValid && qtyValid && chargedAreaSqIn * qtyNum < 144 - 1e-9
+  const posterMinQtyNeeded = chargedAreaSqIn > 0 ? Math.ceil(144 / chargedAreaSqIn - 1e-9) : 0
+
+  // Sheet packing capacity & sheets needed
+  let sheetCapacity: SheetCapacity = { cap: 0, cols: 0, rows: 0, rotated: false, effWMm: wMmRaw, effHMm: hMmRaw }
+  if (sticker.isMixedShape) {
+    sheetCapacity = { cap: 1, cols: 1, rows: 1, rotated: false, effWMm: usableWMm, effHMm: usableHMm }
+  } else if (sticker.isSheetMode && sizeValid) {
+    sheetCapacity = calcSheetCapacity(widthIn * 25.4, heightIn * 25.4, usableWMm, usableHMm, gapMm)
+  }
+  const sheetsNeeded = sheetCapacity.cap > 0 && qtyValid
+    ? (sticker.isMixedShape ? qtyNum : Math.ceil(qtyNum / sheetCapacity.cap))
+    : 0
+  const moqSheets = sticker.isDigitalUv ? 50 : 1
+  const moqLow = sticker.isSlMode && sizeValid && sheetCapacity.cap > 0 && qtyValid && sheetsNeeded < moqSheets
+
+  const fstdSqftPerSheet = (() => {
+    if (!sticker.isFstd) return 0
+    const m = /^(\d+)"\(H\) × (\d+)"/.exec(effectiveStdSheet)
+    if (!m) return 0
+    const hIn = Number(m[1])
+    const wIn = Number(m[2])
+    return (hIn * billedRollWidthIn(wIn)) / 144
+  })()
+
+  // Panel split for oversized UV panels
+  let panelSplit: PanelSplit | null = null
+  const panelEligible =
+    ow
+    || (wc && !sticker.isFrosted && effectivePrintType === 'UV Ink 1200 Dpi')
+    || (fl && sticker.sub === 'Straight Cut' && effectivePrintType === 'UV Ink 1200 Dpi')
+    || (wl && effectivePrintType === 'UV Ink 1200 Dpi' && effectiveMaterial.startsWith('IQ'))
+  if (panelEligible && sizeValid) {
+    const maxRoll = ow || fl ? 48 : wc ? 60 : 79
+    panelSplit = computePanelSplit(chargedWidthIn, chargedHeightIn, Math.min(widthIn, heightIn), maxRoll)
+  }
+
+  // Frosted plot cut validation
+  const plotCutActive = stickerSub.showPlotCut
+  const plotCutWNum = Number(state.plotCutW)
+  const plotCutHNum = Number(state.plotCutH)
+  const plotCutValid = plotCutActive && sizeValid && plotCutWNum > 0 && plotCutHNum > 0 && (
+    (plotCutWNum <= w + 1e-9 && plotCutHNum <= h + 1e-9)
+    || (plotCutWNum <= h + 1e-9 && plotCutHNum <= w + 1e-9)
+  )
+  const plotCutArea = plotCutValid ? Math.max(1, (plotCutWNum * plotCutHNum * u * u) / 144) : 0
+  const plotCutFee = plotCutValid ? +(plotCutArea * (state.customerType === 'Agent' ? 3.5 : 4.0)).toFixed(2) : 0
+  const plotCutNote = plotCutActive
+    ? (plotCutWNum > 0 && plotCutHNum > 0 && !plotCutValid
+      ? 'Plot cut area must fit inside the sticker size.'
+      : `Plot cut charge: RM${state.customerType === 'Agent' ? '3.50' : '4.00'} per sqft of plot cut area (minimum 1 sqft), added to the sticker price.`)
+    : ''
+
+  // Areas & Rates
   const areaPerPc = sizeValid ? (chargedWidthIn * chargedHeightIn) / 144 : 0
   const actualAreaPerPc = sizeValid ? (widthIn * heightIn) / 144 : 0
-  const billedTotalArea =
-    isPoster && sizeValid && qtyValid
-      ? Math.max(areaPerPc * qtyNum, posterMinSqft)
+  const usesMinOrder = isPoster || wl || ow || wc || (fl && !sticker.isFstd) || isMagnetic
+  const billedTotalArea = sticker.isFstd
+    ? sheetsNeeded * fstdSqftPerSheet
+    : usesMinOrder && sizeValid && qtyValid
+      ? Math.max(areaPerPc * qtyNum, minOrderSqft)
       : areaPerPc * qtyNum
 
-  const ratePerSqft =
-    sizeValid && qtyValid && effectivePrintType && effectiveMaterial
-      ? inkjetRateOf(state.customerType, effectivePrintType, effectiveMaterial, billedTotalArea, prices)
-      : null
+  const isAgent = state.customerType === 'Agent'
+  let ratePerSqft: number | null = null
+  if (sizeValid && qtyValid) {
+    if (isMagnetic && effectiveMaterial && effectivePrintType) {
+      const baseMag = cfg.magneticCost * (isAgent ? cfg.magneticAgentMult : cfg.magneticRetailMult)
+      const uvAdd = effectivePrintType === 'UV Ink 1200 Dpi'
+        ? (isAgent ? [3.7, 3.6, 3.5] : [6, 5.5, 5])[billedTotalArea > 11 + 1e-9 ? 2 : billedTotalArea > 4 + 1e-9 ? 1 : 0]
+        : 0
+      ratePerSqft = Math.round((baseMag + uvAdd) * 20) / 20
+    } else if (isFabric && effectiveMaterial && effectiveFinishing) {
+      ratePerSqft = effectiveFinishing === 'Cut To Size' ? cfg.fabricCut : cfg.fabricSewn
+    } else if (sticker.active) {
+      ratePerSqft = calcStickerRatePerSqft({
+        mode: sticker,
+        isAgent,
+        markups: cfg.stickerMarkups,
+        printType: effectivePrintType,
+        material: effectiveMaterial,
+        finishing: effectiveFinishing,
+        printOption: effectiveInkPrintOption,
+        uvPrintOption: effectiveUvPrintOption,
+        lamination: effectiveLamination,
+        wMm: widthIn * 25.4,
+        hMm: heightIn * 25.4,
+        qty: qtyNum,
+        billedTotalArea,
+        sheetWMm,
+        sheetHMm,
+        usableWMm,
+        usableHMm,
+        gapMm,
+        mkLaminate: state.mkLaminate,
+        mkDieCut: state.mkDieCut,
+        fsN: sheetsNeeded,
+        plotCutOk: plotCutValid,
+      })
+    } else if (effectivePrintType && effectiveMaterial) {
+      ratePerSqft = inkjetRateOf(state.customerType, effectivePrintType, effectiveMaterial, billedTotalArea, prices)
+    }
+  }
 
   const storageKey =
     INKJET_SAVED_PREFIX
     + [
       state.customerType, cat, effectivePrintType, effectiveMaterial,
-      state.width, state.height, state.unit, state.qty, effectiveFinishing,
+      rawWStr, rawHStr, effectiveUnitVal, state.qty, effectiveFinishing,
     ].join('|')
 
   const rateLocked = ratePerSqft !== null
   let packagePrice: number | null = null
-  if (rateLocked) {
-    packagePrice = +(billedTotalArea * ratePerSqft).toFixed(2)
+  if (ratePerSqft !== null) {
+    packagePrice = +(billedTotalArea * ratePerSqft + plotCutFee).toFixed(2)
   } else if (state.manualPackagePrice.trim() !== '') {
     const mp = Number(state.manualPackagePrice)
     if (Number.isFinite(mp) && mp >= 0) packagePrice = mp
@@ -979,29 +1419,101 @@ export function deriveInkjet(
     packagePrice = savedManualPrice
   }
 
-  // Size error & informational notes
+  // Size error, Qty error & Notes
+  const fu = (mm: number) => (u > 0 ? `${+(mm / 25.4 / u).toFixed(2)} ${unitObj?.abbr ?? ''}` : `${Math.round(mm)} mm`)
   let sizeError = ''
-  if (u > 0 && state.width.trim() !== '' && state.height.trim() !== '' && !sizeValid) {
-    sizeError = widthExceedsMax
-      ? `${isCanvas ? 'Canvas' : 'Synthetic Paper'} maximum width is ${maxWidthIn} in (${+(maxWidthIn / u).toFixed(2)} ${unitObj?.abbr ?? ''}). Change the width or material.`
-      : `Minimum size is ${minDimIn} in × ${minDimIn} in (${minDimUnit} × ${minDimUnit} ${unitObj?.abbr ?? ''}).`
+  if (u > 0 && rawWStr.trim() !== '' && rawHStr.trim() !== '' && !sizeValid) {
+    if (widthExceedsMax) {
+      if (isMagnetic) {
+        sizeError = 'Roll width for this material is 48 in. The shorter side must be 48 in or less. Change the size.'
+      } else if (sticker.active) {
+        sizeError = `Roll width for this material is ${stickerRollLim} in. The shorter side must be ${stickerRollLim} in or less. Change the size or material.`
+      } else {
+        sizeError = `${isCanvas ? 'Canvas' : 'Synthetic Paper'} maximum width is ${posterLim} in (${+(posterLim / u).toFixed(2)} ${unitObj?.abbr ?? ''}). Change the width or material.`
+      }
+    } else if (sticker.isFstd && Math.min(w, h) * u >= minDimIn - 1e-9) {
+      sizeError = `Too large for the sheet (usable ${fu(usableWMm)} × ${fu(usableHMm)}). Choose a bigger sheet or a smaller sticker.`
+    } else if (sticker.isMirrorkote && Math.min(w, h) * u >= minDimIn - 1e-9) {
+      sizeError = 'Too large for the 13 × 19 in sheet (usable 12.37 × 18.37 in).'
+    } else if ((sticker.isDigitalUv || sticker.isInkjetLabel) && Math.min(w, h) * u >= minDimIn - 1e-9) {
+      sizeError = `Too large for the sheet (usable ${Math.round(usableWMm)} × ${Math.round(usableHMm)} mm).`
+    } else {
+      sizeError = `Minimum size is ${minDimIn} in × ${minDimIn} in (${minDimUnit} × ${minDimUnit} ${unitObj?.abbr ?? ''}).`
+    }
   }
 
   let sizeNote = ''
-  if (isPoster && sizeValid) {
+  if ((isPoster || wl || ow || wc || isMagnetic) && sizeValid) {
     const notes: string[] = []
     if (Math.abs(chargedWidthIn - widthIn) > 1e-9 || Math.abs(chargedHeightIn - heightIn) > 1e-9) {
-      notes.push(`Charged size: ${+chargedWidthIn.toFixed(2)} × ${+chargedHeightIn.toFixed(2)} in.`)
+      notes.push(`Charged size is ${+chargedWidthIn.toFixed(2)}in × ${+chargedHeightIn.toFixed(2)}in.`)
     }
-    if (qtyValid && areaPerPc * qtyNum < posterMinSqft - 1e-9) {
-      notes.push(`Minimum order ${posterMinSqft} sqft: charged as ${posterMinSqft}.00 sqft.`)
+    if (qtyValid && areaPerPc * qtyNum < minOrderSqft - 1e-9) {
+      notes.push(`Minimum order ${minOrderSqft} sqft: charged as ${minOrderSqft}.00 sqft.`)
     }
     sizeNote = notes.join(' ')
-  } else if (sizeValid && Math.min(w, h) * u > 120 + 1e-9) {
+  } else if (!sticker.active && !isFabric && sizeValid && Math.min(w, h) * u > 120 + 1e-9) {
     sizeNote = 'Exceeds the 10ft tarpaulin roll width. The print will be made from panels joined by heat seal.'
   }
 
-  // Finishing charge calculation
+  const moqError = moqLow
+    ? `Minimum order is ${moqSheets} sheet${moqSheets > 1 ? 's' : ''}. Increase to ${moqSheets * sheetCapacity.cap}${sticker.isMixedShape ? ' sheets' : ' pcs'} or more.`
+    : ''
+  const qtyError = posterLowArea
+    ? `Total sheet must be at least 12in × 12in. Increase the quantity to ${posterMinQtyNeeded} or more.`
+    : moqError
+
+  const sheetNote = sticker.isMirrorkote && unitObj
+    ? 'Gap 1mm (or 5mm if Die Cut), Margin 8mm.'
+    : sticker.isSlMode && unitObj
+      ? `${stickerSub.showInkSheet || sticker.isFstd ? 'Sheet ' : 'A4 sheet '}${fu(sheetWMm)} × ${fu(sheetHMm)}, safe zone ${fu(usableWMm)} × ${fu(usableHMm)}, Gap ${fu(gapMm)} (Die Cut).`
+      : ''
+
+  // Material notes (category-specific overrides matching HTML line 237)
+  let materialNote = matResult.note
+  if (isMagnetic && effectiveMaterial) {
+    materialNote = `Ready in 2-3 working days. Magnetic sheet 0.8mm thick${
+      effectivePrintType === 'UV Ink 1200 Dpi' ? ', with a UV printed White sticker on top' : ', cut to size without print'
+    }. Roll width 48in, the shorter side must be 48in or less. Minimum order 4 sqft per size, minimum size 6in. Sizes are rounded up to 12, 18, 24, 30, 36, 42 and 48in, and above 48in in steps of 6in. No custom shape, straight rectangular cut only.`
+  } else if (isPoster && effectiveMaterial && effectivePrintType) {
+    materialNote = `Ready in ${effectivePrintType === 'UV Ink 1200 Dpi' && effectiveMaterial === 'Synthetic Paper 180micron' ? '2-3' : '5-7'} working days.`
+  } else if (sticker.active) {
+    materialNote = getStickerMaterialNote(sticker, effectivePrintType, effectiveMaterial)
+  }
+
+  const stickerSubDesc = sticker.active ? getStickerSubDesc(sticker) : ''
+  const stickerArtworkNote = sticker.isInkjetLabel ? NOTE_INKJET_LABEL : sticker.isDigitalUv ? NOTE_DIGITAL_UV : ''
+
+  const mkAddOnLabel = sticker.isMirrorkote && sizeValid
+    ? ({ none: 'No Laminate', gloss: 'Gloss Laminate', matte: 'Matte Laminate' }[state.mkLaminate])
+      + (state.mkDieCut ? ' + Die Cut' : '')
+    : ''
+
+  // Minimum-order board geometry (exact HTML line 247)
+  let minOrderBoard: MinOrderBoard | null = null
+  const minAp = (isPoster || wl || ow || wc || isMagnetic) && sizeValid && qtyValid && areaPerPc * qtyNum < minOrderSqft - 1e-9
+  if (minAp) {
+    const candidates = minOrderSqft <= 5 ? [12, 24, 36, 48] : [48, 36, 24, 12]
+    for (const hh of candidates) {
+      const L = Math.max((144 * minOrderSqft) / hh, hh)
+      const S = Math.min((144 * minOrderSqft) / hh, hh)
+      let bwIn = 0
+      let bhIn = 0
+      if (chargedWidthIn <= L + 1e-9 && chargedHeightIn <= S + 1e-9) {
+        bwIn = L; bhIn = S
+      } else if (chargedWidthIn <= S + 1e-9 && chargedHeightIn <= L + 1e-9) {
+        bwIn = S; bhIn = L
+      }
+      if (bwIn > 0 && bhIn > 0) {
+        const cols = Math.max(1, Math.floor(bwIn / chargedWidthIn + 1e-9))
+        const rows = Math.max(1, Math.floor(bhIn / chargedHeightIn + 1e-9))
+        minOrderBoard = { bwIn, bhIn, cols, rows, shown: Math.min(qtyNum, cols * rows), pminSqft: minOrderSqft }
+        break
+      }
+    }
+  }
+
+  // Finishing charge calculation (non-Fabric/non-Sticker/non-Magnetic banner/bunting rules)
   const ctype = state.customerType
   const retailBlank = !effectiveMaterial || LIGHT_BLANK_MATERIALS.has(effectiveMaterial) ? cfg.blankLight : cfg.blankStd
   const baseBlank = ctype === 'Agent' ? Math.max(0, +(retailBlank - 0.1).toFixed(2)) : retailBlank
@@ -1009,7 +1521,7 @@ export function deriveInkjet(
   const isTopBotWS = f === INKJET_WS_LABEL
   const awd = allRoundWhiteSpaceIn(f)
   const apd = allRoundPocketIn(f)
-  const topBotPocketIn = f.includes('Pocket') && !awd ? Number((/(\d)in/.exec(f) || [0, 0])[1]) : 0
+  const topBotPocketIn = f.includes('Pocket') && !awd && !isFabric ? Number((/(\d)in/.exec(f) || [0, 0])[1]) : 0
   const wsTopIn = isTopBotWS ? 3 : awd || topBotPocketIn
   const wsSideIn = awd || apd
 
@@ -1038,8 +1550,8 @@ export function deriveInkjet(
             : toInt(state.pipeCount)
     let unitCost = 0
     if (k === 'wood') {
-      const wl = widthFt !== null ? pickWoodLength(widthFt) : null
-      unitCost = wl ? Math.round(Math.max(2, wl) * cfg.woodFt[ctype] * 100) / 100 : 0
+      const wlFt = widthFt !== null ? pickWoodLength(widthFt) : null
+      unitCost = wlFt ? Math.round(Math.max(2, wlFt) * cfg.woodFt[ctype] * 100) / 100 : 0
     } else if (k === 'pipe') {
       const pl = widthFt !== null ? pickPipeLength(widthFt) : null
       unitCost = (pl ? Math.max(2, pl) : 0) * cfg.pipeFt[ctype]
@@ -1087,9 +1599,9 @@ export function deriveInkjet(
     }
     finishingDesc = bits.join(' + ')
   } else if (partTotals.length > 0) {
-    const wl = widthFt !== null ? pickWoodLength(widthFt) : null
+    const wlFt = widthFt !== null ? pickWoodLength(widthFt) : null
     finishingDesc = partTotals
-      .map((x) => `${x.count} ${x.kind === 'wood' && wl ? `${wl}ft ` : ''}${x.kind}${x.count === 1 ? '' : 's'}`)
+      .map((x) => `${x.count} ${x.kind === 'wood' && wlFt ? `${wlFt}ft ` : ''}${x.kind}${x.count === 1 ? '' : 's'}`)
       .join(' + ')
   }
 
@@ -1105,10 +1617,14 @@ export function deriveInkjet(
     ? `Per string: ${+(widthIn / 12).toFixed(2)} ft in fold + ${+(2 * stringOutsideFt).toFixed(2)} ft outside = ${+stringLengthFt.toFixed(2)} ft. Total: ${stringCount} × ${+stringLengthFt.toFixed(2)} = ${+(stringCount * stringLengthFt).toFixed(2)} ft per piece.`
     : ''
 
-  // Design, tripod, LO/PO surcharge, Retail rounding discount
+  // Design, tripod, installation
+  const allowedDesignCodes: readonly Exclude<InkjetDesignCode, ''>[] = sticker.isLabel
+    ? ['No', 'DX', 'CU']
+    : ['No', 'W1', 'W4', 'WS', 'WL', 'FD', 'CU']
+  const effectiveDesign: InkjetDesignCode = state.design && allowedDesignCodes.includes(state.design) ? state.design : ''
   const customFeeNum = Number(state.customDesignFee) || 0
-  const designFee = state.design === 'CU' ? Math.max(0, customFeeNum) : state.design ? cfg.design[state.design] : 0
-  const designSelected = Boolean(state.design) && (state.design !== 'CU' || customFeeNum > 0)
+  const designFee = effectiveDesign === 'CU' ? Math.max(0, customFeeNum) : effectiveDesign ? cfg.design[effectiveDesign] : 0
+  const designSelected = Boolean(effectiveDesign) && (effectiveDesign !== 'CU' || customFeeNum > 0)
 
   const tripodQty = cat === 'Bunting' ? Math.max(0, Math.floor(state.tripodCount || 0)) : 0
   const tripodUnit = ctype === 'Agent' ? cfg.tripodAgent : tripodQty > 3 ? cfg.tripodRetailBulk : cfg.tripodRetail
@@ -1118,54 +1634,114 @@ export function deriveInkjet(
       ? 'This bunting is larger than 3ft × 6ft. The tripod stand is not recommended for this size.'
       : ''
 
-  // 10-step gating (exact done[] order from wan-inkjet-calculator.html)
+  const hideOrientation = isFabric || isMagnetic || sticker.hideOrientation
+  const hidePrintType = sticker.isMirrorkote || isFabric
+  const hideMaterial = sticker.isMirrorkote
+  const hideFinishing = sticker.isMirrorkote
+  const hideInstallation = sticker.hideInstallation
+  const installActive = !hideInstallation && state.installation === 'Yes'
+  const instPriceNum = Number(state.installationPrice)
+  const installationCost = installActive && Number.isFinite(instPriceNum) && instPriceNum > 0 ? instPriceNum : 0
+
+  // 10-step gating (exact HTML line 237 order, with Inkjet Label swapping steps 2-3 & 4-5)
   const doneSteps: boolean[] = [
-    Boolean(cat),
-    Boolean(state.orientation),
+    Boolean(cat) && sticker.selectionComplete,
+    hideOrientation || Boolean(state.orientation),
     Boolean(unitObj),
     sizeBaseValid,
-    qtyValid,
-    Boolean(effectivePrintType),
-    Boolean(effectiveMaterial) && !widthExceedsMax,
-    Boolean(effectiveFinishing) && !strErr && !ceBad,
+    hidePrintType || Boolean(effectivePrintType),
+    hideMaterial || (
+      Boolean(effectiveMaterial)
+      && !widthExceedsMax
+      && !(stickerSub.showUvOpt && !effectiveUvPrintOption)
+      && !(stickerSub.isIcl && !(effectiveInkPrintOption && effectiveInkApplication))
+      && !(stickerSub.isFrn && !effectiveInkPrintOption)
+      && !(plotCutActive && !plotCutValid)
+      && !(stickerSub.isIlm && !sticker.isFstd && !effectiveLamination)
+    ),
+    hideFinishing || (Boolean(effectiveFinishing) && !strErr && !ceBad),
+    qtyValid && !posterLowArea && !moqLow && !(stickerSub.isIlm && sticker.isFstd && !effectiveLamination),
     designSelected,
-    packagePrice !== null && packagePrice >= 0,
+    packagePrice !== null && packagePrice >= 0 && (!installActive || installationCost > 0),
   ]
+  if (sticker.isInkjetLabel) {
+    const [uDone, sDone, pDone, mDone] = [doneSteps[2], doneSteps[3], doneSteps[4], doneSteps[5]]
+    doneSteps[2] = pDone
+    doneSteps[3] = mDone
+    doneSteps[4] = uDone
+    doneSteps[5] = sDone
+  }
   let openStep = 0
   while (openStep < doneSteps.length && doneSteps[openStep]) openStep++
   const ready = openStep >= doneSteps.length
 
+  // Totals: Installation + LO/PO + Universal 10-sen floor + Retail cash <50 sen ringgit drop
   const pkgNum = packagePrice ?? 0
-  const sub0 = pkgNum + finishingTotal + designFee + tripodCost
+  const sub0 = pkgNum + finishingTotal + designFee + tripodCost + installationCost
   const isLoPo = ctype === 'Retail' && state.paymentTerm === 'lo'
   const creditSurcharge = isLoPo ? Math.round(sub0 * cfg.lopoPct) / 100 : 0
   const subtotalGross = sub0 + creditSurcharge
-  const hasRoundingRule = !isBannerFamily(cat)
-  const cents = Math.round(subtotalGross * 100) % 100
-  const roundingDiscount = ctype === 'Retail' && hasRoundingRule && cents < 50 ? cents / 100 : 0
-  const total = +(Math.round(subtotalGross * 100) / 100 - roundingDiscount).toFixed(2)
+  const grossCents = Math.round(subtotalGross * 100)
+  const cents = grossCents % 100
+  const hasRoundingRule = !isBannerFamily(cat) && !isLoPo
+  const d0 = ctype === 'Retail' && hasRoundingRule && cents < 50 ? cents : 0
+  const d5 = (grossCents - d0) % 10
+  const roundingDiscount = (d0 + d5) / 100
+  const total = +((grossCents - d0 - d5) / 100).toFixed(2)
   const pricePerPc = qtyValid ? (pkgNum + finishingTotal) / qtyNum : 0
 
+  const paymentNote = ready
+    ? (total < 30
+      ? 'Orders below RM30 require full payment.'
+      : `50% deposit required: ${fmtRM(total / 2)}, balance ${fmtRM(total - total / 2)}.`)
+    : ''
+
+  const leadMatch = `${materialNote} ${stickerSubDesc}`.match(/(\d+-\d+)(?: working)? days/)
+  const leadTimeText = ready && leadMatch && effectiveDesign === 'No'
+    ? `${leadMatch[1]} working days (ready design only)`
+    : ''
+
+  // Next step prompt
+  let nextStepPrompt: string = STEP_PROMPTS[openStep] ?? ''
+  if (!ready) {
+    if (sticker.isMirrorkote && openStep === 3) {
+      nextStepPrompt = 'Enter width and height (fits a 13 × 19 in sheet, minimum 0.4 in).'
+    } else if (sticker.isSlMode && openStep === (sticker.isInkjetLabel ? 5 : 3)) {
+      nextStepPrompt = `Enter width and height (fits inside ${Math.round(usableWMm)} × ${Math.round(usableHMm)} mm, minimum 10 mm).`
+    } else if (isPoster && openStep === 3) {
+      nextStepPrompt = 'Enter width and height (minimum 2 in × 2 in). The total of all pieces must reach at least 12 in × 12 in.'
+    } else if (sticker.isInkjetLabel && openStep === 2) {
+      nextStepPrompt = 'Select the print type.'
+    } else if (sticker.isInkjetLabel && openStep === 3) {
+      nextStepPrompt = 'Select the material.'
+    } else if (sticker.isInkjetLabel && openStep === 4) {
+      nextStepPrompt = 'Select the unit.'
+    }
+  }
+
   // Artwork safe-zone guide computation
-  const guideMode: GuideMode = !sizeValid
+  const hideGuide = sticker.isSheetMode || (sticker.active && !effectiveFinishing)
+  const guideMode: GuideMode = !sizeValid || hideGuide
     ? ''
-    : f.startsWith('Wood') || f.startsWith('PVC Pipe')
-      ? 'rod'
-      : f === 'Cut To Size'
-        ? 'cut'
-        : f === INKJET_WS_LABEL
-          ? 'ws'
-          : isEyeletFinish(f)
-            ? 'eye'
-            : f === INKJET_FOLD_LABEL
-              ? 'fold'
-              : awd > 0
-                ? 'aws'
-                : apd > 0
-                  ? 'apk'
-                  : f.includes('Pocket')
-                    ? 'pocket'
-                    : ''
+    : isFabric && f
+      ? 'cut'
+      : f.startsWith('Wood') || f.startsWith('PVC Pipe')
+        ? 'rod'
+        : f === 'Cut To Size'
+          ? 'cut'
+          : f === INKJET_WS_LABEL
+            ? 'ws'
+            : isEyeletFinish(f)
+              ? 'eye'
+              : f === INKJET_FOLD_LABEL
+                ? 'fold'
+                : awd > 0
+                  ? 'aws'
+                  : apd > 0
+                    ? 'apk'
+                    : f.includes('Pocket')
+                      ? 'pocket'
+                      : ''
 
   const cpk = combinedPocketIn(f)
   const wG = widthIn + 2 * awd
@@ -1216,10 +1792,51 @@ export function deriveInkjet(
             : guideMode === 'cut'
               ? 'If the artwork ignores the safe zone, we print it as supplied and are not responsible if text or design near the edge is trimmed off.'
               : `If the artwork ignores the safe zone, we print it as supplied and are not responsible if the ${guideMode === 'ws' ? 'wood or pipe fitted later' : thingMap[guideMode]} covers the design or text.`
+
+    // Fabric-specific artwork guide wording (exact HTML line 323)
+    if (isFabric && f) {
+      const pm = /^(\d)in Pocket/.exec(f)
+      if (f === 'All Round Stitching') {
+        guideIntro = 'All four edges are stitched. Keep text and logos inside the 1" safe zone on every side so the stitches do not reach them.'
+      } else if (pm) {
+        guideIntro = `A ${pm[1]}in pocket is sewn on the left side${f.includes('Tails') ? ', with 2 tails (ties)' : ''}. The pocket is sewn directly on your design. If you do not want the stitches on your design, move your design inward by the pocket size. Keep text and logos inside the 1" safe zone all round.`
+      }
+      if (f !== 'Cut To Size') {
+        guideFooter = 'If you do not mind the stitches reaching your text or design, we proceed with your artwork as supplied. We are not responsible if the stitches are on your design or text.'
+      }
+    }
   }
 
   return {
     unitObj,
+    hideOrientation,
+    hidePrintType,
+    hideMaterial,
+    hideFinishing,
+    hideFeetUnit: sticker.hideFeetUnit,
+    hideInstallation,
+    allowedDesignCodes,
+    sticker,
+    stickerSub,
+    stickerSubDesc,
+    stickerArtworkNote,
+    mkAddOnLabel,
+    availableStdSheets,
+    effectiveStdSheet,
+    autoStdSheet,
+    sheetGeom,
+    sheetCapacity,
+    sheetsNeeded,
+    moqSheets,
+    moqError,
+    sheetNote,
+    plotCutActive,
+    plotCutValid,
+    plotCutWNum: Number.isFinite(plotCutWNum) ? plotCutWNum : 0,
+    plotCutHNum: Number.isFinite(plotCutHNum) ? plotCutHNum : 0,
+    plotCutArea,
+    plotCutFee,
+    plotCutNote,
     printTypeOptions,
     materialOptions,
     materialNote,
@@ -1227,6 +1844,10 @@ export function deriveInkjet(
     effectivePrintType,
     effectiveMaterial,
     effectiveFinishing,
+    effectiveUvPrintOption,
+    effectiveInkPrintOption,
+    effectiveInkApplication,
+    effectiveLamination,
     widthNum: Number.isFinite(w) ? w : 0,
     heightNum: Number.isFinite(h) ? h : 0,
     widthIn,
@@ -1240,6 +1861,12 @@ export function deriveInkjet(
     widthExceedsMax,
     sizeError,
     sizeNote,
+    qtyError,
+    posterLowArea,
+    posterMinQtyNeeded,
+    panelSplit,
+    minOrderBoard,
+    minOrderSqft,
     printTypeNote: PRINT_TYPE_NOTES[effectivePrintType] ?? '',
     laminationNote: isPoster && effectivePrintType.startsWith('Epson') ? 'Lamination required: Custom Quote' : '',
     finishingWarning,
@@ -1272,6 +1899,7 @@ export function deriveInkjet(
     designSelected,
     tripodQty,
     tripodCost,
+    installationCost,
     isLoPo,
     creditSurcharge,
     subtotalGross,
@@ -1279,10 +1907,12 @@ export function deriveInkjet(
     roundingDiscount,
     total,
     pricePerPc,
+    paymentNote,
+    leadTimeText,
     doneSteps,
     openStep,
     ready,
-    nextStepPrompt: STEP_PROMPTS[openStep] ?? '',
+    nextStepPrompt,
     wsTopIn,
     wsSideIn,
     isPocketBand: topBotPocketIn > 0,

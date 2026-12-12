@@ -4,8 +4,8 @@ import { useI18n } from '@/lib/i18n-context'
 import { money } from '@/lib/units'
 import { cn } from '@/lib/utils'
 
-export function TotalCard({ total, perPiece, perPieceDp = 2, formula, notices = [], pending, emptyTotalLabel, actions }: {
-  total: number | null; perPiece?: number | null; perPieceDp?: number; formula?: ReactNode; notices?: string[]; pending?: string | null; emptyTotalLabel?: string; actions?: ReactNode
+export function TotalCard({ total, perPiece, perPieceLabel, perPieceDp = 2, formula, paymentNote, notices = [], pending, emptyTotalLabel, actions }: {
+  total: number | null; perPiece?: number | null; perPieceLabel?: string; perPieceDp?: number; formula?: ReactNode; paymentNote?: string | null; notices?: string[]; pending?: string | null; emptyTotalLabel?: string; actions?: ReactNode
 }) {
   const { t } = useI18n()
   const ready = total !== null && !pending
@@ -23,11 +23,17 @@ export function TotalCard({ total, perPiece, perPieceDp = 2, formula, notices = 
         </div>
         {ready && perPiece != null && (
           <div className="shrink-0 rounded-xl bg-black/8 px-3 py-1.5 text-right">
-            <div className="text-[10px] font-bold tracking-wider text-brand-ink">{t.perPiece}</div>
+            <div className="text-[10px] font-bold tracking-wider text-brand-ink">{perPieceLabel ?? t.perPiece}</div>
             <div className="text-base font-extrabold tabular-nums sm:text-lg">{money(perPiece, perPieceDp)}</div>
           </div>
         )}
       </div>
+
+      {ready && paymentNote && (
+        <div className="mt-2.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-bold leading-snug text-white shadow-2xs sm:text-[13.5px]">
+          {paymentNote}
+        </div>
+      )}
 
       <div className="mt-2.5 rounded-lg bg-black/6 px-2.5 py-1.5 text-xs font-medium text-brand-ink sm:text-[13px]">
         {pending ?? formula}

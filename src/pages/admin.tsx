@@ -334,7 +334,7 @@ export default function AdminPage() {
 
   const [topTab, setTopTab] = useState<'prices' | 'staff'>('prices')
   const [category, setCategory] = useState<AdminCategoryId>('inkjet')
-  const [inkjetSub, setInkjetSub] = useState<'rates' | 'finishing' | 'design'>('rates')
+  const [inkjetSub, setInkjetSub] = useState<'rates' | 'finishing' | 'design' | 'v2'>('rates')
   const [query, setQuery] = useState('')
   const [advanced, setAdvanced] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -974,6 +974,7 @@ export default function AdminPage() {
                       { id: 'rates' as const, label: en ? '1. Print & Materials' : '1. Cetakan & Bahan' },
                       { id: 'finishing' as const, label: en ? '2. Finishing & Tripod' : '2. Kemasan & Tripod' },
                       { id: 'design' as const, label: en ? '3. Design & Terms' : '3. Rekaan & Terma' },
+                      { id: 'v2' as const, label: en ? '4. Fabric, Magnetic & Sticker' : '4. Kain, Magnet & Stiker' },
                     ]).map((st) => (
                       <button
                         key={st.id}
@@ -1179,6 +1180,7 @@ export default function AdminPage() {
                           <RateRow id="inkjet.design.ws" ctx={rowCtx} />
                           <RateRow id="inkjet.design.wl" ctx={rowCtx} />
                           <RateRow id="inkjet.design.fd" ctx={rowCtx} />
+                          <RateRow id="inkjet.design.dx" ctx={rowCtx} />
                         </div>
                       </Panel>
 
@@ -1190,6 +1192,88 @@ export default function AdminPage() {
                           <RateRow id="inkjet.agent_disc.lo" ctx={rowCtx} />
                           <RateRow id="inkjet.agent_disc.hi" ctx={rowCtx} />
                           <RateRow id="inkjet.lopo_pct" ctx={rowCtx} />
+                        </div>
+                      </Panel>
+                    </div>
+                  )}
+
+                  {inkjetSub === 'v2' && (
+                    <div className="space-y-4">
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        <Panel
+                          title={en ? 'Fabric Rates (Pongee / Polymesh / Trafela)' : 'Kadar Kain (Pongee / Polymesh / Trafela)'}
+                          subtitle={en ? 'Same rate for Retail & Agent' : 'Kadar sama untuk Retail & Ejen'}
+                        >
+                          <div className="divide-y divide-border/50">
+                            <RateRow id="inkjet.fabric.cut" ctx={rowCtx} />
+                            <RateRow id="inkjet.fabric.sewn" ctx={rowCtx} />
+                          </div>
+                        </Panel>
+
+                        <Panel
+                          title={en ? 'Magnetic Sheet 0.8mm' : 'Kepingan Magnet 0.8mm'}
+                          subtitle={en ? 'Auto-rounded to nearest 5 sen' : 'Dibundar automatik kepada 5 sen'}
+                          footer={
+                            <>
+                              Magnet only: Retail ={' '}
+                              <b className="text-foreground">
+                                {money(Math.round(inkCfg.magneticCost * inkCfg.magneticRetailMult * 20) / 20)}/sf
+                              </b>
+                              {' · Agent = '}
+                              <b className="text-foreground">
+                                {money(Math.round(inkCfg.magneticCost * inkCfg.magneticAgentMult * 20) / 20)}/sf
+                              </b>
+                            </>
+                          }
+                        >
+                          <div className="divide-y divide-border/50">
+                            <RateRow id="inkjet.magnetic.cost" ctx={rowCtx} />
+                            <RateRow id="inkjet.magnetic.retail_mult" ctx={rowCtx} />
+                            <RateRow id="inkjet.magnetic.agent_mult" ctx={rowCtx} />
+                          </div>
+                        </Panel>
+                      </div>
+
+                      <Panel
+                        title={en ? 'Sticker Suite Markups (Supplier Cost Multipliers)' : 'Gandaan Suite Stiker (Faktor Kos Pembekal)'}
+                        subtitle={en ? 'Controls Retail & Agent margins while keeping supplier tables intact' : 'Mengawal margin Retail & Ejen atas jadual kos pembekal'}
+                      >
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[520px] border-collapse text-left">
+                            <thead>
+                              <tr>
+                                <th className={TH_CLS}>{en ? 'Sticker Family' : 'Kumpulan Stiker'}</th>
+                                <th className={cn(TH_CLS, 'text-right')}>Retail (×)</th>
+                                <th className={cn(TH_CLS, 'text-right')}>Agent (×)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr className={ZEBRA_TR}>
+                                <td className="px-3.5 py-2.5">
+                                  <div className="text-sm font-semibold">Standard Mirrorkote (13×19″)</div>
+                                  <div className="text-[11px] text-muted-foreground">{en ? 'Base RM 5.00 + lam/die-cut × multiplier' : 'Asas RM 5.00 + lam/die-cut × gandaan'}</div>
+                                </td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.mk_retail_mult" ctx={rowCtx} /></td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.mk_agent_mult" ctx={rowCtx} /></td>
+                              </tr>
+                              <tr className={ZEBRA_TR}>
+                                <td className="px-3.5 py-2.5">
+                                  <div className="text-sm font-semibold">Digital UV &amp; Inkjet Label</div>
+                                  <div className="text-[11px] text-muted-foreground">{en ? 'A4 & large label sheet multiplier' : 'Gandaan helaian label A4 & besar'}</div>
+                                </td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.uv_retail_mult" ctx={rowCtx} /></td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.uv_agent_mult" ctx={rowCtx} /></td>
+                              </tr>
+                              <tr className={ZEBRA_TR}>
+                                <td className="px-3.5 py-2.5">
+                                  <div className="text-sm font-semibold">Floor / Vehicle / Roadtax Sheets</div>
+                                  <div className="text-[11px] text-muted-foreground">{en ? 'Rounded to nearest 5 sen per sqft' : 'Dibundar 5 sen setiap kps'}</div>
+                                </td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.sheet_retail_mult" ctx={rowCtx} /></td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.sheet_agent_mult" ctx={rowCtx} /></td>
+                              </tr>
+                            </tbody>
+                          </table>
                         </div>
                       </Panel>
                     </div>

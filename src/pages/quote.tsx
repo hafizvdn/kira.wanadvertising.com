@@ -114,6 +114,11 @@ export default function QuotePage() {
           </Table>
         </div>
         <footer className="mt-8 space-y-1 text-xs text-muted-foreground">
+          {line.paymentNote && (
+            <p className="mb-2 rounded-lg bg-red-600/10 px-3 py-2 text-xs font-bold text-red-700 dark:bg-red-500/15 dark:text-red-300 print:border print:border-red-600 print:bg-white print:text-red-700">
+              • {line.paymentNote}
+            </p>
+          )}
           <p>• {t.quoteValidPrefix} {validity} {t.quoteValidSuffix}</p>
           <p>• {t.quoteExcl}</p>
           <p>• {t.quoteArtwork}</p>

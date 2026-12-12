@@ -231,6 +231,68 @@ const STATIC_CATALOG: AdminCatalogItem[] = [
     title: { en: 'FD — Full Design', ms: 'FD — Rekaan Penuh' }, desc: { en: 'Full layout from scratch', ms: 'Rekaan penuh dari mula' },
     unit: 'RM', defaultRate: INKJET_DEFAULT_RATES['inkjet.design.fd'],
   },
+  {
+    id: 'inkjet.design.dx', calculator: 'inkjet', key: 'design.dx', sheetLabel: 'Inkjet Design DX: Die-Cut Files & Process (RM)',
+    title: { en: 'DX — Label Die-Cut File', ms: 'DX — Fail Die-Cut Label' }, desc: { en: 'Adding die cut files and process (Label Sticker)', ms: 'Menambah fail & proses die-cut (Stiker Label)' },
+    unit: 'RM', defaultRate: INKJET_DEFAULT_RATES['inkjet.design.dx'],
+  },
+
+  // Inkjet Printing v2 — Fabric, Magnetic Sheet & Sticker High-Level Levers
+  {
+    id: 'inkjet.fabric.cut', calculator: 'inkjet', key: 'fabric.cut', sheetLabel: 'Inkjet Fabric Cut To Size (RM/sqft)',
+    title: { en: 'Fabric — Cut To Size', ms: 'Kain — Potong Ikut Saiz' }, desc: { en: 'Pongee / Polymesh / Trafela (Retail & Agent)', ms: 'Pongee / Polymesh / Trafela (Retail & Ejen)' },
+    unit: 'RM/sqft', defaultRate: INKJET_DEFAULT_RATES['inkjet.fabric.cut'],
+  },
+  {
+    id: 'inkjet.fabric.sewn', calculator: 'inkjet', key: 'fabric.sewn', sheetLabel: 'Inkjet Fabric Stitching / Pocket (RM/sqft)',
+    title: { en: 'Fabric — Stitching / Pocket / Tails', ms: 'Kain — Jahitan / Poket / Tali' }, desc: { en: 'All Round Stitching & Left Pocket + Tails', ms: 'Jahitan keliling & Poket Kiri + Tali' },
+    unit: 'RM/sqft', defaultRate: INKJET_DEFAULT_RATES['inkjet.fabric.sewn'],
+  },
+  {
+    id: 'inkjet.magnetic.cost', calculator: 'inkjet', key: 'magnetic.cost', sheetLabel: 'Inkjet Magnetic Sheet 0.8mm Base Cost (RM/sqft)',
+    title: { en: 'Magnetic 0.8mm Base Cost', ms: 'Kos Asas Magnet 0.8mm' }, desc: { en: 'Multiplied by Retail / Agent factor, rounded to 5 sen', ms: 'Didarab faktor Retail / Ejen, dibundar 5 sen' },
+    unit: 'RM/sqft', defaultRate: INKJET_DEFAULT_RATES['inkjet.magnetic.cost'],
+  },
+  {
+    id: 'inkjet.magnetic.retail_mult', calculator: 'inkjet', key: 'magnetic.retail_mult', sheetLabel: 'Inkjet Magnetic Retail Multiplier (x)',
+    title: { en: 'Magnetic Retail Multiplier', ms: 'Gandaan Retail Magnet' }, desc: { en: 'Default 2.2x → RM 4.60 / sqft', ms: 'Lalai 2.2x → RM 4.60 / kps' },
+    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.magnetic.retail_mult'],
+  },
+  {
+    id: 'inkjet.magnetic.agent_mult', calculator: 'inkjet', key: 'magnetic.agent_mult', sheetLabel: 'Inkjet Magnetic Agent Multiplier (x)',
+    title: { en: 'Magnetic Agent Multiplier', ms: 'Gandaan Ejen Magnet' }, desc: { en: 'Default 1.9x → RM 4.00 / sqft', ms: 'Lalai 1.9x → RM 4.00 / kps' },
+    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.magnetic.agent_mult'],
+  },
+  {
+    id: 'inkjet.sticker.mk_retail_mult', calculator: 'inkjet', key: 'sticker.mk_retail_mult', sheetLabel: 'Inkjet Sticker Mirrorkote Retail Multiplier (x)',
+    title: { en: 'Mirrorkote Retail Markup', ms: 'Gandaan Retail Mirrorkote' }, desc: { en: 'Standard Mirrorkote 13×19″ sheet multiplier', ms: 'Gandaan helaian Standard Mirrorkote 13×19″' },
+    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.mk_retail_mult'],
+  },
+  {
+    id: 'inkjet.sticker.mk_agent_mult', calculator: 'inkjet', key: 'sticker.mk_agent_mult', sheetLabel: 'Inkjet Sticker Mirrorkote Agent Multiplier (x)',
+    title: { en: 'Mirrorkote Agent Markup', ms: 'Gandaan Ejen Mirrorkote' }, desc: { en: 'Standard Mirrorkote Agent multiplier', ms: 'Gandaan Ejen Standard Mirrorkote' },
+    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.mk_agent_mult'],
+  },
+  {
+    id: 'inkjet.sticker.uv_retail_mult', calculator: 'inkjet', key: 'sticker.uv_retail_mult', sheetLabel: 'Inkjet Label / Digital UV Retail Multiplier (x)',
+    title: { en: 'Label / Digital UV Retail Markup', ms: 'Gandaan Retail Label / UV Digital' }, desc: { en: 'Digital UV & Inkjet Label Retail multiplier', ms: 'Gandaan Retail UV Digital & Label Inkjet' },
+    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.uv_retail_mult'],
+  },
+  {
+    id: 'inkjet.sticker.uv_agent_mult', calculator: 'inkjet', key: 'sticker.uv_agent_mult', sheetLabel: 'Inkjet Label / Digital UV Agent Multiplier (x)',
+    title: { en: 'Label / Digital UV Agent Markup', ms: 'Gandaan Ejen Label / UV Digital' }, desc: { en: 'Digital UV & Inkjet Label Agent multiplier', ms: 'Gandaan Ejen UV Digital & Label Inkjet' },
+    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.uv_agent_mult'],
+  },
+  {
+    id: 'inkjet.sticker.sheet_retail_mult', calculator: 'inkjet', key: 'sticker.sheet_retail_mult', sheetLabel: 'Inkjet Sticker Sheet Retail Multiplier (x)',
+    title: { en: 'Floor / Vehicle / Roadtax Retail Markup', ms: 'Gandaan Retail Lantai / Kenderaan / Roadtax' }, desc: { en: 'Default 2.30x supplier cost, rounded to 5 sen', ms: 'Lalai 2.30x kos pembekal, dibundar 5 sen' },
+    unit: '×', step: '0.01', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.sheet_retail_mult'],
+  },
+  {
+    id: 'inkjet.sticker.sheet_agent_mult', calculator: 'inkjet', key: 'sticker.sheet_agent_mult', sheetLabel: 'Inkjet Sticker Sheet Agent Multiplier (x)',
+    title: { en: 'Floor / Vehicle / Roadtax Agent Markup', ms: 'Gandaan Ejen Lantai / Kenderaan / Roadtax' }, desc: { en: 'Default 1.91x supplier cost, rounded to 5 sen', ms: 'Lalai 1.91x kos pembekal, dibundar 5 sen' },
+    unit: '×', step: '0.01', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.sheet_agent_mult'],
+  },
 
   // Legacy Banner keys (kept as fallbackOnly so existing Sheet rows & defaults.json stay intact)
   {

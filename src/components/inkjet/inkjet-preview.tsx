@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import {
   isBannerFamily, isEyeletFinish, type InkjetCategorySlug, type InkjetDerived, type InkjetSpecState,
 } from '@/lib/pricing/inkjet'
+import { buildInkjetSpecLine } from './copy-preview'
 
 interface PreviewProps {
   state: InkjetSpecState
   d: InkjetDerived
   expanded?: boolean
+  svgRef?: RefObject<SVGSVGElement | null>
 }
 
 function trimKnife(kx: number, ky: number, deg: number, key: string) {
@@ -45,39 +47,55 @@ function waveString(x0: number, y0: number, dx: number, lp: number, key: string)
   return <path key={key} d={path} fill="none" stroke="#15803d" strokeWidth="1.8" strokeLinecap="round" />
 }
 
-export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
+export function InkjetPreviewSvg({ state, d, expanded, svgRef }: PreviewProps) {
   if (!d.sizeValid || !d.unitObj) {
     return (
       <div className="flex h-56 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 px-6 text-center">
         <p className="text-xs font-medium text-muted-foreground">
-          Enter unit, width, and height to see the to-scale preview beside a 5 ft person.
+          Enter unit, width, and height to see the live to-scale preview.
         </p>
       </div>
     )
   }
 
+  const u = d.unitObj.inchesPerUnit
+  const fmtU = (val: number) => `${+val.toFixed(2)} ${d.unitObj?.abbr ?? ''}`
   const f = d.effectiveFinishing
+  const isFabric = state.category === 'Fabric'
+  const isMagnetic = state.category === 'Magnetic Sheet'
+  const isSheet = d.sticker.isSheetMode
+  const minBoard = !isSheet ? d.minOrderBoard : null
+
   const W = 540
-  const H = expanded ? 360 : 285
+  const H = expanded ? 390 : isSheet ? 340 : 290
   const padL = d.wsTopIn > 0 ? 102 : 70
-  const padT = f.includes('Wire') ? 48 : 32
-  const gap = 36
-  const lab = 48
-  const MAN = 60
-  const MW = 18
+  const padT = f.includes('Wire') ? 48 : 34
+  const hideMan = isSheet || Boolean(minBoard)
+  const gap = hideMan ? 0 : 36
+  const lab = hideMan ? 24 : 48
+  const MAN = hideMan ? 0 : 60
+  const MW = hideMan ? 0 : 18
 
   const trip = state.category === 'Bunting' && d.tripodQty > 0
   const lift = trip ? 18 : 0
-  const wI = d.widthIn + 2 * d.wsSideIn
-  const hI = d.heightIn + 2 * d.wsTopIn
-  const tall = Math.max(hI + lift, MAN)
-  const sc = Math.min((W - padL - gap - lab - 12) / (wI + MW), (H - padT - 34) / tall)
+  const wI = minBoard
+    ? minBoard.bwIn
+    : isSheet
+      ? d.sheetGeom.sheetWMm / 25.4
+      : d.widthIn + 2 * d.wsSideIn
+  const hI = minBoard
+    ? minBoard.bhIn
+    : isSheet
+      ? d.sheetGeom.sheetHMm / 25.4
+      : d.heightIn + 2 * d.wsTopIn
+  const tall = Math.max(hI + lift, MAN || 1)
+  const sc = Math.min((W - padL - gap - lab - 12) / (wI + MW), (H - padT - 38) / tall)
 
-  const bw = Math.max(6, wI * sc)
-  const bh = Math.max(6, hI * sc)
+  const bw = Math.max(10, wI * sc)
+  const bh = Math.max(10, hI * sc)
   const grp = bw + gap + MW * sc
   const x = padL + (W - padL - lab - 12 - grp) / 2
-  const gy = padT + (H - padT - 34 + tall * sc) / 2
+  const gy = padT + (H - padT - 38 + tall * sc) / 2
   const y = gy - bh - lift * sc
   const mx = x + bw + gap
   const mh = MAN * sc
@@ -87,7 +105,7 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
   const wsSidePx = d.wsSideIn * sc
   const isWood = f.startsWith('Wood')
   const isPvc = f.startsWith('PVC Pipe')
-  const isCut = f === 'Cut To Size'
+  const isCut = f === 'Cut To Size' && !isSheet && !minBoard
   const shape = f.includes('Swallowtail') ? 'sw' : f.includes('Pointed') ? 'pt' : ''
   const sd = shape ? Math.min(bh * 0.22, bw * 0.5) : 0
 
@@ -95,19 +113,129 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
   const innerH = bh - 2 * wsPx
   const fontSize = Math.max(7, Math.min(18, innerH * 0.2, (bw - 2 * wsSidePx - 10) / (labelTxt.length * 0.68)))
 
-  const fmtU = (val: number) => `${+val.toFixed(2)} ${d.unitObj?.abbr ?? ''}`
-  const u = d.unitObj.inchesPerUnit
+  // Sticker surface textures & folded peel corner
+  const isStickerSurface = state.category === 'Sticker' && !isSheet && !minBoard && Boolean(d.effectiveMaterial)
+  const matName = d.effectiveMaterial
+  const isOwvTex = /One Way/i.test(matName)
+  const isFoilTex = matName.startsWith('Coarse')
+  const isClearTex = /Clear|Transparent/i.test(matName)
+  const isBlackBack = /Black Back/i.test(matName)
+  const isGreyBack = /Grey Back/i.test(matName)
+  const foldSz = isStickerSurface ? Math.max(12, Math.min(32, Math.min(bw, bh) * 0.16)) : 0
+  const stickerFill = isOwvTex
+    ? 'url(#inkjet-owv-dots)'
+    : isFoilTex
+      ? 'url(#inkjet-foil-grad)'
+      : isClearTex
+        ? 'url(#inkjet-clear-grad)'
+        : isMagnetic && d.effectivePrintType !== 'UV Ink 1200 Dpi'
+          ? '#64748b'
+          : '#ffffff'
 
-  // Build product shape points if Swallowtail / Pointed
+  // Build product shape points if Swallowtail / Pointed / Sticker peeled corner
   const polyPoints = shape === 'sw'
     ? `${x},${y} ${x + bw},${y} ${x + bw},${y + bh} ${x + bw / 2},${y + bh - sd} ${x},${y + bh}`
     : shape === 'pt'
       ? `${x},${y} ${x + bw},${y} ${x + bw},${y + bh - sd} ${x + bw / 2},${y + bh} ${x},${y + bh - sd}`
+      : isStickerSurface
+        ? `${x},${y} ${x + bw},${y} ${x + bw},${y + bh - foldSz} ${x + bw - foldSz},${y + bh} ${x},${y + bh}`
+        : ''
+
+  // Sheet Layout SVG cells
+  let sheetCellsNode: ReactNode = null
+  if (isSheet) {
+    const { sheetWMm, sheetHMm, marginMm, usableWMm, usableHMm, gapMm } = d.sheetGeom
+    const cc = d.sheetCapacity
+    const shown = d.qtyValid ? Math.min(d.qtyNum, cc.cap) : cc.cap
+    const ox = marginMm + (usableWMm - (cc.cols * cc.effWMm + Math.max(0, cc.cols - 1) * gapMm)) / 2
+    const oy = marginMm + (usableHMm - (cc.rows * cc.effHMm + Math.max(0, cc.rows - 1) * gapMm)) / 2
+    const sx = bw / sheetWMm
+    const sy = bh / sheetHMm
+    const cellRects: ReactNode[] = []
+    if (!d.sticker.isMixedShape && cc.cap > 0 && cc.cap <= 2500) {
+      let n = 0
+      for (let j = 0; j < cc.rows; j++) {
+        for (let i = 0; i < cc.cols; i++) {
+          const rx = x + (ox + i * (cc.effWMm + gapMm)) * sx
+          const ry = y + (oy + j * (cc.effHMm + gapMm)) * sy
+          const rw = cc.effWMm * sx
+          const rh = cc.effHMm * sy
+          const active = n++ < shown
+          cellRects.push(
+            <rect
+              key={`c-${j}-${i}`}
+              x={rx} y={ry} width={rw} height={rh}
+              fill={active ? '#facc15' : '#fef3c7'}
+              stroke={active ? '#b45309' : '#e5d9a8'}
+              strokeWidth="0.6"
+            />,
+          )
+        }
+      }
+    }
+    const subTag = d.sticker.isFstd
+      ? (d.sticker.isVehicleDieCut
+          ? (d.sticker.isRoadtax
+              ? (d.sticker.sub === 'Kiss-Cut Singles' ? ' · kiss-cut singles' : ' · cut to size')
+              : d.sticker.isTransferTape ? ' · die-cut + transfer tape' : ' · die-cut pages')
+          : d.sticker.sub === 'Kiss-Cut Singles' ? ' · individual pieces' : ' · cut to size')
       : ''
+    const badgeTop = d.sticker.isMixedShape ? `${d.qtyValid ? d.qtyNum : 0} sheets A4` : `${shown} pcs`
+    const badgeSub = d.sticker.isMixedShape ? 'mixed shapes' : `capacity ${cc.cap}${subTag}`
+    const badgeW = Math.min(bw - 8, Math.max(118, Math.max(badgeTop.length, badgeSub.length) * 6.4 + 24))
+    sheetCellsNode = (
+      <g>
+        <rect
+          x={x + marginMm * sx} y={y + marginMm * sy}
+          width={usableWMm * sx} height={usableHMm * sy}
+          fill="none" stroke="#d6a43a" strokeWidth="1" strokeDasharray="4 3"
+        />
+        {cellRects}
+        <g transform={`translate(${x + bw / 2} ${y + bh / 2})`}>
+          <rect
+            x={-badgeW / 2} y={-20} width={badgeW} height={40} rx="10"
+            fill="#ffffff" stroke="#facc15" strokeWidth="2"
+          />
+          <text y="-3" textAnchor="middle" fill="#18181b" fontSize="11.5" fontWeight="700">{badgeTop}</text>
+          <text y="11" textAnchor="middle" fill="#52525b" fontSize="9.5" fontWeight="500">{badgeSub}</text>
+        </g>
+      </g>
+    )
+  }
+
+  // Minimum-Order Board tiles
+  let minBoardNode: ReactNode = null
+  if (minBoard) {
+    const sx = bw / minBoard.bwIn
+    const sy = bh / minBoard.bhIn
+    const uvp = !(isMagnetic && d.effectivePrintType !== 'UV Ink 1200 Dpi')
+    const tiles: ReactNode[] = []
+    for (let n = 0; n < minBoard.shown; n++) {
+      const i = n % minBoard.cols
+      const j = Math.floor(n / minBoard.cols)
+      const tx = x + (i * d.chargedWidthIn + (d.chargedWidthIn - d.widthIn) / 2) * sx
+      const ty = y + (j * d.chargedHeightIn + (d.chargedHeightIn - d.heightIn) / 2) * sy
+      tiles.push(
+        <rect
+          key={`mb-${n}`}
+          x={tx} y={ty} width={d.widthIn * sx} height={d.heightIn * sy}
+          fill={uvp ? '#ffffff' : '#6b7280'}
+          stroke={uvp ? '#b45309' : '#374151'}
+          strokeWidth="0.9"
+        />,
+      )
+    }
+    minBoardNode = (
+      <g>
+        <rect x={x} y={y} width={bw} height={bh} fill="#cbd0d6" stroke="#6b7280" strokeWidth="1.2" />
+        {tiles}
+      </g>
+    )
+  }
 
   // Eyelets
   const eyeletDots: ReactNode[] = []
-  if (isEyeletFinish(f)) {
+  if (!isSheet && !minBoard && isEyeletFinish(f)) {
     const ecn = d.eyeletLayout
     const es = Math.max(2.5, Math.min(8, sc * 0.75, bw / 5, bh / 5))
     const r = es / 2
@@ -145,7 +273,7 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
 
   // String visuals
   const stringNodes: ReactNode[] = []
-  if (f.includes('String')) {
+  if (!isSheet && !minBoard && f.includes('String')) {
     const nIn = d.stringWithFold ? Math.min(d.stringCount, 2) : 0
     const nOut = Math.min(Math.max(0, d.stringCount - nIn), 6)
     const lp = Math.min(bw * 1.15, d.stringLengthFt * 12 * sc)
@@ -172,11 +300,39 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
     )
   }
 
+  // Contextual preview caption (sheet / panel / min board / plot cut)
+  let previewCaption = ''
+  if (minBoard) {
+    previewCaption = `Minimum order ${minBoard.pminSqft} sqft: shown on a ${+(Math.min(minBoard.bhIn, minBoard.bwIn) / 12).toFixed(2)}ft × ${+(Math.max(minBoard.bhIn, minBoard.bwIn) / 12).toFixed(2)}ft board${
+      minBoard.shown < d.qtyNum ? ` (${minBoard.shown} of ${d.qtyNum} pcs shown).` : '.'
+    }`
+  } else if (d.panelSplit) {
+    previewCaption = `${d.panelSplit.count} panels, ${fmtU(d.panelSplit.panelWIn / u)} × ${fmtU(d.panelSplit.panelHIn / u)} each. Red dashed line: join.`
+  } else if (d.plotCutValid && !isSheet) {
+    previewCaption = `Dashed red box: plot cut area ${+d.plotCutWNum.toFixed(2)} × ${+d.plotCutHNum.toFixed(2)} ${d.unitObj.abbr}, centred on the sticker.`
+  } else if (d.sticker.isSlMode) {
+    previewCaption = `Dashed line: safe zone ${fmtU(d.sheetGeom.usableWMm / 25.4 / u)} × ${fmtU(d.sheetGeom.usableHMm / 25.4 / u)} · Gap ${fmtU(d.sheetGeom.gapMm / 25.4 / u)} (Die Cut)`
+  }
+
+  const dimTopLabel = minBoard
+    ? fmtU(minBoard.bwIn / u)
+    : isSheet
+      ? fmtU(d.sheetGeom.sheetWMm / 25.4 / u)
+      : fmtU(d.widthNum)
+  const dimLeftLabel = minBoard
+    ? fmtU(minBoard.bhIn / u)
+    : isSheet
+      ? fmtU(d.sheetGeom.sheetHMm / 25.4 / u)
+      : d.wsTopIn > 0
+        ? `${fmtU(d.heightNum)} print`
+        : fmtU(d.heightNum)
+
   return (
     <div className="space-y-2">
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className={expanded ? 'mx-auto block h-auto max-h-[65vh] w-full' : 'mx-auto block h-auto max-h-[300px] w-full'}
+        className={expanded ? 'mx-auto block h-auto max-h-[65vh] w-full' : 'mx-auto block h-auto max-h-[340px] w-full'}
         role="img"
         aria-label={`${state.category} to-scale preview`}
       >
@@ -185,13 +341,34 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
             <rect width="8" height="8" fill="#ffffff" />
             <line x1="0" y1="0" x2="0" y2="8" stroke="#e2e8f0" strokeWidth="3.5" />
           </pattern>
+          <pattern id="inkjet-owv-dots" width="7" height="7" patternUnits="userSpaceOnUse">
+            <rect width="7" height="7" fill="#e4e4e0" />
+            <circle cx="3.5" cy="3.5" r="1.6" fill="#fafaf7" />
+          </pattern>
+          <linearGradient id="inkjet-foil-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#c4c9ce" />
+            <stop offset="25%" stopColor="#f4f6f7" />
+            <stop offset="50%" stopColor="#a9afb5" />
+            <stop offset="75%" stopColor="#eef0f2" />
+            <stop offset="100%" stopColor="#b4bac0" />
+          </linearGradient>
+          <linearGradient id="inkjet-clear-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#e8f1f8" />
+            <stop offset="40%" stopColor="#f9fcfe" />
+            <stop offset="70%" stopColor="#dbe8f2" />
+            <stop offset="100%" stopColor="#f5fafd" />
+          </linearGradient>
+          <linearGradient id="inkjet-fold-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={isBlackBack ? '#2e2e2e' : isGreyBack ? '#9aa09a' : '#f3f3f0'} />
+            <stop offset="100%" stopColor={isBlackBack ? '#0b0b0b' : isGreyBack ? '#6b706b' : '#d2d2cc'} />
+          </linearGradient>
         </defs>
 
         {/* Ground line */}
-        <line x1={x - 14} y1={gy} x2={mx + mw + 16} y2={gy} stroke="var(--border)" strokeWidth="2" strokeLinecap="round" />
+        <line x1={x - 14} y1={gy} x2={hideMan ? x + bw + 14 : mx + mw + 16} y2={gy} stroke="#d6d3cb" strokeWidth="2" strokeLinecap="round" />
 
         {/* Behind layer: Tripod stand */}
-        {trip && (() => {
+        {!hideMan && trip && (() => {
           const px = x + bw / 2
           const top = y - Math.max(4, 2 * sc)
           const lw = Math.max(2, Math.min(4, 0.9 * sc))
@@ -210,7 +387,7 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
         })()}
 
         {/* Behind layer: Wood / PVC rods */}
-        {(isWood || isPvc) && [y, y + bh - sd].map((yy, idx) => (
+        {!hideMan && (isWood || isPvc) && [y, y + bh - sd].map((yy, idx) => (
           <g key={`rod-b-${idx}`}>
             <rect x={x - rodEx} y={yy - rodTh / 2} width={bw + 2 * rodEx} height={rodTh} fill={rodColor} />
             <ellipse cx={x - rodEx} cy={yy} rx={rodTh / 4} ry={rodTh / 2} fill={rodEnd} stroke={rodColor} strokeWidth="0.6" />
@@ -218,158 +395,256 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
           </g>
         ))}
 
-        {/* Main product rectangle / polygon */}
-        {polyPoints ? (
-          <polygon
-            points={polyPoints}
-            fill="#ffffff"
-            stroke="#94a3b8"
-            strokeWidth="1.2"
-          />
+        {/* Main body: Min-Order Board OR Sheet OR Product */}
+        {minBoard ? (
+          minBoardNode
         ) : (
-          <rect
-            x={x} y={y} width={bw} height={bh}
-            fill="#ffffff"
-            stroke={isCut ? '#475569' : '#94a3b8'}
-            strokeWidth="1.2"
-            strokeDasharray={isCut ? '4 2' : undefined}
-          />
-        )}
-
-        {/* White space / Pocket bands */}
-        {d.wsTopIn > 0 && (
-          <g>
-            <rect
-              x={x} y={y} width={bw} height={wsPx}
-              fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
-              stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
-            />
-            <rect
-              x={x} y={y + bh - wsPx} width={bw} height={wsPx}
-              fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
-              stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
-            />
-            {d.wsSideIn > 0 && (
-              <>
-                <rect
-                  x={x} y={y + wsPx} width={wsSidePx} height={Math.max(0, bh - 2 * wsPx)}
-                  fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
-                  stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
-                />
-                <rect
-                  x={x + bw - wsSidePx} y={y + wsPx} width={wsSidePx} height={Math.max(0, bh - 2 * wsPx)}
-                  fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
-                  stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
-                />
-              </>
+          <>
+            {polyPoints ? (
+              <polygon
+                points={polyPoints}
+                fill={stickerFill}
+                stroke={isCut ? '#475569' : '#94a3b8'}
+                strokeWidth="1.2"
+                strokeDasharray={isCut ? '4 2' : undefined}
+              />
+            ) : (
+              <rect
+                x={x} y={y} width={bw} height={bh}
+                fill={isSheet ? '#ffffff' : stickerFill}
+                stroke={isCut ? '#475569' : '#94a3b8'}
+                strokeWidth="1.2"
+                strokeDasharray={isCut ? '4 2' : undefined}
+              />
             )}
-          </g>
-        )}
 
-        {/* Combined pocket inner dashed frame (Billboard 6"+3" / 12"+6") */}
-        {d.combinedPocketIn > 0 && (() => {
-          const q = Math.min(d.combinedPocketIn * sc, bw / 3, bh / 3)
-          return (
-            <rect
-              x={x + q} y={y + q} width={Math.max(0, bw - 2 * q)} height={Math.max(0, bh - 2 * q)}
-              fill="none" stroke="#64748b" strokeWidth="1.1" strokeDasharray="5 3"
-            />
-          )
-        })()}
-
-        {/* Banner family 1" fold inner dashed line */}
-        {isBannerFamily(state.category) && f && f !== 'Cut To Size' && (() => {
-          const fi = Math.max(3, Math.min(bw / 6, bh / 6, sc))
-          return (
-            <rect
-              x={x + fi} y={y + fi} width={Math.max(0, bw - 2 * fi)} height={Math.max(0, bh - 2 * fi)}
-              fill="none" stroke="#00000040" strokeWidth="1" strokeDasharray="4 3"
-            />
-          )
-        })()}
-
-        {/* Product title + brand underline */}
-        <text
-          x={x + bw / 2}
-          y={y + bh / 2 - 2}
-          textAnchor="middle"
-          dominantBaseline="middle"
-          fill="#18181b"
-          fontSize={fontSize}
-          fontWeight="800"
-        >
-          {labelTxt}
-        </text>
-        <rect
-          x={x + bw / 2 - Math.min(20, bw * 0.25)}
-          y={y + bh / 2 + fontSize * 0.6}
-          width={Math.min(40, bw * 0.5)}
-          height={Math.max(2, fontSize * 0.18)}
-          rx="1"
-          fill="#ffcc08"
-        />
-
-        {/* Front layer: Wood/PVC sleeve, nails, hanging wire */}
-        {(isWood || isPvc) && (
-          <g>
-            {f.includes('Wire') && (
+            {isSheet ? (
+              sheetCellsNode
+            ) : (
               <>
-                {wireCurl(x + bw / 2, y, -1, Math.min(28, Math.max(12, bh * 0.12)), 'wt')}
-                {wireCurl(x + bw / 2, y + bh - sd, 1, Math.min(14, Math.max(8, bh * 0.06)), 'wb')}
-              </>
-            )}
-            {[y, y + bh - sd].map((yy, idx) => (
-              <g key={`rod-f-${idx}`}>
-                <rect x={x} y={yy - rodTh / 2} width={bw} height={rodTh} rx={rodTh / 3} fill="#f5f5f0" stroke="#a8a29e" strokeWidth="0.6" />
-                {f.includes('Nail') && (
-                  <>
-                    <circle cx={x + bw / 2} cy={yy} r={Math.max(2, rodTh / 3)} fill="#9ca3af" />
-                    <circle cx={x + bw / 2} cy={yy} r={Math.max(1.2, rodTh / 6)} fill="#374151" />
-                  </>
+                {/* White space / Pocket bands */}
+                {d.wsTopIn > 0 && (
+                  <g>
+                    <rect
+                      x={x} y={y} width={bw} height={wsPx}
+                      fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
+                      stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
+                    />
+                    <rect
+                      x={x} y={y + bh - wsPx} width={bw} height={wsPx}
+                      fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
+                      stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
+                    />
+                    {d.wsSideIn > 0 && (
+                      <>
+                        <rect
+                          x={x} y={y + wsPx} width={wsSidePx} height={Math.max(0, bh - 2 * wsPx)}
+                          fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
+                          stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
+                        />
+                        <rect
+                          x={x + bw - wsSidePx} y={y + wsPx} width={wsSidePx} height={Math.max(0, bh - 2 * wsPx)}
+                          fill={d.isPocketBand ? '#f1f5f9' : 'url(#inkjet-ws-hatch)'}
+                          stroke="#94a3b8" strokeWidth="0.6" strokeDasharray="3 2"
+                        />
+                      </>
+                    )}
+                  </g>
                 )}
-              </g>
-            ))}
-          </g>
-        )}
 
-        {/* Front layer: Cut-to-size trim knives */}
-        {isCut && (
-          <g>
-            {trimKnife(x + bw * 0.3, y, -90, 'k1')}
-            {trimKnife(x + bw * 0.7, y + bh, 90, 'k2')}
-            {trimKnife(x, y + bh * 0.25, 180, 'k3')}
-            {trimKnife(x + bw, y + bh * 0.75, 0, 'k4')}
-          </g>
-        )}
+                {/* Combined pocket inner dashed frame */}
+                {d.combinedPocketIn > 0 && (() => {
+                  const q = Math.min(d.combinedPocketIn * sc, bw / 3, bh / 3)
+                  return (
+                    <rect
+                      x={x + q} y={y + q} width={Math.max(0, bw - 2 * q)} height={Math.max(0, bh - 2 * q)}
+                      fill="none" stroke="#64748b" strokeWidth="1.1" strokeDasharray="5 3"
+                    />
+                  )
+                })()}
 
-        {/* Front layer: Eyelets & Strings */}
-        {eyeletDots}
-        {stringNodes}
+                {/* Banner family 1" fold inner dashed line */}
+                {isBannerFamily(state.category) && f && f !== 'Cut To Size' && (() => {
+                  const fi = Math.max(3, Math.min(bw / 6, bh / 6, sc))
+                  return (
+                    <rect
+                      x={x + fi} y={y + fi} width={Math.max(0, bw - 2 * fi)} height={Math.max(0, bh - 2 * fi)}
+                      fill="none" stroke="#00000040" strokeWidth="1" strokeDasharray="4 3"
+                    />
+                  )
+                })()}
+
+                {/* Fabric stitching / left pocket + 2 tails */}
+                {isFabric && f === 'All Round Stitching' && (
+                  <rect
+                    x={x + 3} y={y + 3} width={Math.max(0, bw - 6)} height={Math.max(0, bh - 6)}
+                    fill="none" stroke="#6b7280" strokeWidth="1" strokeDasharray="4 3"
+                  />
+                )}
+                {isFabric && /^(\d)in Pocket/.test(f) && (() => {
+                  const pm = /^(\d)in Pocket/.exec(f)!
+                  const pw = Math.max(6, Math.min(bw * 0.25, Number(pm[1]) * sc))
+                  const cx = x + pw / 2
+                  const by = y + bh
+                  const tailLen = Math.max(12, Math.min(20, sc * 4))
+                  return (
+                    <g>
+                      <rect x={x} y={y} width={pw} height={bh} fill="#0000000e" />
+                      <line x1={x + pw} y1={y} x2={x + pw} y2={y + bh} stroke="#6b7280" strokeWidth="1.2" strokeDasharray="4 3" />
+                      <text
+                        x={cx} y={y + bh / 2} fontSize="8.5" fill="#6b7280" textAnchor="middle"
+                        transform={`rotate(-90 ${cx} ${y + bh / 2})`}
+                      >
+                        {pm[1]}in pocket
+                      </text>
+                      {f.includes('Tails') && [-1, 1].map((dir) => {
+                        const path = `M${cx} ${by} C${cx + dir * 4} ${by + tailLen * 0.3} ${cx + dir * 16} ${by + tailLen * 0.6} ${cx + dir * 12} ${by + tailLen}`
+                        return (
+                          <g key={`tail-${dir}`}>
+                            <path d={path} fill="none" stroke="#a8a29e" strokeWidth="5.5" strokeLinecap="round" />
+                            <path d={path} fill="none" stroke="#f5f2ea" strokeWidth="3.5" strokeLinecap="round" />
+                          </g>
+                        )
+                      })}
+                    </g>
+                  )
+                })()}
+
+                {/* Frosted Plot Cut dashed red box */}
+                {d.plotCutValid && (() => {
+                  const fitN = d.plotCutWNum <= d.widthNum + 1e-9 && d.plotCutHNum <= d.heightNum + 1e-9
+                  const pw = (fitN ? d.plotCutWNum : d.plotCutHNum) * u * sc
+                  const ph = (fitN ? d.plotCutHNum : d.plotCutWNum) * u * sc
+                  return (
+                    <rect
+                      x={x + (bw - pw) / 2} y={y + (bh - ph) / 2} width={pw} height={ph}
+                      fill="rgba(225,29,72,0.14)" stroke="#e11d48" strokeWidth="1.8" strokeDasharray="5 3"
+                    />
+                  )
+                })()}
+
+                {/* Product title + brand underline */}
+                <text
+                  x={x + bw / 2}
+                  y={y + bh / 2 - 2}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fill={isMagnetic && d.effectivePrintType !== 'UV Ink 1200 Dpi' ? '#ffffff' : '#18181b'}
+                  fontSize={fontSize}
+                  fontWeight="800"
+                >
+                  {labelTxt}
+                </text>
+                <rect
+                  x={x + bw / 2 - Math.min(20, bw * 0.25)}
+                  y={y + bh / 2 + fontSize * 0.6}
+                  width={Math.min(40, bw * 0.5)}
+                  height={Math.max(2, fontSize * 0.18)}
+                  rx="1"
+                  fill="#ffcc08"
+                />
+
+                {/* Sticker peeled corner */}
+                {isStickerSurface && (
+                  <g>
+                    <polygon
+                      points={`${x + bw - foldSz},${y + bh} ${x + bw},${y + bh - foldSz} ${x + bw - foldSz},${y + bh - foldSz}`}
+                      fill="#0000001f" transform="translate(1.5 1.5)"
+                    />
+                    <polygon
+                      points={`${x + bw - foldSz},${y + bh} ${x + bw},${y + bh - foldSz} ${x + bw - foldSz},${y + bh - foldSz}`}
+                      fill={isOwvTex && !isBlackBack ? 'url(#inkjet-owv-dots)' : 'url(#inkjet-fold-grad)'}
+                      stroke="#0000002b" strokeWidth="0.6"
+                    />
+                  </g>
+                )}
+
+                {/* Oversized UV panel join lines */}
+                {d.panelSplit && Array.from({ length: d.panelSplit.count }).map((_, k) => {
+                  const t = k / d.panelSplit!.count
+                  const t2 = (k + 0.5) / d.panelSplit!.count
+                  const isW = d.panelSplit!.axis === 'w'
+                  const cx = isW ? x + bw * t2 : x + bw / 2
+                  const cy = isW ? y + bh / 2 : y + bh * t2
+                  return (
+                    <g key={`pan-${k}`}>
+                      {k > 0 && (
+                        isW
+                          ? <line x1={x + bw * t} y1={y} x2={x + bw * t} y2={y + bh} stroke="#e11d48" strokeWidth="1.4" strokeDasharray="6 4" />
+                          : <line x1={x} y1={y + bh * t} x2={x + bw} y2={y + bh * t} stroke="#e11d48" strokeWidth="1.4" strokeDasharray="6 4" />
+                      )}
+                      <text x={cx} y={cy} fontSize="13" fontWeight="800" fill="#e11d48" textAnchor="middle" dominantBaseline="middle">
+                        {k + 1}
+                      </text>
+                    </g>
+                  )
+                })}
+
+                {/* Front layer: Wood/PVC sleeve, nails, hanging wire */}
+                {(isWood || isPvc) && (
+                  <g>
+                    {f.includes('Wire') && (
+                      <>
+                        {wireCurl(x + bw / 2, y, -1, Math.min(28, Math.max(12, bh * 0.12)), 'wt')}
+                        {wireCurl(x + bw / 2, y + bh - sd, 1, Math.min(14, Math.max(8, bh * 0.06)), 'wb')}
+                      </>
+                    )}
+                    {[y, y + bh - sd].map((yy, idx) => (
+                      <g key={`rod-f-${idx}`}>
+                        <rect x={x} y={yy - rodTh / 2} width={bw} height={rodTh} rx={rodTh / 3} fill="#f5f5f0" stroke="#a8a29e" strokeWidth="0.6" />
+                        {f.includes('Nail') && (
+                          <>
+                            <circle cx={x + bw / 2} cy={yy} r={Math.max(2, rodTh / 3)} fill="#9ca3af" />
+                            <circle cx={x + bw / 2} cy={yy} r={Math.max(1.2, rodTh / 6)} fill="#374151" />
+                          </>
+                        )}
+                      </g>
+                    ))}
+                  </g>
+                )}
+
+                {/* Front layer: Cut-to-size trim knives */}
+                {isCut && (
+                  <g>
+                    {trimKnife(x + bw * 0.3, y, -90, 'k1')}
+                    {trimKnife(x + bw * 0.7, y + bh, 90, 'k2')}
+                    {trimKnife(x, y + bh * 0.25, 180, 'k3')}
+                    {trimKnife(x + bw, y + bh * 0.75, 0, 'k4')}
+                  </g>
+                )}
+
+                {/* Front layer: Eyelets & Strings */}
+                {eyeletDots}
+                {stringNodes}
+              </>
+            )}
+          </>
+        )}
 
         {/* Dimension rulers */}
-        <g stroke="var(--muted-foreground)" strokeWidth="0.9" fill="none" opacity="0.7">
+        <g stroke="#64748b" strokeWidth="0.9" fill="none" opacity="0.75">
           <path d={`M${x + wsSidePx} ${y - 4} V${y - 10} H${x + bw - wsSidePx} V${y - 4}`} />
           <path d={`M${x - 4} ${y + wsPx} H${x - 10} V${y + bh - wsPx} H${x - 4}`} />
         </g>
-        <text x={x + bw / 2} y={y - 15} textAnchor="middle" fill="var(--foreground)" fontSize="11" fontWeight="600">
-          {fmtU(d.widthNum)}
+        <text x={x + bw / 2} y={y - 15} textAnchor="middle" fill="#242424" fontSize="11" fontWeight="600" className="dark:fill-foreground">
+          {dimTopLabel}
         </text>
-        <text x={x - 15} y={y + bh / 2} textAnchor="end" dominantBaseline="middle" fill="var(--foreground)" fontSize="11" fontWeight="600">
-          {d.wsTopIn > 0 ? `${fmtU(d.heightNum)} print` : fmtU(d.heightNum)}
+        <text x={x - 15} y={y + bh / 2} textAnchor="end" dominantBaseline="middle" fill="#242424" fontSize="11" fontWeight="600" className="dark:fill-foreground">
+          {dimLeftLabel}
         </text>
-        {d.wsTopIn > 0 && (
+        {!hideMan && d.wsTopIn > 0 && (
           <>
-            <text x={x - 15} y={y + wsPx / 2} textAnchor="end" dominantBaseline="middle" fill="var(--muted-foreground)" fontSize="9.5">
+            <text x={x - 15} y={y + wsPx / 2} textAnchor="end" dominantBaseline="middle" fill="#64748b" fontSize="9.5">
               {fmtU(d.wsTopIn / u)} {d.isPocketBand ? 'pocket' : 'blank'}
             </text>
-            <text x={x - 15} y={y + bh - wsPx / 2} textAnchor="end" dominantBaseline="middle" fill="var(--muted-foreground)" fontSize="9.5">
+            <text x={x - 15} y={y + bh - wsPx / 2} textAnchor="end" dominantBaseline="middle" fill="#64748b" fontSize="9.5">
               {fmtU(d.wsTopIn / u)} {d.isPocketBand ? 'pocket' : 'blank'}
             </text>
             <text
               x={x + bw + 11}
               y={y + bh / 2}
               textAnchor="middle"
-              fill="var(--muted-foreground)"
+              fill="#64748b"
               fontSize="9.5"
               transform={`rotate(90 ${x + bw + 11} ${y + bh / 2})`}
             >
@@ -379,35 +654,32 @@ export function InkjetPreviewSvg({ state, d, expanded }: PreviewProps) {
         )}
 
         {/* 5 ft Human Silhouette for scale */}
-        <g transform={`translate(${mx} ${gy - mh}) scale(${mw / 30} ${mh / 100})`} fill="var(--muted-foreground)" opacity="0.65">
-          <circle cx="15" cy="7.5" r="6.5" />
-          <path d="M8 17h14a5 5 0 0 1 5 5v26a2.5 2.5 0 0 1-5 0V26h-1v70a3.5 3.5 0 0 1-7 0V60h-1v36a3.5 3.5 0 0 1-7 0V26H8v22a2.5 2.5 0 0 1-5 0V22a5 5 0 0 1 5-5z" />
-        </g>
-        <text x={mx + mw + 8} y={gy - mh / 2} dominantBaseline="middle" fill="var(--muted-foreground)" fontSize="11" fontWeight="600">
-          5 ft
-        </text>
+        {!hideMan && (
+          <>
+            <g transform={`translate(${mx} ${gy - mh}) scale(${mw / 30} ${mh / 100})`} fill="#64748b" opacity="0.65">
+              <circle cx="15" cy="7.5" r="6.5" />
+              <path d="M8 17h14a5 5 0 0 1 5 5v26a2.5 2.5 0 0 1-5 0V26h-1v70a3.5 3.5 0 0 1-7 0V60h-1v36a3.5 3.5 0 0 1-7 0V26H8v22a2.5 2.5 0 0 1-5 0V22a5 5 0 0 1 5-5z" />
+            </g>
+            <text x={mx + mw + 8} y={gy - mh / 2} dominantBaseline="middle" fill="#64748b" fontSize="11" fontWeight="600">
+              5 ft
+            </text>
+          </>
+        )}
       </svg>
 
+      {previewCaption && (
+        <p className="text-center text-xs font-medium text-amber-800 dark:text-amber-300">
+          {previewCaption}
+        </p>
+      )}
       <p className="text-center text-xs text-muted-foreground">
-        {[
-          state.category,
-          `${d.widthNum} × ${d.heightNum} ${d.unitObj.label} (W × H)${
-            d.wsTopIn > 0
-              ? ` print, ${+(d.widthNum + (2 * d.wsSideIn) / u).toFixed(2)} × ${+(d.heightNum + (2 * d.wsTopIn) / u).toFixed(2)} ${d.unitObj.label} with ${d.isPocketBand ? 'pocket blank' : 'white space'}`
-              : ''
-          }`,
-          state.orientation,
-          d.effectivePrintType || null,
-          d.effectiveMaterial || null,
-          d.effectiveFinishing || null,
-          `${d.actualAreaPerPc.toFixed(2)} sqft / pc`,
-        ].filter(Boolean).join(' · ')}
+        {buildInkjetSpecLine(state, d)}
       </p>
     </div>
   )
 }
 
-/** Crisp category thumbnail SVG for the 10-card Inkjet Printing picker. */
+/** Crisp category thumbnail SVG for the 9-card live Inkjet Printing picker. */
 export function InkjetCategoryIcon({ slug, className = 'size-10' }: { slug: InkjetCategorySlug; className?: string }) {
   switch (slug) {
     case 'bunting':
@@ -472,29 +744,22 @@ export function InkjetCategoryIcon({ slug, className = 'size-10' }: { slug: Inkj
     case 'sticker':
       return (
         <svg viewBox="0 0 64 56" className={className} aria-hidden="true">
-          <path d="M16 10h24l10 10v26a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2Z" fill="currentColor" opacity="0.14" stroke="currentColor" strokeWidth="2" />
+          <path d="M16 10h24l10 10v26a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2Z" fill="currentColor" opacity="0.16" stroke="currentColor" strokeWidth="2" />
           <path d="M40 10v10h10" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
-      )
-    case 'signboard_material':
-      return (
-        <svg viewBox="0 0 64 56" className={className} aria-hidden="true">
-          <rect x="10" y="12" width="44" height="22" rx="2.5" fill="currentColor" opacity="0.14" stroke="currentColor" strokeWidth="2" />
-          <line x1="18" y1="34" x2="18" y2="46" stroke="currentColor" strokeWidth="2" />
-          <line x1="46" y1="34" x2="46" y2="46" stroke="currentColor" strokeWidth="2" />
-        </svg>
-      )
-    case 'lightbox_material':
-      return (
-        <svg viewBox="0 0 64 56" className={className} aria-hidden="true">
-          <rect x="12" y="12" width="40" height="32" rx="3" fill="currentColor" opacity="0.14" stroke="currentColor" strokeWidth="2" />
-          <circle cx="32" cy="28" r="7" fill="currentColor" opacity="0.3" />
         </svg>
       )
     case 'fabric':
       return (
         <svg viewBox="0 0 64 56" className={className} aria-hidden="true">
-          <path d="M12 16c8-5 16 5 24 0s16-5 16-5v29s-8 5-16 0-16 5-24 0V16Z" fill="currentColor" opacity="0.14" stroke="currentColor" strokeWidth="2" />
+          <path d="M12 16c8-5 16 5 24 0s16-5 16-5v29s-8 5-16 0-16 5-24 0V16Z" fill="currentColor" opacity="0.16" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      )
+    case 'magnetic_sheet':
+      return (
+        <svg viewBox="0 0 64 56" className={className} aria-hidden="true">
+          <path d="M20 12v18a12 12 0 0 0 24 0V12h-7v18a5 5 0 0 1-10 0V12h-7Z" fill="currentColor" opacity="0.18" stroke="currentColor" strokeWidth="2" />
+          <rect x="20" y="12" width="7" height="6" fill="currentColor" />
+          <rect x="37" y="12" width="7" height="6" fill="currentColor" />
         </svg>
       )
   }

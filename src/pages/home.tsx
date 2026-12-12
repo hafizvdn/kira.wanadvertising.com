@@ -88,9 +88,6 @@ export default function Home() {
                             {cat.name}
                           </span>
                         ))}
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          +4 {lang === 'ms' ? 'akan datang' : 'soon'}
-                        </span>
                       </div>
                     )}
                     {isEssentials && (

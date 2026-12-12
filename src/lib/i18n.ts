@@ -42,12 +42,12 @@ export const COPY = {
     chooseProductCta: 'Choose product →',
     chooseCategoryCta: 'Choose category →',
     sixProductsBadge: '6 products',
-    tenCategoriesBadge: '10 categories',
+    tenCategoriesBadge: '9 categories',
 
     // Categories
     catInkjet: 'Inkjet Printing',
-    catInkjetDesc: 'Bunting, banner, backdrop, billboard, zigzag, poster & more',
-    inkjetPickerSub: 'Choose one of the 10 inkjet printing categories below to open its price calculator.',
+    catInkjetDesc: 'Bunting, banner, backdrop, billboard, poster, sticker, fabric & magnetic',
+    inkjetPickerSub: 'Choose one of the 9 live inkjet printing categories below to open its price calculator.',
     inkjetBackPicker: 'Back to Inkjet Printing',
     catBanner: 'Banner',
     catBannerDesc: 'Tarpaulin, bunting, mesh',
@@ -234,12 +234,12 @@ export const COPY = {
     chooseProductCta: 'Pilih produk →',
     chooseCategoryCta: 'Pilih kategori →',
     sixProductsBadge: '6 produk',
-    tenCategoriesBadge: '10 kategori',
+    tenCategoriesBadge: '9 kategori',
 
     // Categories
     catInkjet: 'Cetakan Inkjet',
-    catInkjetDesc: 'Bunting, banner, backdrop, billboard, zigzag, poster & lagi',
-    inkjetPickerSub: 'Pilih salah satu daripada 10 kategori cetakan inkjet di bawah untuk buka kalkulator harga.',
+    catInkjetDesc: 'Bunting, banner, backdrop, billboard, poster, stiker, kain & magnet',
+    inkjetPickerSub: 'Pilih salah satu daripada 9 kategori cetakan inkjet di bawah untuk buka kalkulator harga.',
     inkjetBackPicker: 'Kembali ke Cetakan Inkjet',
     catBanner: 'Banner',
     catBannerDesc: 'Tarpaulin, banting, mesh',

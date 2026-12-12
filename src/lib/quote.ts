@@ -7,14 +7,15 @@ export interface QuoteLine {
   qty: number
   unitPrice: number
   total: number
+  paymentNote?: string
 }
 
 export const COMPANY = {
   name: 'WAN ADVERTISING',
   tagline: 'Print & Signs',
-  // From wanadvertising.com/contact
+  // From wanadvertising.com/contact + updated Inkjet v2 sheet
   address: '1019 B, Jalan Sultan Sulaiman, Kampung Ladang Padang Cicar, 20000 Kuala Terengganu, Terengganu',
-  phone: '013-402 7669 / 011-1103 8075',
+  phone: '013-402 7669 / 011-1103 8075 / 011-1021 6969',
   ssm: 'SSM: TR0005336-H',
   email: 'wanadvertising@gmail.com',
   web: 'wanadvertising.com',
@@ -36,6 +37,7 @@ export function quoteText(line: QuoteLine, validityDays = 14, lang: Lang = 'en')
     '',
     `${t.quoteTextUnit}: ${money(line.unitPrice)}`,
     `*${t.quoteTextTotal}: ${money(line.total)}*`,
+    ...(line.paymentNote ? ['', `_${line.paymentNote}_`] : []),
     '',
     `_${t.quoteTextValid} ${validityDays} ${t.quoteTextDays}_`,
   ].join('\n')

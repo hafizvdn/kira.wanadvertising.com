@@ -116,7 +116,13 @@ export async function buildQuotePdf(line: QuoteLine, meta: QuotePdfMeta): Promis
   doc.text(`RM ${line.total.toFixed(2)}`, R - 3, y + 7.5, { align: 'right' })
 
   // Terms + thanks
-  y += 22
+  y += 20
+  if (line.paymentNote) {
+    doc.setFont('helvetica', 'bold').setFontSize(9.5)
+    doc.setTextColor(220, 38, 38)
+    doc.text(`• ${line.paymentNote}`, L, y)
+    y += 6
+  }
   doc.setFont('helvetica', 'normal').setFontSize(9)
   ink(MUTED)
   for (const term of [`${t.quoteValidPrefix} ${meta.validityDays} ${t.quoteValidSuffix}`, t.quoteExcl, t.quoteArtwork]) {
