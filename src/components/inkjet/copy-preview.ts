@@ -65,7 +65,7 @@ export async function renderPreviewPngBlob(
 ): Promise<Blob> {
   const [{ img, w, h }, logo] = await Promise.all([
     svgToImage(svgEl),
-    loadImage('/wan-logo.png'),
+    loadImage('/wan-logo-full.png'),
   ])
 
   const PW = 1123
@@ -85,26 +85,9 @@ export async function renderPreviewPngBlob(
   // Header brand badge + logo
   const F = 'Poppins, Arial, sans-serif'
   if (logo) {
-    const logoH = 54
+    const logoH = 72
     const logoW = logoH * (logo.naturalWidth / Math.max(1, logo.naturalHeight))
-    const tileW = logoW + 22
-    const cx = PW / 2
-    const totalW = tileW + 14 + 260
-    const startX = cx - totalW / 2
-    g.fillStyle = '#111111'
-    g.beginPath()
-    g.roundRect(startX, 28, tileW, 66, 12)
-    g.fill()
-    g.drawImage(logo, startX + 11, 34, logoW, logoH)
-    g.fillStyle = '#facc15'
-    g.beginPath()
-    g.roundRect(startX + tileW + 14, 34, 260, 54, 10)
-    g.fill()
-    g.fillStyle = '#111111'
-    g.font = `800 22px ${F}`
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText('WAN ADVERTISING', startX + tileW + 14 + 130, 62)
+    g.drawImage(logo, (PW - logoW) / 2, 24, logoW, logoH)
   } else {
     g.fillStyle = '#facc15'
     g.beginPath()
