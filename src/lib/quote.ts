@@ -15,11 +15,28 @@ export const COMPANY = {
   tagline: 'Print & Signs',
   // From wanadvertising.com/contact + updated Inkjet v2 sheet
   address: '1019 B, Jalan Sultan Sulaiman, Kampung Ladang Padang Cicar, 20000 Kuala Terengganu, Terengganu',
-  phone: '013-402 7669 / 011-1103 8075 / 011-1021 6969',
+  contacts: [
+    { phone: '013-402 7669', name: 'Admin' },
+    { phone: '011-1021 6969', name: 'Asyraf' },
+  ],
+  get phone() { return this.contacts.map((c) => c.phone).join(' / ') },
   ssm: 'SSM: TR0005336-H',
   email: 'wanadvertising@gmail.com',
   web: 'wanadvertising.com',
 }
+
+/** "Size: 10 × 3 ft" → ['Size', '10 × 3 ft']; a line without a label gives [line, null]. */
+export function splitSpec(s: string): [string, string | null] {
+  const i = s.indexOf(': ')
+  return i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, null]
+}
+
+export const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000)
+
+export const quoteDateText = (d: Date, lang: Lang) =>
+  d.toLocaleDateString(lang === 'ms' ? 'ms-MY' : 'en-MY', { day: 'numeric', month: 'short', year: 'numeric' })
+
+export interface QuoteCustomer { name?: string; phone?: string }
 
 export const quoteNumber = (d = new Date()) => {
   const p = (n: number) => String(n).padStart(2, '0')

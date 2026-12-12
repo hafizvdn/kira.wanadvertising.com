@@ -16,7 +16,7 @@ describe('Inkjet Printing Calculator v2 (wan-inkjet-calculator (1).html parity)'
     expect(parseHash('#/inkjet/sticker')).toEqual({ route: 'inkjet', sub: 'sticker' })
     expect(parseHash('#/inkjet/magnetic_sheet')).toEqual({ route: 'inkjet', sub: 'magnetic_sheet' })
     expect(COMPANY.phone).toContain('013-402 7669')
-    expect(COMPANY.phone).toContain('011-1103 8075')
+    expect(COMPANY.phone).not.toContain('011-1103 8075')
     expect(COMPANY.phone).toContain('011-1021 6969')
   })
 

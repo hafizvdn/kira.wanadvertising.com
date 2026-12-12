@@ -1,4 +1,5 @@
 import type { InkjetDerived, InkjetSpecState } from '@/lib/pricing/inkjet'
+import { COMPANY } from '@/lib/quote'
 
 export function buildInkjetSpecLine(state: InkjetSpecState, d: InkjetDerived): string {
   if (!d.sizeValid || !d.unitObj) return 'Fill in the specification step by step to see the preview.'
@@ -28,7 +29,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-const PHONES = ['013-402 7669 (Admin)', '011-1021 6969 (Asyraf)']
+const PHONES = COMPANY.contacts.map((c) => `${c.phone} (${c.name})`)
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
