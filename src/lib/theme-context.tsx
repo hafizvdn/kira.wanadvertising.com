@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  applyTheme, parseTheme, readStoredTheme, resolveTheme, saveStoredTheme, THEME_STORAGE_KEY,
+  applyTheme, parseTheme, readStoredTheme, resolveTheme, saveStoredTheme, skinOf, THEME_STORAGE_KEY,
   type ResolvedTheme, type ThemePreference,
 } from './theme'
 
@@ -19,8 +19,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = resolveTheme(preference, now)
 
   useEffect(() => {
-    applyTheme(theme)
-  }, [theme])
+    applyTheme(theme, skinOf(preference))
+  }, [theme, preference])
 
   // Auto switches at 7 pm / 7 am Malaysia time while the app stays open.
   useEffect(() => {

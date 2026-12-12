@@ -81,8 +81,8 @@ function ThemeToggle() {
   const { lang } = useI18n()
   const isDark = theme === 'dark'
   const options: Record<ThemePreference, string> = lang === 'ms'
-    ? { auto: 'Auto (Waktu Malaysia)', light: 'Cerah', dark: 'Gelap' }
-    : { auto: 'Auto (Malaysia time)', light: 'Light', dark: 'Dark' }
+    ? { auto: 'Auto (Waktu Malaysia)', light: 'Cerah', dark: 'Gelap', sand: 'Pasir', ivory: 'Gading', midnight: 'Tengah malam', contrast: 'Kontras tinggi' }
+    : { auto: 'Auto (Malaysia time)', light: 'Light', dark: 'Dark', sand: 'Warm sand', ivory: 'Ivory & clay', midnight: 'Midnight blue', contrast: 'High contrast' }
   return (
     <Select value={preference} onValueChange={(v) => setTheme(v as ThemePreference)}>
       <SelectTrigger

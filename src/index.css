@@ -141,6 +141,130 @@
     --sidebar-ring: #ffcc08;
 }
 
+/* Extra themes. Light-based ones (sand, ivory) sit on :root; dark-based ones (midnight, contrast)
+   also get `.dark`, so every `dark:` style keeps working. Keep these after `.dark`. */
+.theme-sand {
+    --brand-ink: #5e4a12;
+    --cream: #f5e6b8;
+    --cream-foreground: #5e4a12;
+    --background: #f3ead7;
+    --foreground: #2d2415;
+    --card: #fbf6ea;
+    --card-foreground: #2d2415;
+    --popover: #fbf6ea;
+    --popover-foreground: #2d2415;
+    --primary-foreground: #2d2415;
+    --secondary: #f6e9bf;
+    --secondary-foreground: #2d2415;
+    --muted: #eadfc4;
+    --muted-foreground: #6f6246;
+    --accent: #f2dd8f;
+    --accent-foreground: #2d2415;
+    --border: #dccfae;
+    --input: #d4c6a2;
+    --chart-3: #6f6246;
+    --chart-4: #2d2415;
+    --sidebar: #fbf6ea;
+    --sidebar-foreground: #2d2415;
+    --sidebar-accent: #f6e9bf;
+    --sidebar-accent-foreground: #2d2415;
+    --sidebar-border: #dccfae;
+}
+
+.theme-ivory {
+    --brand: #d97757;
+    --brand-foreground: #1f1a17;
+    --brand-ink: #8a3d22;
+    --cream: #f6e4d8;
+    --cream-foreground: #8a3d22;
+    --background: #f5f4ee;
+    --foreground: #1f1e1d;
+    --card: #ffffff;
+    --card-foreground: #1f1e1d;
+    --popover: #ffffff;
+    --popover-foreground: #1f1e1d;
+    --primary: #d97757;
+    --primary-foreground: #1f1a17;
+    --secondary: #f3e5da;
+    --secondary-foreground: #1f1e1d;
+    --muted: #ece8dc;
+    --muted-foreground: #6b675c;
+    --accent: #f0d5c4;
+    --accent-foreground: #3b2418;
+    --border: #e6e1d3;
+    --input: #ddd8c8;
+    --ring: #d97757;
+    --chart-1: #d97757;
+    --chart-2: #b45a3c;
+    --chart-3: #6b675c;
+    --chart-4: #1f1e1d;
+    --chart-5: #e8a98f;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #1f1e1d;
+    --sidebar-primary: #d97757;
+    --sidebar-primary-foreground: #1f1a17;
+    --sidebar-accent: #f3e5da;
+    --sidebar-accent-foreground: #1f1e1d;
+    --sidebar-border: #e6e1d3;
+    --sidebar-ring: #d97757;
+}
+
+.theme-midnight {
+    --cream: #1e2745;
+    --background: #0b1220;
+    --foreground: #e6ecf7;
+    --card: #111a2e;
+    --card-foreground: #e6ecf7;
+    --popover: #16213a;
+    --popover-foreground: #e6ecf7;
+    --secondary: #15213b;
+    --secondary-foreground: #e6ecf7;
+    --muted: #1a2540;
+    --muted-foreground: #94a3c0;
+    --accent: #1d2c4f;
+    --border: #243252;
+    --input: #2b3a5e;
+    --chart-3: #94a3c0;
+    --chart-4: #e6ecf7;
+    --sidebar: #111a2e;
+    --sidebar-foreground: #e6ecf7;
+    --sidebar-accent: #15213b;
+    --sidebar-accent-foreground: #e6ecf7;
+    --sidebar-border: #243252;
+}
+
+.theme-contrast {
+    --brand: #ffdd00;
+    --cream: #1f1900;
+    --cream-foreground: #ffe14d;
+    --background: #000000;
+    --foreground: #ffffff;
+    --card: #0a0a0a;
+    --card-foreground: #ffffff;
+    --popover: #0a0a0a;
+    --popover-foreground: #ffffff;
+    --primary: #ffdd00;
+    --secondary: #141414;
+    --secondary-foreground: #ffffff;
+    --muted: #1a1a1a;
+    --muted-foreground: #d4d4d4;
+    --accent: #2a2200;
+    --accent-foreground: #ffe14d;
+    --destructive: #ff6a2b;
+    --border: #6b6b6b;
+    --input: #6b6b6b;
+    --ring: #ffdd00;
+    --chart-1: #ffdd00;
+    --chart-3: #d4d4d4;
+    --chart-4: #ffffff;
+    --sidebar: #0a0a0a;
+    --sidebar-foreground: #ffffff;
+    --sidebar-primary: #ffdd00;
+    --sidebar-accent: #141414;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #6b6b6b;
+    --sidebar-ring: #ffdd00;
+}
 
 @layer base {
   * {
