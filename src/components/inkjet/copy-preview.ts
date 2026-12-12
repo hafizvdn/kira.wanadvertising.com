@@ -28,7 +28,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
 
-const PHONES = ['013-402 7669', '011-1103 8075', '011-1021 6969']
+const PHONES = ['013-402 7669 (Admin)', '011-1021 6969 (Asyraf)']
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
