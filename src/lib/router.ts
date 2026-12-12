@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 export type Route = 'home' | 'inkjet' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote' | 'admin'
 const ROUTES: Route[] = ['home', 'inkjet', 'sticker', 'board', 'signboard', 'essentials', 'quote', 'admin']
+
+const CALC_ROUTES: Route[] = ['inkjet', 'sticker', 'board', 'signboard', 'essentials']
+/** Switching between these is a tab change: swap content in place, no page slide/fade. */
+export const isCalcRoute = (r: Route) => CALC_ROUTES.includes(r)
 
 export interface LocationState {
   route: Route
@@ -27,18 +31,22 @@ type DocWithViewTransition = Document & {
 
 export function useLocation(): LocationState {
   const [loc, setLoc] = useState<LocationState>(read)
+  const current = useRef(loc)
   useEffect(() => {
     const on = () => {
       const next = read()
+      const tabSwitch = isCalcRoute(current.current.route) && isCalcRoute(next.route)
+      current.current = next
       const doc = document as DocWithViewTransition
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      if (!reduced && typeof doc.startViewTransition === 'function') {
+      if (!reduced && !tabSwitch && typeof doc.startViewTransition === 'function') {
         doc.startViewTransition(() => {
           flushSync(() => setLoc(next))
           window.scrollTo({ top: 0 })
         })
       } else {
-        setLoc(next)
+        // A transition keeps the current calculator on screen until the next one has loaded (no "Loading…" flash).
+        startTransition(() => setLoc(next))
         window.scrollTo({ top: 0 })
       }
     }

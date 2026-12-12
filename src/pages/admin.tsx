@@ -283,9 +283,9 @@ function Panel({
 }) {
   return (
     <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-3">
-        <h2 className="text-xs font-extrabold tracking-wider text-foreground uppercase">{title}</h2>
-        {subtitle && <span className="text-[11px] text-muted-foreground">{subtitle}</span>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-brand px-4 py-3 text-brand-foreground dark:border-white/10">
+        <h2 className="text-xs font-extrabold tracking-wider uppercase">{title}</h2>
+        {subtitle && <span className="text-[11px] opacity-75">{subtitle}</span>}
       </div>
       {children}
       {footer && (
@@ -309,7 +309,7 @@ function AutoVal({ children }: { children: ReactNode }) {
 }
 
 const ZEBRA_TR = 'border-b border-border/50 last:border-b-0 odd:bg-card even:bg-muted/35 hover:bg-muted/60 dark:even:bg-muted/20 dark:hover:bg-muted/35 transition-colors'
-const TH_CLS = 'bg-muted/45 px-3.5 py-2.5 text-[10px] font-extrabold tracking-wider text-muted-foreground uppercase border-b border-border/60'
+const TH_CLS = 'bg-accent px-3.5 py-2.5 text-[10px] font-extrabold tracking-wider text-accent-foreground uppercase border-b border-brand/50'
 
 export default function AdminPage() {
   const { lang } = useI18n()

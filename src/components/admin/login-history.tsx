@@ -195,7 +195,7 @@ export function LoginHistory({ url, auth, reloadKey, onSessionExpired }: Props) 
               <p className="py-4 text-center text-sm text-muted-foreground">No failed attempts. 👍</p>
             ) : (
               <div className="divide-y divide-border/60 rounded-lg border border-border/70">
-                <div className="hidden grid-cols-[9rem_1fr_12rem_1.2fr] gap-3 bg-muted/40 px-3 py-2 text-xs font-semibold text-muted-foreground sm:grid">
+                <div className="hidden grid-cols-[9rem_1fr_12rem_1.2fr] gap-3 bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground sm:grid">
                   <span>Time</span><span>Name</span><span>Result</span><span>Device</span>
                 </div>
                 {visible.map((e, i) => (
