@@ -117,9 +117,9 @@ const WALL_PRINT_TYPES = ['Eco Solvent Ink 1440 Dpi', 'UV Ink 1200 Dpi', 'Epson 
 const INK_LABEL_PRINT_TYPES = ['UV Ink with Varnish 1200 dpi', 'Eco Solvent Ink 1440 Dpi', 'UV Ink 1200 Dpi', 'Epson Ink 1440 Dpi'] as const
 
 const WALL_MATERIALS: Record<string, readonly string[]> = {
-  'Eco Solvent Ink 1440 Dpi': ['IQ Blockout Sticker Matt (White Back) 120micron'],
-  'UV Ink 1200 Dpi': ['IQ Blockout Sticker Matt (White Back) 120micron', 'Coarse Aluminum Foil Sticker 420micron'],
-  'Epson Ink 1440 Dpi': ['IQ Blockout Sticker Matt (White Back) 120micron', 'Coarse Aluminum Foil Sticker 420micron'],
+  'Eco Solvent Ink 1440 Dpi': ['IQ White Sticker Matt 80micron', 'IQ Blockout Sticker Matt (White Back) 120micron'],
+  'UV Ink 1200 Dpi': ['IQ White Sticker Matt 80micron', 'IQ Blockout Sticker Matt (White Back) 120micron', 'Coarse Aluminum Foil Sticker 420micron'],
+  'Epson Ink 1440 Dpi': ['IQ White Sticker Matt 80micron', 'IQ Blockout Sticker Matt (White Back) 120micron', 'Coarse Aluminum Foil Sticker 420micron'],
 }
 
 const WINDOW_WHITE_MATERIALS: readonly string[] = [
@@ -241,6 +241,8 @@ const UVB: Record<string, Record<string, [number, number, number]>> = {
 }
 
 const WALL_NOTES: Record<string, string> = {
+  'IQ White Sticker Matt 80micron':
+    'Permanent vinyl with white glue, face film 80mic. Roll widths 25, 36, 42, 50, 54 and 60in. Minimum order 5 sqft per size, minimum size 6in. Sizes above 6in are rounded up to 12, 18, 24, 30, 36, 42, 48, 49, 54 and 60in, and above 60in in steps of 6in.',
   'IQ Blockout Sticker Matt (White Back) 120micron':
     'Roll widths 25, 36, 42, 50, 54 and 60in. Minimum order 5 sqft per size, minimum size 6in. Sizes above 6in are rounded up to 12, 18, 24, 30, 36, 42, 48, 49, 54 and 60in, and above 60in in steps of 6in.',
   'Coarse Aluminum Foil Sticker 420micron':
@@ -899,6 +901,14 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
       if (pt === 'UV Ink 1200 Dpi') return 15.96
       if (pt === 'Epson Ink 1440 Dpi') return round5Sen(7.8 * sheetMult) // supplier 7.80 × 2.30 = 17.95
       return null
+    }
+    if (mt === 'IQ White Sticker Matt 80micron') {
+      // Sticker Calculator: UV = Blockout White base − (1.55 − 1.20) × 2.00; Eco / Epson = supplier cost × 2.30
+      if (pt === 'UV Ink 1200 Dpi') return TA > 11 + 1e-9 ? 4.3 : TA > 4 + 1e-9 ? 4.8 : 5.3
+      if (!ilam) return null
+      const out = ilam.startsWith('Outdoor')
+      if (pt === 'Epson Ink 1440 Dpi') return round5Sen((out ? 2.65 : 2.34) * sheetMult)
+      if (pt === 'Eco Solvent Ink 1440 Dpi') return round5Sen((out ? 1.79 : 1.48) * sheetMult)
     }
     if (mt === 'IQ Blockout Sticker Matt (White Back) 120micron') {
       if (pt === 'UV Ink 1200 Dpi') {

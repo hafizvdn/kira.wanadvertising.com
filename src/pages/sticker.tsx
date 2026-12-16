@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { CalcLayout, Section } from '@/components/calc/calc-layout'
 import { ChoiceField, DimensionFields, NumberField, RateField, num, type Dims, type SizePreset } from '@/components/calc/fields'
 import { PreviewCard } from '@/components/calc/preview-card'
@@ -7,8 +7,12 @@ import { Stats, TotalCard } from '@/components/calc/total-card'
 import { useI18n } from '@/lib/i18n-context'
 import { usePrice, useRate } from '@/lib/price-context'
 import { calcSticker, STICKER_MATERIALS, type Orientation, type StickerMaterial, type StickerResult } from '@/lib/pricing/sticker'
+import {
+  calcPlotCut, calcStickerOnly, GRANDE_FINISH, PLAIN_STICKERS, PLOT_CUT_RATES, type GrandeColour, type PlotCutType,
+} from '@/lib/pricing/sticker-plain'
 import type { QuoteLine } from '@/lib/quote'
-import { money } from '@/lib/units'
+import { toInches, money } from '@/lib/units'
+import { cn } from '@/lib/utils'
 
 const ORIENT = { auto: 'Auto', normal: 'Normal', rotate: 'Rotate 90°' } as const
 const STICKER_PRESETS: readonly SizePreset[] = [
@@ -58,7 +62,106 @@ function RollSvg({ r, qty, expanded }: { r: StickerResult; qty: number; expanded
   )
 }
 
+type StickerTab = 'roll' | 'only' | 'plot'
+const TABS: Record<StickerTab, string> = { roll: 'Printed Roll', only: 'Sticker Only', plot: 'Sticker + Plot Cut' }
+
 export default function StickerPage() {
+  const [tab, setTab] = useState<StickerTab>('roll')
+  const topBar = (
+    <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-5">
+      {(Object.keys(TABS) as StickerTab[]).map((k) => (
+        <button
+          key={k}
+          type="button"
+          onClick={() => setTab(k)}
+          aria-pressed={tab === k}
+          className={cn(
+            'h-8 shrink-0 cursor-pointer rounded-lg border px-3 text-xs font-semibold transition-colors',
+            tab === k
+              ? 'border-brand bg-brand text-brand-foreground shadow-2xs'
+              : 'border-border/80 bg-card text-muted-foreground hover:border-brand/50 hover:text-foreground',
+          )}
+        >
+          {TABS[k]}
+        </button>
+      ))}
+    </div>
+  )
+  return tab === 'roll' ? <RollSticker topBar={topBar} /> : <PlainSticker key={tab} plot={tab === 'plot'} topBar={topBar} />
+}
+
+const CUSTOMER = { Retail: 'Retail', Agent: 'Agent (Retail less 20%)' } as const
+const GRANDE_COLOURS = { White: 'White (Glossy)', Black: 'Black (Matte)' } as const
+const PLOT_TYPES = { Small: `Small Plot Cutting (RM ${PLOT_CUT_RATES.Small.toFixed(2)}/sqft)`, Big: `Big Plot Cutting (RM ${PLOT_CUT_RATES.Big.toFixed(2)}/sqft)` } as const
+
+/** Sticker Only (12 plain materials) and Sticker + Plot Cut (Grande Sheet), from the Sticker Calculator. */
+function PlainSticker({ plot, topBar }: { plot: boolean; topBar: ReactNode }) {
+  const { t } = useI18n()
+  const [customer, setCustomer] = useState<keyof typeof CUSTOMER>('Retail')
+  const [material, setMaterial] = useState('IQ White Sticker Matt 80micron')
+  const [colour, setColour] = useState<GrandeColour>('White')
+  const [plotType, setPlotType] = useState<PlotCutType>('Small')
+  const [heightIn, setHeightIn] = useState('12')
+  const [dims, setDims] = useState<Dims>({ unit: 'in', w: '12', h: '12' })
+  const [qty, setQty] = useState('1')
+  const agent = customer === 'Agent'
+  const q = num(qty)
+  const mat = plot ? 'Grande Sheet' : material
+  const r = plot
+    ? calcPlotCut(plotType, toInches(num(dims.w), dims.unit), toInches(num(dims.h), dims.unit), q, agent)
+    : calcStickerOnly(material, num(heightIn), q, agent)
+  const grande = mat === 'Grande Sheet' ? ` (${colour}, ${GRANDE_FINISH[colour]})` : ''
+  const size = plot ? `${dims.w} × ${dims.h} ${dims.unit}` : `${r.widthIn} × ${heightIn} in`
+  const line: QuoteLine | null = r.valid ? {
+    item: (plot ? 'Sticker + Plot Cut · ' : 'Sticker Only · ') + mat + grande,
+    spec: [
+      `Size: ${size}`,
+      plot ? `${plotType} Plot Cutting · ${(r as ReturnType<typeof calcPlotCut>).roll}` : `Charged ${r.widthIn} × ${r.chargedHIn} in · Roll ${PLAIN_STICKERS[mat].roll}`,
+      `${r.billed.toFixed(2)} sqft × ${money(r.rate)}${r.minApplied ? ' (minimum)' : ''}`,
+    ],
+    qty: q, unitPrice: r.total / q, total: r.total,
+  } : null
+  const actions = <QuoteActions line={line} />
+  const pending = r.valid ? null : r.error ?? (plot ? 'Enter width, height and quantity' : 'Enter height and quantity')
+
+  return (
+    <CalcLayout
+      route="sticker" title={t.catSticker}
+      subtitle={plot
+        ? 'Grande Sheet with plot cutting. Rate includes the sticker. Minimum height 1in, minimum charge 1 sqft.'
+        : 'Plain sticker, no print. Width is fixed to the roll; enter the height. Heights round up in 6in steps.'}
+      topBar={topBar}
+      total={<TotalCard total={r.valid ? r.total : null} perPiece={r.valid ? r.total / q : null} pending={pending}
+        formula={`${r.billed.toFixed(2)} sqft × ${money(r.rate)}/sqft`}
+        notices={r.minApplied ? [t.minChargeApplied] : []} actions={actions} />}
+      actions={actions}
+      form={
+        <Section n="01" title={t.secSpec}>
+          <ChoiceField label="Customer" value={customer} onChange={setCustomer} options={CUSTOMER} className="col-span-2" />
+          {plot
+            ? <ChoiceField label="Plot cutting" value={plotType} onChange={setPlotType} options={PLOT_TYPES} className="col-span-2" />
+            : <ChoiceField label={t.material} value={material} onChange={setMaterial} options={Object.keys(PLAIN_STICKERS)} className="col-span-2" />}
+          {mat === 'Grande Sheet' && <ChoiceField label="Colour" value={colour} onChange={setColour} options={GRANDE_COLOURS} className="col-span-2" />}
+          {plot
+            ? <DimensionFields dims={dims} onChange={setDims} units={['in', 'ft', 'cm', 'mm']} />
+            : <NumberField id="plain-h" label={`${t.height} (width fixed at ${PLAIN_STICKERS[material].fw}in)`} value={heightIn} onChange={setHeightIn}
+                step={6} suffix="in" presets={[12, 18, 24, 36, 48]} className="col-span-2" />}
+          <NumberField id="plain-qty" label={t.quantity} value={qty} onChange={setQty} integer min={1} suffix="pcs" presets={[1, 2, 5, 10]} className="col-span-2" />
+        </Section>
+      }
+      visuals={r.valid ? (
+        <Stats items={[
+          [plot ? 'Sheet size' : 'Charged size', plot ? size : `${r.widthIn} × ${r.chargedHIn} in`],
+          ['Charged area', r.billed.toFixed(2) + ' sqft' + (r.minApplied ? ' (min)' : '')],
+          [t.rateLabel, money(r.rate) + '/sqft'],
+          ['Roll', plot ? (r as ReturnType<typeof calcPlotCut>).roll : PLAIN_STICKERS[mat].roll],
+        ]} />
+      ) : null}
+    />
+  )
+}
+
+function RollSticker({ topBar }: { topBar: ReactNode }) {
   const { t } = useI18n()
   const [material, setMaterial] = useState<StickerMaterial>('white')
   const [dims, setDims] = useState<Dims>({ unit: 'in', w: '3', h: '2' })
@@ -93,7 +196,7 @@ export default function StickerPage() {
 
   return (
     <CalcLayout
-      route="sticker" title={t.catSticker} subtitle={t.stickerSub}
+      route="sticker" title={t.catSticker} subtitle={t.stickerSub} topBar={topBar}
       total={<TotalCard total={priced ? r.total : null} perPiece={r.perPiece} perPieceDp={3} pending={pending}
         formula={`48″ × ${r.layout?.length.toFixed(2)}″ = ${r.area.toFixed(2)} sqft × ${money(r.rate ?? 0)}`}
         notices={[r.minApplied && t.minChargeApplied, r.rotatedUsed && 'Rotated 90°'].filter(Boolean) as string[]} actions={actions} />}
