@@ -197,25 +197,25 @@ export function NumberField({
 
 /** A labelled dropdown of choices (ids are generated, so callers only pass label/value/options). */
 export function ChoiceField<T extends string>({
-  label, value, onChange, options, hint, className,
+  label, value, onChange, options, hint, className, placeholder,
 }: {
   label: ReactNode; value: T; onChange: (v: T) => void
   options: Record<string, string> | readonly string[]
-  hint?: ReactNode; className?: string
+  hint?: ReactNode; className?: string; placeholder?: string
 }) {
   const id = useId()
-  return <SelectField id={id} label={label} value={value} onChange={onChange} options={options} hint={hint} className={className} />
+  return <SelectField id={id} label={label} value={value} onChange={onChange} options={options} hint={hint} className={className} placeholder={placeholder} />
 }
 
-export function SelectField<T extends string>({ id, label, value, onChange, options, hint, className }: {
-  id: string; label: ReactNode; value: T; onChange: (v: T) => void; options: Record<string, string> | readonly string[]; hint?: ReactNode; className?: string
+export function SelectField<T extends string>({ id, label, value, onChange, options, hint, className, placeholder }: {
+  id: string; label: ReactNode; value: T; onChange: (v: T) => void; options: Record<string, string> | readonly string[]; hint?: ReactNode; className?: string; placeholder?: string
 }) {
   const entries = Array.isArray(options) ? options.map((o) => [o, o] as const) : Object.entries(options)
   return (
     <Field label={label} htmlFor={id} hint={hint} className={className}>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
         <SelectTrigger id={id} className="h-11 w-full bg-card text-base data-[size=default]:h-11 dark:bg-input/30">
-          <SelectValue />
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent position="popper">
           {entries.map(([v, l]) => <SelectItem key={v} value={v} className="py-2.5 text-base">{l}</SelectItem>)}
