@@ -1236,7 +1236,7 @@ export default function AdminPage() {
 
                       <Panel
                         title={en ? 'Sticker Suite Markups (Supplier Cost Multipliers)' : 'Gandaan Suite Stiker (Faktor Kos Pembekal)'}
-                        subtitle={en ? 'Controls Retail & Agent margins while keeping supplier tables intact' : 'Mengawal margin Retail & Ejen atas jadual kos pembekal'}
+                        subtitle={en ? 'Retail margin on supplier cost · Agent is always Retail less 20%' : 'Margin Retail atas kos pembekal · Ejen sentiasa Retail tolak 20%'}
                       >
                         <div className="overflow-x-auto">
                           <table className="w-full min-w-[520px] border-collapse text-left">
@@ -1244,7 +1244,6 @@ export default function AdminPage() {
                               <tr>
                                 <th className={TH_CLS}>{en ? 'Sticker Family' : 'Kumpulan Stiker'}</th>
                                 <th className={cn(TH_CLS, 'text-right')}>Retail (×)</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Agent (×)</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -1254,7 +1253,6 @@ export default function AdminPage() {
                                   <div className="text-[11px] text-muted-foreground">{en ? 'Base RM 5.00 + lam/die-cut × multiplier' : 'Asas RM 5.00 + lam/die-cut × gandaan'}</div>
                                 </td>
                                 <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.mk_retail_mult" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.mk_agent_mult" ctx={rowCtx} /></td>
                               </tr>
                               <tr className={ZEBRA_TR}>
                                 <td className="px-3.5 py-2.5">
@@ -1262,7 +1260,6 @@ export default function AdminPage() {
                                   <div className="text-[11px] text-muted-foreground">{en ? 'A4 & large label sheet multiplier' : 'Gandaan helaian label A4 & besar'}</div>
                                 </td>
                                 <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.uv_retail_mult" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.uv_agent_mult" ctx={rowCtx} /></td>
                               </tr>
                               <tr className={ZEBRA_TR}>
                                 <td className="px-3.5 py-2.5">
@@ -1270,7 +1267,6 @@ export default function AdminPage() {
                                   <div className="text-[11px] text-muted-foreground">{en ? 'Rounded to nearest 5 sen per sqft' : 'Dibundar 5 sen setiap kps'}</div>
                                 </td>
                                 <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.sheet_retail_mult" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.sheet_agent_mult" ctx={rowCtx} /></td>
                               </tr>
                             </tbody>
                           </table>

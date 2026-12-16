@@ -269,29 +269,14 @@ const STATIC_CATALOG: AdminCatalogItem[] = [
     unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.mk_retail_mult'],
   },
   {
-    id: 'inkjet.sticker.mk_agent_mult', calculator: 'inkjet', key: 'sticker.mk_agent_mult', sheetLabel: 'Inkjet Sticker Mirrorkote Agent Multiplier (x)',
-    title: { en: 'Mirrorkote Agent Markup', ms: 'Gandaan Ejen Mirrorkote' }, desc: { en: 'Standard Mirrorkote Agent multiplier', ms: 'Gandaan Ejen Standard Mirrorkote' },
-    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.mk_agent_mult'],
-  },
-  {
     id: 'inkjet.sticker.uv_retail_mult', calculator: 'inkjet', key: 'sticker.uv_retail_mult', sheetLabel: 'Inkjet Label / Digital UV Retail Multiplier (x)',
     title: { en: 'Label / Digital UV Retail Markup', ms: 'Gandaan Retail Label / UV Digital' }, desc: { en: 'Digital UV & Inkjet Label Retail multiplier', ms: 'Gandaan Retail UV Digital & Label Inkjet' },
     unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.uv_retail_mult'],
   },
   {
-    id: 'inkjet.sticker.uv_agent_mult', calculator: 'inkjet', key: 'sticker.uv_agent_mult', sheetLabel: 'Inkjet Label / Digital UV Agent Multiplier (x)',
-    title: { en: 'Label / Digital UV Agent Markup', ms: 'Gandaan Ejen Label / UV Digital' }, desc: { en: 'Digital UV & Inkjet Label Agent multiplier', ms: 'Gandaan Ejen UV Digital & Label Inkjet' },
-    unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.uv_agent_mult'],
-  },
-  {
     id: 'inkjet.sticker.sheet_retail_mult', calculator: 'inkjet', key: 'sticker.sheet_retail_mult', sheetLabel: 'Inkjet Sticker Sheet Retail Multiplier (x)',
     title: { en: 'Floor / Vehicle / Roadtax Retail Markup', ms: 'Gandaan Retail Lantai / Kenderaan / Roadtax' }, desc: { en: 'Default 2.30x supplier cost, rounded to 5 sen', ms: 'Lalai 2.30x kos pembekal, dibundar 5 sen' },
     unit: '×', step: '0.01', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.sheet_retail_mult'],
-  },
-  {
-    id: 'inkjet.sticker.sheet_agent_mult', calculator: 'inkjet', key: 'sticker.sheet_agent_mult', sheetLabel: 'Inkjet Sticker Sheet Agent Multiplier (x)',
-    title: { en: 'Floor / Vehicle / Roadtax Agent Markup', ms: 'Gandaan Ejen Lantai / Kenderaan / Roadtax' }, desc: { en: 'Default 1.91x supplier cost, rounded to 5 sen', ms: 'Lalai 1.91x kos pembekal, dibundar 5 sen' },
-    unit: '×', step: '0.01', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.sheet_agent_mult'],
   },
 
   // Legacy Banner keys (kept as fallbackOnly so existing Sheet rows & defaults.json stay intact)

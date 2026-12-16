@@ -18,20 +18,17 @@ export type MkLaminate = 'none' | 'gloss' | 'matte'
 
 export interface StickerMarkupConfig {
   mkRetail: number
-  mkAgent: number
   uvRetail: number
-  uvAgent: number
   sheetRetail: number
-  sheetAgent: number
 }
+
+/** Agent = Retail less 20% for every sticker, rounded to 5 sen (Sticker Calculator README 16 Dec 2026). */
+export const STICKER_AGENT_OFF = 0.2
 
 export const DEFAULT_STICKER_MARKUPS: StickerMarkupConfig = {
   mkRetail: 2.0,
-  mkAgent: 1.7,
   uvRetail: 2.1,
-  uvAgent: 1.7,
   sheetRetail: 2.3,
-  sheetAgent: 1.91,
 }
 
 export const STICKER_TYPES: readonly Exclude<StickerTypeName, ''>[] = [
@@ -701,6 +698,18 @@ export function computePanelSplit(
 
 const round5Sen = (n: number) => Math.round(n * 20) / 20
 
+/** Clear / Ultra Clear, Cut To Size: supplier cost per sqft (Sticker Calculator `SUP`), × Retail markup. */
+const CLEAR_COST: Record<string, Record<string, Record<string, number>>> = {
+  'Eco Solvent Ink 1440 Dpi': {
+    'Clear Sticker 100micron': { 'Normal Print': 1.31, 'With White Sticker Lamination': 2.41 },
+    'Ultra Clear Sticker 100micron': { 'Normal Print': 1.5, 'With White Sticker Lamination': 2.6 },
+  },
+  'Epson Ink 1440 Dpi': {
+    'Clear Sticker 100micron': { 'Normal Print': 2.15, 'With White Sticker Lamination': 3.25 },
+    'Ultra Clear Sticker 100micron': { 'Normal Print': 2.31, 'With White Sticker Lamination': 3.41 },
+  },
+}
+
 function floorSheetCost(sub: string, pt: string, mat: string, lam: string): number | null {
   const eco = pt === 'Eco Solvent Ink 1440 Dpi'
   const ep = pt === 'Epson Ink 1440 Dpi'
@@ -776,25 +785,29 @@ export interface StickerRateParams {
 }
 
 export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
+  const retail = stickerRetailRatePerSqft(p)
+  return retail == null || !p.isAgent ? retail : round5Sen(retail * (1 - STICKER_AGENT_OFF))
+}
+
+function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
   const {
-    mode, isAgent: ag, markups, printType: pt, material: mt, finishing: f,
+    mode, markups, printType: pt, material: mt, finishing: f,
     printOption: iopt, uvPrintOption: uvopt, lamination: ilam,
     wMm, hMm, qty: q, billedTotalArea: TA,
     sheetWMm, sheetHMm, usableWMm, usableHMm, gapMm,
     mkLaminate, mkDieCut, fsN, plotCutOk,
   } = p
 
-  const sheetMult = ag ? markups.sheetAgent : markups.sheetRetail
-  const uvMult = ag ? markups.uvAgent : markups.uvRetail
-  const mkMult = ag ? markups.mkAgent : markups.mkRetail
+  const sheetMult = markups.sheetRetail
+  const uvMult = markups.uvRetail
+  const mkMult = markups.mkRetail
 
   // 1. Frosted Sticker
   if (mode.isFrosted && mt && pt) {
     if (!iopt) return null
     if (pt !== 'UV Ink 1200 Dpi') {
       if (iopt === 'With Plot Cutting' && !plotCutOk) return null
-      const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
-      return (ag ? [2.3, 2.2, 2.1] : [2.7, 2.6, 2.5])[tier]
+      return 2.95 // flat Retail, no print (Sticker Only list)
     }
     const idx = [
       'Normal Print',
@@ -803,7 +816,7 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
     ].indexOf(iopt)
     if (idx < 0) return null
     const big = TA > 11 + 1e-9 ? 1 : 0
-    return (ag ? [[3.6, 3.5], [4.85, 4.75], [6.1, 6]] : [[5.5, 5], [7, 6.5], [8.5, 8]])[idx][big]
+    return [[5.5, 5], [7, 6.5], [8.5, 8]][idx][big]
   }
 
   // 2. Vehicle Die-Cut Pages / Transfer Tape & Roadtax (TKD)
@@ -817,7 +830,7 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
   if (mode.isWindowWhite && mt.includes('Grey')) {
     if (pt === 'UV Ink 1200 Dpi') {
       const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
-      return (ag ? [3.95, 3.8, 3.7] : [6.4, 5.85, 5.3])[tier]
+      return [6.4, 5.85, 5.3][tier]
     }
     if (!ilam) return null
     const cost = pt === 'Epson Ink 1440 Dpi'
@@ -835,7 +848,7 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
       return round5Sen((mt.includes('Grey') ? 3.04 : 3) * sheetMult)
     }
     const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
-    return (ag ? [[3.7, 3.95], [3.6, 3.8], [3.5, 3.7]] : [[6, 6.4], [5.5, 5.85], [5, 5.3]])[tier][1]
+    return [[6, 6.4], [5.5, 5.85], [5, 5.3]][tier][1]
   }
 
   // 5. Floor Sticker
@@ -843,7 +856,7 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
     if (mode.sub === 'Straight Cut' && pt === 'UV Ink 1200 Dpi') {
       const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
       const gIdx = mt.includes('Grey') ? 1 : 0
-      return (ag ? [[3.7, 3.95], [3.6, 3.8], [3.5, 3.7]] : [[6, 6.4], [5.5, 5.85], [5, 5.3]])[tier][gIdx]
+      return [[6, 6.4], [5.5, 5.85], [5, 5.3]][tier][gIdx]
     }
     if (mode.isFstd && fsN > 0 && ilam) {
       const cost = floorSheetCost(mode.sub, pt, mt, ilam)
@@ -854,20 +867,9 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
 
   // 6. Window Clear / Ultra Clear
   if (mode.isClear && mt && pt && iopt) {
-    if (pt === 'Epson Ink 1440 Dpi') {
-      const table: Record<string, Record<string, [number, number, number, number]>> = {
-        'Clear Sticker 100micron': {
-          'Normal Print': [4.95, 5.15, 4.1, 4.3],
-          'With White Sticker Lamination': [6.2, 6.5, 5.15, 5.45],
-        },
-        'Ultra Clear Sticker 100micron': {
-          'Normal Print': [5.3, 5.55, 4.4, 4.65],
-          'With White Sticker Lamination': [6.6, 6.85, 5.45, 5.75],
-        },
-      }
-      const cw = table[mt]?.[iopt]
-      if (!cw) return null
-      return Math.max(cw[ag ? 2 : 0], Math.min(cw[ag ? 3 : 1], 30 / TA))
+    if (pt === 'Epson Ink 1440 Dpi' || pt === 'Eco Solvent Ink 1440 Dpi') {
+      const cost = CLEAR_COST[pt]?.[mt]?.[iopt]
+      return cost != null ? round5Sen(cost * sheetMult) : null
     }
     if (pt === 'UV Ink 1200 Dpi') {
       const idx = [
@@ -878,43 +880,37 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
       ].indexOf(iopt)
       if (idx < 0) return null
       const big = TA > 11 + 1e-9 ? 1 : 0
-      const base = (ag ? [[3.6, 3.5], [4.65, 4.55], [4.85, 4.75], [6.1, 6]] : [[5.5, 5], [6.75, 6.25], [7, 6.5], [8.5, 8]])[idx][big]
-      return base + (mt.startsWith('Ultra') ? (ag ? 0.2 : 0.25) : 0)
-    }
-    if (pt === 'Eco Solvent Ink 1440 Dpi') {
-      const cw = mt === 'Ultra Clear Sticker 100micron'
-        ? (iopt === 'With White Sticker Lamination' ? [4.7, 4.9, 3.9, 4.1] : [3.45, 3.6, 2.85, 3.0])
-        : (iopt === 'With White Sticker Lamination' ? [4.25, 4.45, 3.55, 3.74] : [3, 3.15, 2.5, 2.63])
-      return Math.max(cw[ag ? 2 : 0], Math.min(cw[ag ? 3 : 1], 30 / TA))
+      const base = [[5.5, 5], [6.75, 6.25], [7, 6.5], [8.5, 8]][idx][big]
+      return base + (mt.startsWith('Ultra') ? 0.25 : 0)
     }
     return null
   }
 
   // 7. Window One Way Vision
   if (mode.isOwv && pt === 'UV Ink 1200 Dpi') {
-    if (TA > 10 + 1e-9) return ag ? 5.3 : 6
-    if (TA >= 5 - 1e-9) return ag ? 5.5 : 6.5
-    return ag ? 5.6 : 7
+    if (TA > 10 + 1e-9) return 6
+    if (TA >= 5 - 1e-9) return 6.5
+    return 7
   }
 
   // 8. Wall / Vehicle Cut (IQ White) / Window White (IQ White)
   if ((mode.isWall || mode.isVehicleCut || mode.isWindowWhite) && mt && pt) {
     if (mt.startsWith('Coarse')) {
-      if (pt === 'UV Ink 1200 Dpi') return ag ? 12.92 : 15.96
-      if (pt === 'Epson Ink 1440 Dpi') return ag ? 13.26 : 16.38
+      if (pt === 'UV Ink 1200 Dpi') return 15.96
+      if (pt === 'Epson Ink 1440 Dpi') return round5Sen(7.8 * sheetMult) // supplier 7.80 × 2.30 = 17.95
       return null
     }
     if (mt === 'IQ Blockout Sticker Matt (White Back) 120micron') {
       if (pt === 'UV Ink 1200 Dpi') {
-        if (TA > 11 + 1e-9) return ag ? 3.5 : 5
-        if (TA > 4 + 1e-9) return ag ? 3.6 : 5.5
-        return ag ? 3.7 : 6
+        if (TA > 11 + 1e-9) return 5
+        if (TA > 4 + 1e-9) return 5.5
+        return 6
       }
       if (pt === 'Epson Ink 1440 Dpi' && ilam) {
-        return ilam.startsWith('Outdoor') ? (ag ? 5.75 : 6.9) : (ag ? 5.15 : 6.2)
+        return ilam.startsWith('Outdoor') ? 6.9 : 6.2
       }
       if (pt === 'Eco Solvent Ink 1440 Dpi' && ilam) {
-        return ilam.startsWith('Outdoor') ? (ag ? 4.1 : 4.9) : (ag ? 3.5 : 4.2)
+        return ilam.startsWith('Outdoor') ? 4.9 : 4.2
       }
     }
     return null
@@ -938,7 +934,7 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
     const cost = Math.max(1, Math.ceil(q / cap)) * r
     const baseSell = cost * uvMult
     const highSell = cost * (uvMult + 0.5)
-    const capVal = ag ? 30 : 36
+    const capVal = 36
     const totalPrice = Math.max(baseSell, Math.min(highSell, capVal))
     return totalPrice / TA
   }

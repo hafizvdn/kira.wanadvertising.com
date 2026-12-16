@@ -372,11 +372,8 @@ export const INKJET_DEFAULT_RATES = {
   'inkjet.magnetic.retail_mult': 2.2,
   'inkjet.magnetic.agent_mult': 1.9,
   'inkjet.sticker.mk_retail_mult': DEFAULT_STICKER_MARKUPS.mkRetail,
-  'inkjet.sticker.mk_agent_mult': DEFAULT_STICKER_MARKUPS.mkAgent,
   'inkjet.sticker.uv_retail_mult': DEFAULT_STICKER_MARKUPS.uvRetail,
-  'inkjet.sticker.uv_agent_mult': DEFAULT_STICKER_MARKUPS.uvAgent,
   'inkjet.sticker.sheet_retail_mult': DEFAULT_STICKER_MARKUPS.sheetRetail,
-  'inkjet.sticker.sheet_agent_mult': DEFAULT_STICKER_MARKUPS.sheetAgent,
 } as const
 
 export type InkjetRateKey = keyof typeof INKJET_DEFAULT_RATES
@@ -467,11 +464,8 @@ export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {
     magneticAgentMult: sheetNum(prices, 'inkjet.magnetic.agent_mult'),
     stickerMarkups: {
       mkRetail: sheetNum(prices, 'inkjet.sticker.mk_retail_mult'),
-      mkAgent: sheetNum(prices, 'inkjet.sticker.mk_agent_mult'),
       uvRetail: sheetNum(prices, 'inkjet.sticker.uv_retail_mult'),
-      uvAgent: sheetNum(prices, 'inkjet.sticker.uv_agent_mult'),
       sheetRetail: sheetNum(prices, 'inkjet.sticker.sheet_retail_mult'),
-      sheetAgent: sheetNum(prices, 'inkjet.sticker.sheet_agent_mult'),
     },
   }
 }
@@ -1324,11 +1318,11 @@ export function deriveInkjet(
     || (plotCutWNum <= h + 1e-9 && plotCutHNum <= w + 1e-9)
   )
   const plotCutArea = plotCutValid ? Math.max(1, (plotCutWNum * plotCutHNum * u * u) / 144) : 0
-  const plotCutFee = plotCutValid ? +(plotCutArea * (state.customerType === 'Agent' ? 3.5 : 4.0)).toFixed(2) : 0
+  const plotCutFee = plotCutValid ? +(plotCutArea * (state.customerType === 'Agent' ? 3.2 : 4.0)).toFixed(2) : 0
   const plotCutNote = plotCutActive
     ? (plotCutWNum > 0 && plotCutHNum > 0 && !plotCutValid
       ? 'Plot cut area must fit inside the sticker size.'
-      : `Plot cut charge: RM${state.customerType === 'Agent' ? '3.50' : '4.00'} per sqft of plot cut area (minimum 1 sqft), added to the sticker price.`)
+      : `Plot cut charge: RM${state.customerType === 'Agent' ? '3.20' : '4.00'} per sqft of plot cut area (minimum 1 sqft), added to the sticker price.`)
     : ''
 
   // Areas & Rates
