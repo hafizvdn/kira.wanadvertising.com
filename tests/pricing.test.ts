@@ -1,57 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calcBanner } from '@/lib/pricing/banner'
 import { calcBoard } from '@/lib/pricing/board'
-import { calcSticker, type StickerRates } from '@/lib/pricing/sticker'
 import { parsePrices } from '@/lib/prices'
-
-const rates: StickerRates = { white: 6, whiteShort: 7, shortRunMax: 12, transparent: 6, mirror: null, vinyl: null }
-const sticker = (o: Partial<Parameters<typeof calcSticker>[0]> = {}) =>
-  calcSticker({ material: 'white', width: 3, height: 2, unit: 'in', qty: 100, gapMm: 0, marginMm: 0, orientation: 'auto', minimum: 0, ...o }, rates)
-
-describe('sticker (same as v1.4)', () => {
-  it('v1.4 default 3×2 in × 100 → normal, 14″ roll, RM 28.00', () => {
-    const r = sticker()
-    expect(r.layout?.cols).toBe(16)
-    expect(r.layout?.length).toBeCloseTo(14)
-    expect(r.rotatedUsed).toBe(false)
-    expect(r.rate).toBe(6)
-    expect(r.total).toBeCloseTo(28)
-  })
-  it('10×10 in × 20 → 50″ roll, RM 100.00', () => {
-    const r = sticker({ width: 10, height: 10, qty: 20 })
-    expect(r.area).toBeCloseTo(16.6667, 3)
-    expect(r.total).toBeCloseTo(100)
-    expect(r.perPiece).toBeCloseTo(5)
-  })
-  it('short run ≤ 12″ uses the White short-run rate (RM7)', () => {
-    const r = sticker({ width: 2, height: 2, qty: 24 })
-    expect(r.layout?.length).toBeCloseTo(2)
-    expect(r.rate).toBe(7)
-    expect(r.total).toBeCloseTo((48 * 2 / 144) * 7)
-  })
-  it('auto rotates when the rotated layout is shorter', () => {
-    const r = sticker({ width: 30, height: 5, qty: 2 })
-    // normal: 1 col × 2 rows = 10″; rotated (5 across): 9 cols × 1 row = 30″ → normal
-    expect(r.rotatedUsed).toBe(false)
-    const r2 = sticker({ width: 5, height: 30, qty: 9 })
-    // normal: 9 cols × 1 row = 30″; rotated (30 across): 1 col × 9 rows = 45″ → normal
-    expect(r2.layout?.length).toBeCloseTo(30)
-  })
-  it('gap and margin in mm, minimum charge', () => {
-    const r = sticker({ width: 50, unit: 'mm', height: 50, gapMm: 3, marginMm: 10, minimum: 50 })
-    expect(r.valid).toBe(true)
-    expect(r.minApplied).toBe(true)
-    expect(r.total).toBe(50)
-  })
-  it('mirrorkote has no price yet', () => {
-    const r = sticker({ material: 'mirror' })
-    expect(r.valid).toBe(true)
-    expect(r.rate).toBeNull()
-  })
-  it('too wide for the roll is invalid', () => {
-    expect(sticker({ width: 49, height: 49 }).valid).toBe(false)
-  })
-})
 
 const board = (o: Partial<Parameters<typeof calcBoard>[0]> = {}) =>
   calcBoard({ width: 12, height: 18, unit: 'in', qty: 10, gapIn: 0, rotation: 'auto', finish: 'plain', cut: 'none', boardRate: 10, uvRate: 6, ...o })

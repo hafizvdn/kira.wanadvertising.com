@@ -83,12 +83,12 @@ describe('Sticker Calculator (client file, 17 Dec 2026)', () => {
     expect(run({ ...p, inst: 'Yes', instp: 0 }).ready).toBe(false)
   })
 
-  it('No rate: uses the custom package price', () => {
-    const r = printed({ mat: 'Frosted Sticker 120micron', opt: '1 Layer Print (CMYK)', app: 'Stick from Inside (Reverse)', fin: 'Kiss-Cut Singles', h: 12, w: 12 })
-    expect(r.auto).not.toBeNull() // Frosted UV has a rate
-    const none = printed({ mat: 'Coarse Aluminum Foil Sticker 420micron', ptype: 'Epson Ink 1440 Dpi', fin: 'Cut To Size' })
-    expect(none.pk).toBeCloseTo(7.8 * 2.3 * 0 + Math.round(7.8 * 2.3 * 20) / 20 * 16)
-    expect(none.ready).toBe(true)
+  it('Coarse Epson: supplier 7.80 × 2.30 = 17.95, 16 sqft minimum per size', () => {
+    const r = printed({ mat: 'Coarse Aluminum Foil Sticker 420micron', ptype: 'Epson Ink 1440 Dpi', fin: 'Cut To Size' })
+    expect(r.rate).toBe(17.95)
+    expect(r.ca).toBe(16)
+    expect(r.pk).toBeCloseTo(287.2)
+    expect(r.ready).toBe(true)
   })
 
   it('Inkjet Wall Sticker offers IQ White 80mic at Sticker Calculator rates', () => {

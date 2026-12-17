@@ -274,8 +274,9 @@ const STATIC_CATALOG: AdminCatalogItem[] = [
     unit: '×', step: '0.05', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.uv_retail_mult'],
   },
   {
-    id: 'inkjet.sticker.sheet_retail_mult', calculator: 'inkjet', key: 'sticker.sheet_retail_mult', sheetLabel: 'Inkjet Sticker Sheet Retail Multiplier (x)',
-    title: { en: 'Floor / Vehicle / Roadtax Retail Markup', ms: 'Gandaan Retail Lantai / Kenderaan / Roadtax' }, desc: { en: 'Default 2.30x supplier cost, rounded to 5 sen', ms: 'Lalai 2.30x kos pembekal, dibundar 5 sen' },
+    id: 'inkjet.sticker.sheet_retail_mult', calculator: 'inkjet', tab: 'sticker', key: 'sticker.sheet_retail_mult', sheetLabel: 'Inkjet Sticker Sheet Retail Multiplier (x)',
+    title: { en: 'Sticker Retail Markup', ms: 'Gandaan Retail Sticker' },
+    desc: { en: 'Sticker page + Inkjet Wall, Window, Floor, Vehicle, Roadtax. Default 2.30x supplier cost, rounded to 5 sen', ms: 'Page Sticker + Inkjet Wall, Window, Lantai, Kenderaan, Roadtax. Lalai 2.30x kos pembekal, dibundar 5 sen' },
     unit: '×', step: '0.01', defaultRate: INKJET_DEFAULT_RATES['inkjet.sticker.sheet_retail_mult'],
   },
 
@@ -309,34 +310,35 @@ const STATIC_CATALOG: AdminCatalogItem[] = [
     title: { en: 'Legacy Banner Min', ms: 'Min Banner (Lama)' }, desc: { en: 'Legacy banner.minimum row', ms: 'Baris banner.minimum lama' }, unit: 'RM', fallbackOnly: true,
   },
 
-  // Sticker
+  // Legacy 50" roll Sticker keys: the old roll calculator is gone (Sticker page uses sticker-cost.ts).
+  // Kept as fallbackOnly so the Google Sheet rows keep their ids.
   {
     id: 'sticker.white', calculator: 'sticker', key: 'white', sheetLabel: 'White sticker (RM/sqft)',
-    title: { en: 'White Sticker', ms: 'White Sticker' }, desc: { en: 'Standard print run', ms: 'Cetakan biasa' }, unit: 'RM/sqft',
+    title: { en: 'Legacy White Sticker', ms: 'White Sticker (Lama)' }, desc: { en: 'Standard print run', ms: 'Cetakan biasa' }, unit: 'RM/sqft', fallbackOnly: true,
   },
   {
     id: 'sticker.transparent', calculator: 'sticker', key: 'transparent', sheetLabel: 'Transparent sticker (RM/sqft)',
-    title: { en: 'Transparent', ms: 'Transparent' }, desc: { en: 'Clear adhesive film', ms: 'Pelekat lutsinar' }, unit: 'RM/sqft',
+    title: { en: 'Legacy Transparent', ms: 'Transparent (Lama)' }, desc: { en: 'Clear adhesive film', ms: 'Pelekat lutsinar' }, unit: 'RM/sqft', fallbackOnly: true,
   },
   {
     id: 'sticker.mirror', calculator: 'sticker', key: 'mirror', sheetLabel: 'Mirrorkote sticker (RM/sqft)',
-    title: { en: 'Mirrorkote', ms: 'Mirrorkote' }, desc: { en: 'Gloss paper label', ms: 'Pelekat kertas berkilat' }, unit: 'RM/sqft',
+    title: { en: 'Legacy Mirrorkote', ms: 'Mirrorkote (Lama)' }, desc: { en: 'Gloss paper label', ms: 'Pelekat kertas berkilat' }, unit: 'RM/sqft', fallbackOnly: true,
   },
   {
     id: 'sticker.vinyl', calculator: 'sticker', key: 'vinyl', sheetLabel: 'Vinyl sticker (RM/sqft)',
-    title: { en: 'Vinyl Sticker', ms: 'Vinyl Sticker' }, desc: { en: 'Waterproof outdoor vinyl', ms: 'Vinyl kalis air' }, unit: 'RM/sqft',
+    title: { en: 'Legacy Vinyl Sticker', ms: 'Vinyl Sticker (Lama)' }, desc: { en: 'Waterproof outdoor vinyl', ms: 'Vinyl kalis air' }, unit: 'RM/sqft', fallbackOnly: true,
   },
   {
     id: 'sticker.white_short', calculator: 'sticker', key: 'white_short', sheetLabel: 'White sticker short run (RM/sqft)',
-    title: { en: 'White Sticker (Short Run)', ms: 'White Sticker (Larian Pendek)' }, desc: { en: 'Used when roll length <= short-run limit', ms: 'Digunakan bila panjang gulungan <= had' }, unit: 'RM/sqft',
+    title: { en: 'Legacy White Sticker (Short Run)', ms: 'White Sticker (Larian Pendek) (Lama)' }, desc: { en: 'Used when roll length <= short-run limit', ms: 'Digunakan bila panjang gulungan <= had' }, unit: 'RM/sqft', fallbackOnly: true,
   },
   {
     id: 'sticker.short_run_max_in', calculator: 'sticker', key: 'short_run_max_in', sheetLabel: 'Short run max length (inch)',
-    title: { en: 'Short Run Max Length', ms: 'Had Larian Pendek' }, desc: { en: 'Cutoff roll length in inches', ms: 'Panjang gulungan dalam inci' }, unit: 'inch', integer: true,
+    title: { en: 'Legacy Short Run Max Length', ms: 'Had Larian Pendek (Lama)' }, desc: { en: 'Cutoff roll length in inches', ms: 'Panjang gulungan dalam inci' }, unit: 'inch', integer: true, fallbackOnly: true,
   },
   {
     id: 'sticker.minimum', calculator: 'sticker', key: 'minimum', sheetLabel: 'Minimum charge (RM)',
-    title: { en: 'Min Order Charge', ms: 'Caj Minimum Tempahan' }, desc: { en: 'Minimum RM per sticker job', ms: 'Minimum RM setiap tempahan' }, unit: 'RM',
+    title: { en: 'Legacy Min Order Charge', ms: 'Caj Minimum Tempahan (Lama)' }, desc: { en: 'Minimum RM per sticker job', ms: 'Minimum RM setiap tempahan' }, unit: 'RM', fallbackOnly: true,
   },
 
   // Board UV add-on (Board 4×9 thickness matrix generated below)

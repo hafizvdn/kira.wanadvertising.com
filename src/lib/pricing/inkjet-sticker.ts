@@ -14,6 +14,17 @@ export type StickerTypeName =
   | 'Vehicle Sticker'
   | 'Roadtax Sticker'
 
+import { plainRetailRate, printedRetailRate } from './sticker-cost'
+
+/** Inkjet print option labels -> the Sticker cost module's (client) names. */
+function clientOption(material: string, o: string): string {
+  const frosted = material.startsWith('Frosted')
+  if (o === 'Normal Print') return '1 Layer Print (CMYK)'
+  if (/2 Layer/.test(o)) return frosted ? 'With White Ink, 2 Layer' : '2 Layer Print (1 Side Printing)'
+  if (/3 Layer/.test(o)) return frosted ? 'With White Ink, 3 Layer (2 Side Printing)' : '3 Layer Print (2 Side Printing)'
+  return o
+}
+
 export type MkLaminate = 'none' | 'gloss' | 'matte'
 
 export interface StickerMarkupConfig {
@@ -700,18 +711,6 @@ export function computePanelSplit(
 
 const round5Sen = (n: number) => Math.round(n * 20) / 20
 
-/** Clear / Ultra Clear, Cut To Size: supplier cost per sqft (Sticker Calculator `SUP`), × Retail markup. */
-const CLEAR_COST: Record<string, Record<string, Record<string, number>>> = {
-  'Eco Solvent Ink 1440 Dpi': {
-    'Clear Sticker 100micron': { 'Normal Print': 1.31, 'With White Sticker Lamination': 2.41 },
-    'Ultra Clear Sticker 100micron': { 'Normal Print': 1.5, 'With White Sticker Lamination': 2.6 },
-  },
-  'Epson Ink 1440 Dpi': {
-    'Clear Sticker 100micron': { 'Normal Print': 2.15, 'With White Sticker Lamination': 3.25 },
-    'Ultra Clear Sticker 100micron': { 'Normal Print': 2.31, 'With White Sticker Lamination': 3.41 },
-  },
-}
-
 function floorSheetCost(sub: string, pt: string, mat: string, lam: string): number | null {
   const eco = pt === 'Eco Solvent Ink 1440 Dpi'
   const ep = pt === 'Epson Ink 1440 Dpi'
@@ -804,21 +803,18 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
   const uvMult = markups.uvRetail
   const mkMult = markups.mkRetail
 
+  // Cut-to-size prices shared with the Sticker page (Sticker cost module)
+  const shared = (option: string) =>
+    printedRetailRate({ material: mt, printType: pt, finishing: 'Cut To Size', option: clientOption(mt, option), area: TA }, sheetMult)
+
   // 1. Frosted Sticker
   if (mode.isFrosted && mt && pt) {
     if (!iopt) return null
     if (pt !== 'UV Ink 1200 Dpi') {
       if (iopt === 'With Plot Cutting' && !plotCutOk) return null
-      return 2.95 // flat Retail, no print (Sticker Only list)
+      return plainRetailRate(mt) // no print, Sticker Only list
     }
-    const idx = [
-      'Normal Print',
-      'With White Ink, 2 Layer (1 Side Printing)',
-      'With White Ink, 3 Layer (2 Side Printing)',
-    ].indexOf(iopt)
-    if (idx < 0) return null
-    const big = TA > 11 + 1e-9 ? 1 : 0
-    return [[5.5, 5], [7, 6.5], [8.5, 8]][idx][big]
+    return shared(iopt)
   }
 
   // 2. Vehicle Die-Cut Pages / Transfer Tape & Roadtax (TKD)
@@ -829,17 +825,7 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
   }
 
   // 3. Window White Sticker (Grey Back)
-  if (mode.isWindowWhite && mt.includes('Grey')) {
-    if (pt === 'UV Ink 1200 Dpi') {
-      const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
-      return [6.4, 5.85, 5.3][tier]
-    }
-    if (!ilam) return null
-    const cost = pt === 'Epson Ink 1440 Dpi'
-      ? (ilam.startsWith('Outdoor') ? 3.04 : 2.73)
-      : (ilam.startsWith('Outdoor') ? 2.2 : 1.89)
-    return round5Sen(cost * sheetMult)
-  }
+  if (mode.isWindowWhite && mt.includes('Grey')) return shared(ilam)
 
   // 4. Vehicle Cut To Size (Epson / Grey / Polymeric)
   if (mode.isVehicleCut && (pt === 'Epson Ink 1440 Dpi' || mt.includes('Grey') || mt.startsWith('Polymeric'))) {
@@ -868,25 +854,7 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
   }
 
   // 6. Window Clear / Ultra Clear
-  if (mode.isClear && mt && pt && iopt) {
-    if (pt === 'Epson Ink 1440 Dpi' || pt === 'Eco Solvent Ink 1440 Dpi') {
-      const cost = CLEAR_COST[pt]?.[mt]?.[iopt]
-      return cost != null ? round5Sen(cost * sheetMult) : null
-    }
-    if (pt === 'UV Ink 1200 Dpi') {
-      const idx = [
-        'Normal Print',
-        'With White Sticker Lamination',
-        'With White Ink, 2 Layer (1 Side Printing)',
-        'With White Ink, 3 Layer (2 Side Printing)',
-      ].indexOf(iopt)
-      if (idx < 0) return null
-      const big = TA > 11 + 1e-9 ? 1 : 0
-      const base = [[5.5, 5], [6.75, 6.25], [7, 6.5], [8.5, 8]][idx][big]
-      return base + (mt.startsWith('Ultra') ? 0.25 : 0)
-    }
-    return null
-  }
+  if (mode.isClear && mt && pt && iopt) return shared(iopt)
 
   // 7. Window One Way Vision
   if (mode.isOwv && pt === 'UV Ink 1200 Dpi') {
@@ -895,36 +863,8 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
     return 7
   }
 
-  // 8. Wall / Vehicle Cut (IQ White) / Window White (IQ White)
-  if ((mode.isWall || mode.isVehicleCut || mode.isWindowWhite) && mt && pt) {
-    if (mt.startsWith('Coarse')) {
-      if (pt === 'UV Ink 1200 Dpi') return 15.96
-      if (pt === 'Epson Ink 1440 Dpi') return round5Sen(7.8 * sheetMult) // supplier 7.80 × 2.30 = 17.95
-      return null
-    }
-    if (mt === 'IQ White Sticker Matt 80micron') {
-      // Sticker Calculator: UV = Blockout White base − (1.55 − 1.20) × 2.00; Eco / Epson = supplier cost × 2.30
-      if (pt === 'UV Ink 1200 Dpi') return TA > 11 + 1e-9 ? 4.3 : TA > 4 + 1e-9 ? 4.8 : 5.3
-      if (!ilam) return null
-      const out = ilam.startsWith('Outdoor')
-      if (pt === 'Epson Ink 1440 Dpi') return round5Sen((out ? 2.65 : 2.34) * sheetMult)
-      if (pt === 'Eco Solvent Ink 1440 Dpi') return round5Sen((out ? 1.79 : 1.48) * sheetMult)
-    }
-    if (mt === 'IQ Blockout Sticker Matt (White Back) 120micron') {
-      if (pt === 'UV Ink 1200 Dpi') {
-        if (TA > 11 + 1e-9) return 5
-        if (TA > 4 + 1e-9) return 5.5
-        return 6
-      }
-      if (pt === 'Epson Ink 1440 Dpi' && ilam) {
-        return ilam.startsWith('Outdoor') ? 6.9 : 6.2
-      }
-      if (pt === 'Eco Solvent Ink 1440 Dpi' && ilam) {
-        return ilam.startsWith('Outdoor') ? 4.9 : 4.2
-      }
-    }
-    return null
-  }
+  // 8. Wall / Vehicle Cut / Window White (Blockout White): IQ White, Blockout White, Coarse
+  if ((mode.isWall || mode.isVehicleCut || mode.isWindowWhite) && mt && pt) return shared(ilam)
 
   // 9. Inkjet Label Sticker
   if (mode.isInkjetLabel && pt && mt && TA > 0) {

@@ -8,10 +8,12 @@ import { Stats, TotalCard } from '@/components/calc/total-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n-context'
+import { usePrice } from '@/lib/price-context'
 import {
   CATS, GFIN, LAMS, MATERIALS, PCN, PTNOTE, UNITS, deriveSticker, materialNote, rm,
   type Cat, type PlotType, type StickerInput, type StickerResult,
 } from '@/lib/pricing/sticker-client'
+import { DEFAULT_MARKUP } from '@/lib/pricing/sticker-cost'
 import type { QuoteLine } from '@/lib/quote'
 import { cn } from '@/lib/utils'
 
@@ -64,8 +66,9 @@ export default function StickerPage() {
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((p) => ({ ...p, [k]: v }))
   const [custom, setCustom] = useState<{ key: string; v: string; msg: string }>({ key: '', v: '', msg: '' })
 
+  const markup = usePrice('inkjet.sticker.sheet_retail_mult', DEFAULT_MARKUP)
   const input = (pkg: number): StickerInput => ({
-    ...f, w: num(f.w), h: num(f.h), q: num(f.q), addf: num(f.addf) || 0, instp: num(f.instp) || 0, custom: pkg,
+    ...f, markup, w: num(f.w), h: num(f.h), q: num(f.q), addf: num(f.addf) || 0, instp: num(f.instp) || 0, custom: pkg,
   })
   // Package key first, so a saved custom price for that exact package can be loaded
   const key = deriveSticker(input(NaN)).storageKey

@@ -19,7 +19,7 @@ staff logins and lets the owner log out staff devices.
    - **Inkjet** has sub-tabs (`inkjetSub`): `rates` (base print rates + material add-ons),
      `finishing` (eyelet, string, borders, rods, tripod), `design` (design tiers, Agent discount, LO/PO %),
      `v2` (fabric, magnetic sheet, sticker suite multipliers). Plus "Legacy Banner Keys" (reference only).
-   - **Sticker**: materials + short-run rule/minimum.
+   - **Sticker**: the sticker markup (shared with Inkjet stickers). Other sticker prices live in `src/lib/pricing/sticker-cost.ts`; the old `sticker.*` roll rates are legacy (`fallbackOnly`).
    - **Board**: UV add-on + Material × Thickness grid (`BOARD_MATRIX_*`).
    - **Signboard**: bases + lightboard/minimum.
    - **Essentials**: Business Card v95 markup/design fees + other items.

@@ -4,6 +4,7 @@ import { CALCULATORS } from '@/lib/calculators'
 import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
+import { STICKER_FROM_RATE } from '@/lib/pricing/sticker-cost'
 import { LIVE_INKJET_CATEGORIES, resolveInkjetConfig } from '@/lib/pricing/inkjet'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +28,7 @@ export default function Home() {
 
       <div className="stagger-cards grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-6">
         {CALCULATORS.map((c) => {
-          const from = prices[c.rateKey]
+          const from = c.id === 'sticker' ? STICKER_FROM_RATE : c.rateKey ? prices[c.rateKey] : undefined
           const isInkjet = c.id === 'inkjet'
           const isEssentials = c.id === 'essentials'
           return (

@@ -23,8 +23,7 @@ export const CALCULATORS = [
     descKey: 'catStickerDesc',
     name: 'Sticker',
     icon: Sticker,
-    desc: 'Roll 50″ · print 48″',
-    rateKey: 'sticker.white',
+    desc: 'Sticker only · plot cut · printed',
     accent: {
       icon: 'bg-cream text-cream-foreground ring-brand/40 dark:ring-brand/25',
       cardHover: 'group-hover:border-brand/80',

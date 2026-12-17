@@ -57,7 +57,7 @@ const CATEGORY_META: readonly CategoryMeta[] = [
   {
     id: 'sticker',
     name: { en: 'Sticker', ms: 'Sticker' },
-    tagline: { en: '50" Roll & Short Run', ms: 'Gulungan 50" & Pendek' },
+    tagline: { en: 'Only · Plot Cut · Printed', ms: 'Sahaja · Plot Cut · Bercetak' },
     Icon: Sticker,
     tileActive: 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20',
     iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
@@ -711,9 +711,6 @@ export default function AdminPage() {
   const bcSampleKey = JSON.stringify(['89 × 54 mm', 'Gloss Art Card 250 gsm', '2 muka', 'Laminasi matte', 'Tiada', '300'])
   const bcSamplePrice = findBcPrice(bcSampleKey, {}, true, draftPrices)
 
-  const stickerCutoff = numDraft('sticker.short_run_max_in') ?? 12
-  const stickerShort = numDraft('sticker.white_short')
-  const stickerStd = numDraft('sticker.white')
 
   const boardAc3 = numDraft('board.acrylic.3')
   const boardUv = numDraft('board.uv')
@@ -1293,42 +1290,15 @@ export default function AdminPage() {
 
               {/* 2. STICKER — Clean 2-Column Zebra Row Panels */}
               {category === 'sticker' && (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <Panel
-                    title={en ? 'Sticker Materials' : 'Bahan Sticker'}
-                    subtitle={en ? '50" roll · RM / sqft' : 'Gulungan 50" · RM / kps'}
-                  >
-                    <div className="divide-y divide-border/50">
-                      <RateRow id="sticker.white" ctx={rowCtx} />
-                      <RateRow id="sticker.transparent" ctx={rowCtx} />
-                      <RateRow id="sticker.mirror" ctx={rowCtx} />
-                      <RateRow id="sticker.vinyl" ctx={rowCtx} />
-                    </div>
-                  </Panel>
-
-                  <Panel
-                    title={en ? 'Short-Run Rule & Minimum' : 'Peraturan Larian Pendek & Minimum'}
-                    subtitle={en ? 'White Sticker cutoff' : 'Had White Sticker'}
-                    footer={
-                      stickerShort !== null && stickerStd !== null ? (
-                        <>
-                          {en ? 'Roll ≤ ' : 'Gulungan ≤ '}<b className="text-foreground">{stickerCutoff}″</b> →{' '}
-                          <b className="text-foreground">{money(stickerShort)}/sf</b> · &gt;{' '}
-                          <b className="text-foreground">{stickerCutoff}″</b> →{' '}
-                          <b className="text-foreground">{money(stickerStd)}/sf</b>
-                        </>
-                      ) : (
-                        en ? 'Fill in White Sticker & Short Run rates to preview.' : 'Isi kadar White Sticker & Larian Pendek.'
-                      )
-                    }
-                  >
-                    <div className="divide-y divide-border/50">
-                      <RateRow id="sticker.short_run_max_in" ctx={rowCtx} unitOverride="in" />
-                      <RateRow id="sticker.white_short" ctx={rowCtx} />
-                      <RateRow id="sticker.minimum" ctx={rowCtx} />
-                    </div>
-                  </Panel>
-                </div>
+                <Panel
+                  title={en ? 'Sticker Markup' : 'Markup Sticker'}
+                  subtitle={en ? 'Retail = supplier cost × markup · Agent is always Retail less 20%' : 'Retail = kos pembekal × markup · Agent sentiasa Retail tolak 20%'}
+                  footer={en
+                    ? 'Shared by the Sticker page and Inkjet Wall / Window / Vehicle Cut stickers. Other sticker prices come from the client price list in the code (src/lib/pricing/sticker-cost.ts).'
+                    : 'Dikongsi oleh page Sticker dan sticker Inkjet Wall / Window / Vehicle Cut. Harga sticker lain dari senarai harga klien dalam kod (src/lib/pricing/sticker-cost.ts).'}
+                >
+                  <RateRow id="inkjet.sticker.sheet_retail_mult" ctx={rowCtx} />
+                </Panel>
               )}
 
               {/* 3. BOARD — UV Panel + Zebra Material × Thickness Matrix */}
