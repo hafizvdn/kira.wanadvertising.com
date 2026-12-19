@@ -1,0 +1,5 @@
+# Cloudflare Pages response headers.
+# CSP: only scripts from this site may run; prices load from the Google Apps Script web app
+# (script.google.com redirects to script.googleusercontent.com). Inline styles stay allowed for React/Radix.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
