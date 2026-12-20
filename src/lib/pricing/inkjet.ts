@@ -407,6 +407,8 @@ export interface InkjetPricingConfig {
   magneticRetailMult: number
   magneticAgentMult: number
   stickerMarkups: StickerMarkupConfig
+  /** Every per-row Admin price (print, white space, fabric, magnetic UV), Sheet value or its formula fallback. */
+  rows: Record<string, number>
 }
 
 // Print rates, Fabric/Magnetic prices and markups can't be 0: a typo there would price whole jobs at RM 0.
@@ -419,7 +421,7 @@ function sheetNum(prices: Prices | undefined, key: InkjetRateKey): number {
 }
 
 export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {
-  return {
+  const cfg: InkjetPricingConfig = {
     base: {
       'Solvent Ink 720 Dpi': [sheetNum(prices, 'inkjet.rate.solvent720.lo'), sheetNum(prices, 'inkjet.rate.solvent720.hi')],
       'Solvent Ink 1200 Dpi': [sheetNum(prices, 'inkjet.rate.solvent1200.lo'), sheetNum(prices, 'inkjet.rate.solvent1200.hi')],
@@ -480,7 +482,99 @@ export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {
       uvRetail: sheetNum(prices, 'inkjet.sticker.uv_retail_mult'),
       sheetRetail: sheetNum(prices, 'inkjet.sticker.sheet_retail_mult'),
     },
+    rows: {},
   }
+  cfg.rows = Object.fromEntries(
+    Object.entries(inkjetRowDefaults(cfg)).map(([k, d]) => {
+      const v = prices?.[k]
+      // White space may be RM 0 (free); every other per-row price must be > 0
+      const ok = typeof v === 'number' && Number.isFinite(v) && (k.startsWith('inkjet.ws.') ? v >= 0 : v > 0)
+      return [k, ok ? v : d]
+    }),
+  )
+  return cfg
+}
+
+// --- Per-row Admin prices (client price list layout). Each key defaults to the old formula, so nothing moves. ---
+export const PRINT_INKS = [
+  { code: 'solvent720', name: 'Solvent Ink 720 Dpi' },
+  { code: 'solvent1200', name: 'Solvent Ink 1200 Dpi' },
+  { code: 'uv1200', name: 'UV Ink 1200 Dpi' },
+  { code: 'epson1440', name: 'Epson Ink 1440 Dpi' },
+] as const
+export const PRINT_MATERIALS = [
+  { code: 'tarp340', name: 'Tarpaulin 340gsm' },
+  { code: 'tarp380', name: 'Tarpaulin 380gsm' },
+  { code: 'tarp440', name: 'Tarpaulin 440gsm' },
+  { code: 'tarp510', name: 'Tarpaulin 510gsm' },
+  { code: 'blackback440', name: 'Tarpaulin Black Back 440gsm' },
+  { code: 'mesh380', name: 'Mesh Vinyl 380gsm' },
+  { code: 'syn180', name: 'Synthetic Paper 180micron' },
+  { code: 'syn210', name: 'Synthetic Paper 210micron' },
+  { code: 'canvas400', name: 'Canvas 400micron' },
+] as const
+/** White space rows: every print material but Canvas, plus Default (no material picked). */
+export const WS_MATERIALS = [
+  ...PRINT_MATERIALS.filter((m) => m.code !== 'canvas400'),
+  { code: 'default', name: 'Default' },
+] as const
+export const FABRIC_ROWS = FABRIC_MATERIALS.map((name) => ({ code: name.toLowerCase(), name }))
+export const MAGNETIC_UV_TIERS = [
+  { code: 't1', name: 'Up to 4 sqft' },
+  { code: 't2', name: 'Above 4 to 11 sqft' },
+  { code: 't3', name: 'Above 11 sqft' },
+] as const
+
+const inkCodeOf = new Map<string, string>(PRINT_INKS.map((i) => [i.name, i.code]))
+const matCodeOf = new Map<string, string>(PRINT_MATERIALS.map((m) => [m.name, m.code]))
+const cust = (c: InkjetCustomerType) => (c === 'Agent' ? 'agent' : 'retail')
+
+export const printRateKey = (inkCode: string, matCode: string, tier: 'lo' | 'hi', c: InkjetCustomerType) =>
+  `inkjet.print.${inkCode}.${matCode}.${tier}.${cust(c)}`
+export const wsRateKey = (matCode: string, c: InkjetCustomerType) => `inkjet.ws.${matCode}.${cust(c)}`
+export const WS_BILLBOARD_FACTOR_KEY = 'inkjet.ws.billboard_factor'
+export const fabricRateKey = (code: string, finish: 'cut' | 'sewn') => `inkjet.fabric.${code}.${finish}`
+export const magneticUvKey = (tier: string, c: InkjetCustomerType) => `inkjet.magnetic.uv.${tier}.${cust(c)}`
+
+/** The old formula's price for one print row, or null when the ink can't print on that material. */
+function formulaPrintRate(cfg: InkjetPricingConfig, c: InkjetCustomerType, ink: string, mat: string, small: boolean): number | null {
+  let retail: number
+  if (ink === 'UV Ink 1200 Dpi' && mat === 'Canvas 400micron') {
+    retail = cfg.canvas
+  } else {
+    if (ink.startsWith('Solvent') && mat.startsWith('Synthetic')) return null
+    const pair = cfg.base[ink]
+    const addon = cfg.matAddon[mat]
+    if (!pair || addon === undefined) return null
+    retail = +((small ? pair[0] : pair[1]) + addon).toFixed(2)
+  }
+  if (c === 'Retail') return retail
+  return Math.max(0, +(retail - (small ? cfg.agentDiscLo : cfg.agentDiscHi)).toFixed(2))
+}
+
+/** Fallback value of every per-row key, from the legacy formula keys in cfg. */
+export function inkjetRowDefaults(cfg: InkjetPricingConfig): Record<string, number> {
+  const out: Record<string, number> = {}
+  const both = ['Retail', 'Agent'] as const
+  for (const ink of PRINT_INKS) for (const mat of PRINT_MATERIALS) for (const tier of ['lo', 'hi'] as const) for (const c of both) {
+    const v = formulaPrintRate(cfg, c, ink.name, mat.name, tier === 'lo')
+    if (v !== null) out[printRateKey(ink.code, mat.code, tier, c)] = v
+  }
+  for (const m of WS_MATERIALS) {
+    const retail = m.code === 'default' || LIGHT_BLANK_MATERIALS.has(m.name) ? cfg.blankLight : cfg.blankStd
+    out[wsRateKey(m.code, 'Retail')] = retail
+    out[wsRateKey(m.code, 'Agent')] = Math.max(0, +(retail - 0.1).toFixed(2))
+  }
+  out[WS_BILLBOARD_FACTOR_KEY] = 0.7
+  for (const f of FABRIC_ROWS) {
+    out[fabricRateKey(f.code, 'cut')] = cfg.fabricCut
+    out[fabricRateKey(f.code, 'sewn')] = cfg.fabricSewn
+  }
+  const uv = { Retail: [6, 5.5, 5], Agent: [3.7, 3.6, 3.5] }
+  MAGNETIC_UV_TIERS.forEach((t, i) => {
+    for (const c of both) out[magneticUvKey(t.code, c)] = uv[c][i]
+  })
+  return out
 }
 
 export const DESIGN_TIERS: readonly {
@@ -518,21 +612,10 @@ export function inkjetRateOf(
   totalArea: number,
   prices?: Prices,
 ): number | null {
-  const cfg = resolveInkjetConfig(prices)
-  const small = totalArea < 11
-  let retail: number | null = null
-  if (printType === 'UV Ink 1200 Dpi' && material === 'Canvas 400micron') {
-    retail = cfg.canvas
-  } else {
-    if (printType.startsWith('Solvent') && material.startsWith('Synthetic')) return null
-    const pair = cfg.base[printType]
-    const addon = cfg.matAddon[material]
-    if (!pair || addon === undefined) return null
-    retail = +((small ? pair[0] : pair[1]) + addon).toFixed(2)
-  }
-  if (customerType === 'Retail') return retail
-  const disc = small ? cfg.agentDiscLo : cfg.agentDiscHi
-  return Math.max(0, +(retail - disc).toFixed(2))
+  const ink = inkCodeOf.get(printType)
+  const mat = matCodeOf.get(material)
+  if (!ink || !mat) return null
+  return resolveInkjetConfig(prices).rows[printRateKey(ink, mat, totalArea < 11 ? 'lo' : 'hi', customerType)] ?? null
 }
 
 // --- Category / Finishing predicates matching wan-inkjet-calculator (1).html ---
@@ -1357,12 +1440,12 @@ export function deriveInkjet(
   if (sizeValid && qtyValid) {
     if (isMagnetic && effectiveMaterial && effectivePrintType) {
       const baseMag = cfg.magneticCost * (isAgent ? cfg.magneticAgentMult : cfg.magneticRetailMult)
-      const uvAdd = effectivePrintType === 'UV Ink 1200 Dpi'
-        ? (isAgent ? [3.7, 3.6, 3.5] : [6, 5.5, 5])[billedTotalArea > 11 + 1e-9 ? 2 : billedTotalArea > 4 + 1e-9 ? 1 : 0]
-        : 0
+      const tier = MAGNETIC_UV_TIERS[billedTotalArea > 11 + 1e-9 ? 2 : billedTotalArea > 4 + 1e-9 ? 1 : 0].code
+      const uvAdd = effectivePrintType === 'UV Ink 1200 Dpi' ? cfg.rows[magneticUvKey(tier, state.customerType)] : 0
       ratePerSqft = Math.round((baseMag + uvAdd) * 20) / 20
     } else if (isFabric && effectiveMaterial && effectiveFinishing) {
-      ratePerSqft = effectiveFinishing === 'Cut To Size' ? cfg.fabricCut : cfg.fabricSewn
+      ratePerSqft = cfg.rows[fabricRateKey(effectiveMaterial.toLowerCase(), effectiveFinishing === 'Cut To Size' ? 'cut' : 'sewn')]
+        ?? (effectiveFinishing === 'Cut To Size' ? cfg.fabricCut : cfg.fabricSewn)
     } else if (sticker.active) {
       ratePerSqft = calcStickerRatePerSqft({
         mode: sticker,
@@ -1508,9 +1591,11 @@ export function deriveInkjet(
 
   // Finishing charge calculation (non-Fabric/non-Sticker/non-Magnetic banner/bunting rules)
   const ctype = state.customerType
-  const retailBlank = !effectiveMaterial || LIGHT_BLANK_MATERIALS.has(effectiveMaterial) ? cfg.blankLight : cfg.blankStd
-  const baseBlank = ctype === 'Agent' ? Math.max(0, +(retailBlank - 0.1).toFixed(2)) : retailBlank
-  const blankRate = baseBlank * (cat === 'Billboard' ? 0.7 : 1)
+  const wsMat = effectiveMaterial ? matCodeOf.get(effectiveMaterial) : 'default'
+  // Materials outside the white space list (Canvas etc.) keep the old standard blank rate
+  const baseBlank = (wsMat ? cfg.rows[wsRateKey(wsMat, ctype)] : undefined)
+    ?? (ctype === 'Agent' ? Math.max(0, +(cfg.blankStd - 0.1).toFixed(2)) : cfg.blankStd)
+  const blankRate = baseBlank * (cat === 'Billboard' ? cfg.rows[WS_BILLBOARD_FACTOR_KEY] : 1)
   const isTopBotWS = f === INKJET_WS_LABEL
   const awd = allRoundWhiteSpaceIn(f)
   const apd = allRoundPocketIn(f)

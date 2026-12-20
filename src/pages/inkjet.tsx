@@ -23,7 +23,7 @@ import { usePrices } from '@/lib/price-context'
 import {
   clearInkjetDraft, defaultInkjetState, deleteInkjetSavedPrice, deriveInkjet, DESIGN_BY_CODE, DESIGN_TIERS,
   formatStdSheet, getInkjetCategoryBySlug, INKJET_CATEGORIES, INKJET_LABEL_SHEETS, INKJET_UNITS,
-  loadInkjetDraft, loadInkjetSavedPrice, POSTER_READY_SIZES, PRINT_TYPE_NOTES, resolveInkjetConfig,
+  fabricRateKey, FABRIC_ROWS, inkjetRateOf, loadInkjetDraft, loadInkjetSavedPrice, POSTER_READY_SIZES, PRINT_TYPE_NOTES, resolveInkjetConfig,
   saveInkjetDraft, saveInkjetSavedPrice, STICKER_LEVEL3_OPTIONS, STICKER_SUB_OPTIONS, STICKER_TYPES,
   UV_PRINT_OPTIONS,
   type InkjetCategoryDef, type InkjetCustomerType, type InkjetDesignCode, type InkjetOrientation,
@@ -39,18 +39,19 @@ function InkjetPicker() {
   const { prices } = usePrices()
   const cfg = useMemo(() => resolveInkjetConfig(prices), [prices])
   const ms = lang === 'ms'
-  const minTarp = cfg.base['Solvent Ink 720 Dpi'][1]
+  const hiRate = (ink: string, mat: string) => inkjetRateOf('Retail', ink, mat, 11, prices) ?? Infinity
+  const minTarp = hiRate('Solvent Ink 720 Dpi', 'Tarpaulin 340gsm')
   const minPoster = Math.min(
-    cfg.base['UV Ink 1200 Dpi'][1] + cfg.matAddon['Synthetic Paper 180micron'],
-    cfg.base['Epson Ink 1440 Dpi'][1] + cfg.matAddon['Synthetic Paper 180micron'],
-    cfg.canvas,
+    hiRate('UV Ink 1200 Dpi', 'Synthetic Paper 180micron'),
+    hiRate('Epson Ink 1440 Dpi', 'Synthetic Paper 180micron'),
+    hiRate('UV Ink 1200 Dpi', 'Canvas 400micron'),
   )
   const minMag = Math.round(cfg.magneticCost * cfg.magneticRetailMult * 20) / 20
 
   const rateTextFor = (c: InkjetCategoryDef) => {
     const unit = ms ? 'kps' : 'sqft'
     if (c.slug === 'sticker') return c.fromRate[lang]
-    if (c.slug === 'fabric') return `${t.fromLabel} ${cfg.fabricCut.toFixed(2)} / ${unit}`
+    if (c.slug === 'fabric') return `${t.fromLabel} ${Math.min(...FABRIC_ROWS.map((f) => cfg.rows[fabricRateKey(f.code, 'cut')])).toFixed(2)} / ${unit}`
     if (c.slug === 'magnetic_sheet') return `${t.fromLabel} ${minMag.toFixed(2)} / ${unit}`
     if (c.slug === 'poster') return `${t.fromLabel} ${minPoster.toFixed(2)} / ${unit}`
     return `${t.fromLabel} ${minTarp.toFixed(2)} / ${unit}`

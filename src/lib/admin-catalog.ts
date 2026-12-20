@@ -1,7 +1,9 @@
 import { parseRateInput, rowFullKey, type AdminRow } from './admin'
 import { BOARD_THICKNESS } from './pricing/board'
 import { BC_DEFAULT_RATES } from './pricing/business-card'
-import { INKJET_DEFAULT_RATES } from './pricing/inkjet'
+import {
+  FABRIC_ROWS, INKJET_DEFAULT_RATES, MAGNETIC_UV_TIERS, PRINT_INKS, PRINT_MATERIALS, resolveInkjetConfig, WS_MATERIALS,
+} from './pricing/inkjet'
 
 export type AdminCategoryId = 'inkjet' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote'
 
@@ -472,7 +474,48 @@ const BOARD_MATRIX_CATALOG: AdminCatalogItem[] = BOARD_MATRIX_MATERIALS.flatMap(
   })),
 )
 
-export const ADMIN_CATALOG: readonly AdminCatalogItem[] = [...STATIC_CATALOG, ...BOARD_MATRIX_CATALOG]
+// Per-row Inkjet prices (client Admin layout). Defaults = what the old formula gives, so prices don't move.
+const ROW_DEFAULTS = resolveInkjetConfig().rows
+const RA = { retail: { en: 'Retail', ms: 'Retail' }, agent: { en: 'Agent', ms: 'Ejen' } } as const
+function rowItem(id: string): AdminCatalogItem {
+  const p = id.split('.') // inkjet.<group>.<a>.<b>[.<c>]
+  const who = RA[p[p.length - 1] as 'retail' | 'agent']
+  const nameOf = (list: readonly { code: string; name: string }[], code: string) => list.find((x) => x.code === code)?.name ?? code
+  let en = id, ms = id, unit = 'RM/sqft'
+  if (p[1] === 'print') {
+    const tier = p[4] === 'lo' ? ['Below 11 sqft', 'Bawah 11 kps'] : ['11 sqft and above', '11 kps dan ke atas']
+    const head = `${nameOf(PRINT_MATERIALS, p[3])} · ${nameOf(PRINT_INKS, p[2])}`
+    en = `${head} · ${tier[0]} · ${who.en}`
+    ms = `${head} · ${tier[1]} · ${who.ms}`
+  } else if (id.endsWith('billboard_factor')) {
+    en = 'Billboard White Space Factor'; ms = 'Faktor Ruang Putih Billboard'; unit = 'x'
+  } else if (p[1] === 'ws') {
+    const m = p[2] === 'default' ? 'Default' : nameOf(WS_MATERIALS, p[2])
+    en = `White Space · ${m} · ${who.en}`
+    ms = `Ruang Putih · ${m} · ${who.ms}`
+  } else if (p[1] === 'fabric') {
+    const f = nameOf(FABRIC_ROWS, p[2])
+    en = `${f} · ${p[3] === 'cut' ? 'Cut To Size' : 'Other finishing'}`
+    ms = `${f} · ${p[3] === 'cut' ? 'Potong Ikut Saiz' : 'Kemasan lain'}`
+  } else if (p[1] === 'magnetic') {
+    const tier = nameOf(MAGNETIC_UV_TIERS, p[3])
+    en = `Magnetic UV Add-on · ${tier} · ${who.en}`
+    ms = `Tambahan UV Magnet · ${tier} · ${who.ms}`
+  }
+  return {
+    id, calculator: 'inkjet', key: id.slice('inkjet.'.length), sheetLabel: en,
+    title: { en, ms }, desc: { en: '', ms: '' }, unit, defaultRate: ROW_DEFAULTS[id],
+  }
+}
+const INKJET_ROW_CATALOG = Object.keys(ROW_DEFAULTS).map(rowItem)
+// Old formula keys: per-row prices fall back to them, so they still work, but the Admin shows them as legacy.
+const LEGACY_INKJET = /^inkjet\.(rate\.|mat\.|agent_disc\.|finish\.blank_|fabric\.(cut|sewn)$)/
+
+export const ADMIN_CATALOG: readonly AdminCatalogItem[] = [
+  ...STATIC_CATALOG.map((item) => (LEGACY_INKJET.test(item.id) ? { ...item, fallbackOnly: true } : item)),
+  ...INKJET_ROW_CATALOG,
+  ...BOARD_MATRIX_CATALOG,
+]
 
 export const ADMIN_CATALOG_BY_ID: ReadonlyMap<string, AdminCatalogItem> = new Map(
   ADMIN_CATALOG.map((item) => [item.id, item]),

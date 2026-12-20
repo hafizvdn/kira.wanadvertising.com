@@ -5,13 +5,13 @@ import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { ESSENTIAL_PRODUCTS } from '@/lib/pricing/essentials'
 import { STICKER_FROM_RATE } from '@/lib/pricing/sticker-cost'
-import { LIVE_INKJET_CATEGORIES, resolveInkjetConfig } from '@/lib/pricing/inkjet'
+import { inkjetRateOf, LIVE_INKJET_CATEGORIES } from '@/lib/pricing/inkjet'
 import { cn } from '@/lib/utils'
 
 export default function Home() {
   const { prices } = usePrices()
   const { lang, t } = useI18n()
-  const inkjetFrom = resolveInkjetConfig(prices).base['Solvent Ink 720 Dpi'][1]
+  const inkjetFrom = inkjetRateOf('Retail', 'Solvent Ink 720 Dpi', 'Tarpaulin 340gsm', 11, prices) ?? 0
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6 sm:pt-14 2xl:max-w-[1520px] 2xl:px-8">

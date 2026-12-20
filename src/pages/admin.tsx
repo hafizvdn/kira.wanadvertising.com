@@ -1,7 +1,7 @@
 import {
-  Briefcase, Clock, Eye, EyeOff, Flag, KeyRound, Layers, Loader2, Lock, LogOut, Plus,
-  RefreshCw, RotateCcw, Save, Search, ShieldCheck, Signpost, Sticker, Trash2, TriangleAlert,
-  UsersRound, Wallet, X,
+  Activity, Briefcase, Clock, Eye, EyeOff, FileImage, Flag, KeyRound, Layers, Loader2, Lock, LogOut, Magnet, Megaphone, Plus,
+  Presentation, RectangleHorizontal, RefreshCw, RotateCcw, Save, Search, Settings2, Shirt, ShieldCheck, Signpost, Sticker,
+  Trash2, TriangleAlert, UsersRound, Wallet, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -26,7 +26,8 @@ import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL, type Prices } from '@/lib/prices'
 import { findBcPrice, resolveBcConfig } from '@/lib/pricing/business-card'
-import { inkjetRateOf, resolveInkjetConfig } from '@/lib/pricing/inkjet'
+import { INKJET_TILES, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel } from '@/lib/admin-inkjet-tiles'
+import { inkjetRowDefaults, resolveInkjetConfig } from '@/lib/pricing/inkjet'
 import { currentDevice } from '@/lib/staff'
 import { money } from '@/lib/units'
 import { cn } from '@/lib/utils'
@@ -34,72 +35,45 @@ import { cn } from '@/lib/utils'
 // shortcut: admin login gate bypassed temporarily; set true to re-lock Admin behind ADMIN_PASSWORD
 const REQUIRE_ADMIN_AUTH = false
 
-interface CategoryMeta {
-  id: AdminCategoryId
+interface TileMeta {
+  id: string
+  /** Sheet calculator column the tile belongs to */
+  calc: AdminCategoryId
   name: { en: string; ms: string }
   tagline: { en: string; ms: string }
   Icon: ComponentType<{ className?: string }>
-  tileActive: string
-  iconBg: string
-  iconBadge: string
+  color: string
 }
 
-const CATEGORY_META: readonly CategoryMeta[] = [
-  {
-    id: 'inkjet',
-    name: { en: 'Inkjet Printing', ms: 'Cetakan Inkjet' },
-    tagline: { en: 'Print, Materials, Finishing', ms: 'Cetakan, Bahan, Kemasan' },
-    Icon: Flag,
-    tileActive: 'border-sky-500 bg-sky-500/10 ring-2 ring-sky-500/20',
-    iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
-    iconBadge: 'bg-sky-600 text-white',
-  },
-  {
-    id: 'sticker',
-    name: { en: 'Sticker', ms: 'Sticker' },
-    tagline: { en: 'Only · Plot Cut · Printed', ms: 'Sahaja · Plot Cut · Bercetak' },
-    Icon: Sticker,
-    tileActive: 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20',
-    iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
-    iconBadge: 'bg-emerald-600 text-white',
-  },
-  {
-    id: 'board',
-    name: { en: 'Board', ms: 'Board' },
-    tagline: { en: 'Material × 2–10mm + UV', ms: 'Bahan × 2–10mm + UV' },
-    Icon: Layers,
-    tileActive: 'border-blue-500 bg-blue-500/10 ring-2 ring-blue-500/20',
-    iconBg: 'bg-blue-500/15 text-blue-600 dark:text-blue-300',
-    iconBadge: 'bg-blue-600 text-white',
-  },
-  {
-    id: 'signboard',
-    name: { en: 'Signboard', ms: 'Signboard' },
-    tagline: { en: 'Bases & Lightboard', ms: 'Asas & Lightboard' },
-    Icon: Signpost,
-    tileActive: 'border-orange-500 bg-orange-500/10 ring-2 ring-orange-500/20',
-    iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',
-    iconBadge: 'bg-orange-500 text-white',
-  },
-  {
-    id: 'essentials',
-    name: { en: 'Business Essentials', ms: 'Business Essentials' },
-    tagline: { en: 'Business Card & 5 Items', ms: 'Kad & 5 Produk Lain' },
-    Icon: Briefcase,
-    tileActive: 'border-violet-500 bg-violet-500/10 ring-2 ring-violet-500/20',
-    iconBg: 'bg-violet-500/15 text-violet-600 dark:text-violet-300',
-    iconBadge: 'bg-violet-600 text-white',
-  },
-  {
-    id: 'quote',
-    name: { en: 'Quotation', ms: 'Sebut Harga' },
-    tagline: { en: 'Validity (Days)', ms: 'Tempoh Sah (Hari)' },
-    Icon: Clock,
-    tileActive: 'border-slate-500 bg-slate-500/10 ring-2 ring-slate-500/20',
-    iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
-    iconBadge: 'bg-slate-600 text-white',
-  },
+const INKJET_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  bunting: Flag, banner: RectangleHorizontal, backdrop: Presentation, billboard: Megaphone, zigzag: Activity,
+  poster: FileImage, sticker: Sticker, fabric: Shirt, magnetic: Magnet, general: Settings2,
+}
+
+// Client's Inkjet tiles first (Sticker among them), then our other calculators.
+const TILES: readonly TileMeta[] = [
+  ...INKJET_TILES.map((t) => ({
+    id: t.id, calc: (t.id === 'sticker' ? 'sticker' : 'inkjet') as AdminCategoryId,
+    name: t.name, tagline: t.sub, Icon: INKJET_ICONS[t.id] ?? Flag, color: t.color,
+  })),
+  { id: 'board', calc: 'board', name: { en: 'Board', ms: 'Board' }, tagline: { en: 'Material × 2–10mm + UV', ms: 'Bahan × 2–10mm + UV' }, Icon: Layers, color: '#2563eb' },
+  { id: 'signboard', calc: 'signboard', name: { en: 'Signboard', ms: 'Signboard' }, tagline: { en: 'Bases & Lightboard', ms: 'Asas & Lightboard' }, Icon: Signpost, color: '#ea580c' },
+  { id: 'essentials', calc: 'essentials', name: { en: 'Business Essentials', ms: 'Business Essentials' }, tagline: { en: 'Business Card & 5 Items', ms: 'Kad & 5 Produk Lain' }, Icon: Briefcase, color: '#7c3aed' },
+  { id: 'quote', calc: 'quote', name: { en: 'Quotation', ms: 'Sebut Harga' }, tagline: { en: 'Validity (Days)', ms: 'Tempoh Sah (Hari)' }, Icon: Clock, color: '#334155' },
 ]
+const TILE_BY_ID = new Map(TILES.map((t) => [t.id, t]))
+/** Tile that shows a Sheet row of this calculator (custom rows; Inkjet ones go to General). */
+function tileOfCalc(calc: string): string {
+  if (calc === 'inkjet' || calc === 'banner') return 'general'
+  return TILE_BY_ID.has(calc) ? calc : 'quote'
+}
+const INKJET_TILE_BY_ID = new Map(INKJET_TILES.map((t) => [t.id, t]))
+/** Keys each tile edits, for the filled/total badge. */
+const TILE_KEYS: Record<string, string[]> = Object.fromEntries(TILES.map((t) => {
+  const ink = INKJET_TILE_BY_ID.get(t.id)
+  return [t.id, ink ? tileKeys(ink) : catalogItemsFor(t.calc).map((i) => i.id)]
+}))
+const LEGACY_INKJET_IDS = ADMIN_CATALOG.filter((i) => i.fallbackOnly && i.id.startsWith('inkjet.')).map((i) => i.id)
 
 const CATEGORY_LABELS: Record<string, string> = {
   inkjet: 'Inkjet Printing',
@@ -154,6 +128,8 @@ interface RowCtx {
   onNoteChange: (id: string, note: string) => void
   onAskDelete: (id: string | null) => void
   onConfirmDelete: (row: AdminDraftRow) => void
+  /** Live fallback shown in empty per-row inputs (what the old formula gives right now). */
+  placeholders: Record<string, number>
 }
 
 function InlineRateInput({
@@ -186,7 +162,7 @@ function InlineRateInput({
         value={val}
         aria-invalid={invalid || undefined}
         aria-label={`${label} (${meta?.unit ?? unit})`}
-        placeholder={hasDefault ? String(meta.defaultRate) : 'Manual'}
+        placeholder={ctx.placeholders[id] !== undefined ? String(ctx.placeholders[id]) : hasDefault ? String(meta.defaultRate) : 'Manual'}
         onChange={(e) => ctx.onRateChange(id, e.target.value)}
         className={cn(
           'h-9 bg-background pr-10 text-right text-sm font-bold tabular-nums dark:bg-input/30',
@@ -300,11 +276,150 @@ function Panel({
   )
 }
 
-function AutoVal({ children }: { children: ReactNode }) {
+const ALL_LABEL: Record<string, { en: string; ms: string }> = {
+  print: { en: 'All materials', ms: 'Semua bahan' },
+  finish: { en: 'All finishing', ms: 'Semua kemasan' },
+}
+
+function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
+  const en = ctx.lang === 'en'
   return (
-    <span className="inline-block rounded-md bg-muted/70 px-2 py-1 text-xs font-semibold text-muted-foreground tabular-nums">
-      {children}
-    </span>
+    <Panel title={panel.title[ctx.lang]} subtitle={panel.note?.[ctx.lang]} footer={footer}>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr>
+              <th className={TH_CLS}>{en ? 'Item' : 'Item'}</th>
+              <th className={cn(TH_CLS, 'text-right')}>Retail</th>
+              <th className={cn(TH_CLS, 'text-right')}>{en ? 'Agent' : 'Ejen'}</th>
+            </tr>
+          </thead>
+          {panel.groups.map((g) => (
+            <tbody key={g.head.en}>
+              <tr>
+                <td colSpan={3} className="border-b border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-900 uppercase dark:bg-amber-500/15 dark:text-amber-200">
+                  {g.head[ctx.lang]} · {g.unit[ctx.lang]}
+                </td>
+              </tr>
+              {g.rows.map((r) => {
+                const id = r.single ?? r.retail ?? ''
+                const label = r.label.en ? r.label[ctx.lang] : (ADMIN_CATALOG_BY_ID.get(id)?.title[ctx.lang] ?? id)
+                return (
+                  <tr key={id} className={ZEBRA_TR}>
+                    <td className="px-3.5 py-2.5">
+                      <div className="text-sm font-semibold">{label}</div>
+                      {ctx.advanced && (
+                        <code className="text-[10px] text-muted-foreground">{[r.single, r.retail, r.agent].filter(Boolean).join(' · ')}</code>
+                      )}
+                    </td>
+                    {r.single ? (
+                      <td colSpan={2} className="px-3.5 py-2 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="text-[10px] text-muted-foreground">{en ? 'Retail & Agent' : 'Retail & Ejen'}</span>
+                          <InlineRateInput id={r.single} ctx={ctx} unitOverride={r.unit} />
+                        </div>
+                      </td>
+                    ) : (
+                      <>
+                        <td className="px-3.5 py-2 text-right">{r.retail && <InlineRateInput id={r.retail} ctx={ctx} unitOverride={r.unit} />}</td>
+                        <td className="px-3.5 py-2 text-right">{r.agent && <InlineRateInput id={r.agent} ctx={ctx} unitOverride={r.unit} />}</td>
+                      </>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </Panel>
+  )
+}
+
+function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: string }[]; active: string; onPick: (id: string) => void }) {
+  return (
+    <div className="inline-flex flex-wrap gap-1 rounded-xl border border-border/80 bg-card p-1">
+      {tabs.map((st) => (
+        <button
+          key={st.id}
+          type="button"
+          onClick={() => onPick(st.id)}
+          className={cn(
+            'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors',
+            active === st.id ? 'bg-brand text-brand-foreground shadow-2xs' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+          )}
+        >
+          {st.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** One client-style Inkjet tile: numbered tabs, a panel picker, then one table per panel. */
+function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; footers: Record<string, ReactNode> }) {
+  const [tabId, setTabId] = useState(def.tabs[0]?.id ?? '')
+  const [panelId, setPanelId] = useState('all')
+  const tab = def.tabs.find((x) => x.id === tabId) ?? def.tabs[0]
+  if (!tab) return null
+  const shown = panelId === 'all' ? tab.panels : tab.panels.filter((p) => p.id === panelId)
+  const allLabel = ALL_LABEL[tab.id] ?? { en: 'All sections', ms: 'Semua bahagian' }
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {def.tabs.length > 1 && (
+          <SubTabs
+            tabs={def.tabs.map((x) => ({ id: x.id, label: x.label[ctx.lang] }))}
+            active={tab.id}
+            onPick={(id) => { setTabId(id); setPanelId('all') }}
+          />
+        )}
+        {tab.panels.length > 1 && (
+          <Select value={panelId} onValueChange={setPanelId}>
+            <SelectTrigger className="h-9 w-56 bg-card text-xs" aria-label={allLabel[ctx.lang]}><SelectValue /></SelectTrigger>
+            <SelectContent position="popper">
+              <SelectItem value="all">{allLabel[ctx.lang]}</SelectItem>
+              {tab.panels.map((p) => <SelectItem key={p.id} value={p.id}>{p.title[ctx.lang]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {shown.map((p) => <TilePanelView key={p.id} panel={p} ctx={ctx} footer={footers[p.id]} />)}
+      </div>
+    </div>
+  )
+}
+
+/** Sticker tile: the client's sticker types as tabs (view only) with the markup each one uses. */
+function StickerTileView({ ctx }: { ctx: RowCtx }) {
+  const en = ctx.lang === 'en'
+  const [tabId, setTabId] = useState<string>(STICKER_TABS[0].id)
+  const tab = STICKER_TABS.find((x) => x.id === tabId) ?? STICKER_TABS[0]
+  return (
+    <div className="space-y-4">
+      <SubTabs tabs={STICKER_TABS.map((x) => ({ id: x.id, label: x.label }))} active={tab.id} onPick={setTabId} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel
+          title={tab.id}
+          subtitle={en ? 'View only' : 'Lihat sahaja'}
+          footer={en
+            ? 'These prices come from the client price list in the code (src/lib/pricing/sticker-cost.ts, inkjet-sticker.ts). They change with sheet size and area, so check a price in the calculator.'
+            : 'Harga ini dari senarai harga klien dalam kod (src/lib/pricing/sticker-cost.ts, inkjet-sticker.ts). Ia berubah ikut saiz helaian dan keluasan, jadi semak harga dalam kalkulator.'}
+        >
+          <ul className="divide-y divide-border/50">
+            {tab.options.map((o) => (
+              <li key={o} className="px-4 py-2.5 text-sm font-semibold odd:bg-card even:bg-muted/35">{o}</li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel title={en ? 'Markup (editable)' : 'Markup (boleh ubah)'} subtitle={en ? 'Retail = supplier cost × markup' : 'Retail = kos pembekal × markup'}>
+          <div className="divide-y divide-border/50">
+            {tab.markup.map((id) => <RateRow key={id} id={id} ctx={ctx} />)}
+          </div>
+        </Panel>
+      </div>
+    </div>
   )
 }
 
@@ -333,8 +448,7 @@ export default function AdminPage() {
   const hasSheetAuth = Boolean(auth.token || auth.password)
 
   const [topTab, setTopTab] = useState<'prices' | 'staff'>('prices')
-  const [category, setCategory] = useState<AdminCategoryId>('inkjet')
-  const [inkjetSub, setInkjetSub] = useState<'rates' | 'finishing' | 'design' | 'v2'>('rates')
+  const [category, setCategory] = useState<string>(TILES[0].id)
   const [query, setQuery] = useState('')
   const [advanced, setAdvanced] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -453,33 +567,32 @@ export default function AdminPage() {
   )
   const extraRowsForActiveCat = useMemo(
     () => extraRows.filter((r) =>
-      r.calculator === category
-      || (category === 'inkjet' && r.calculator === 'banner')
-      || (!ADMIN_CATEGORIES.includes(r.calculator as (typeof ADMIN_CATEGORIES)[number]) && category === 'quote'),
+      tileOfCalc(r.calculator) === category,
     ),
     [extraRows, category],
   )
 
   const categoryProgress = useMemo(() => {
-    const stats = {} as Record<AdminCategoryId, { filled: number; total: number; edited: number }>
-    for (const meta of CATEGORY_META) {
-      const items = catalogItemsFor(meta.id)
-      const allItems = catalogItemsFor(meta.id, true)
+    const stats: Record<string, { filled: number; total: number; edited: number }> = {}
+    for (const meta of TILES) {
+      const ids = TILE_KEYS[meta.id]
       let filled = 0
       let edited = 0
-      for (const item of items) {
-        const row = draftById.get(item.id)
-        if ((row && row.rateText.trim() !== '') || item.defaultRate !== undefined) filled++
-        if (changedIds.has(item.id)) edited++
+      for (const id of ids) {
+        const row = draftById.get(id)
+        if ((row && row.rateText.trim() !== '') || ADMIN_CATALOG_BY_ID.get(id)?.defaultRate !== undefined) filled++
+        if (changedIds.has(id)) edited++
       }
-      for (const item of allItems) {
-        if (item.fallbackOnly && changedIds.has(item.id)) edited++
+      if (meta.id === 'general') {
+        for (const id of LEGACY_INKJET_IDS) if (changedIds.has(id)) edited++
+      }
+      for (const item of catalogItemsFor(meta.calc, true)) {
+        if (meta.calc !== 'inkjet' && item.fallbackOnly && changedIds.has(item.id)) edited++
       }
       for (const ex of extraRows) {
-        const matchesCat = ex.calculator === meta.id || (meta.id === 'inkjet' && ex.calculator === 'banner')
-        if (matchesCat && changedIds.has(rowFullKey(ex))) edited++
+        if (tileOfCalc(ex.calculator) === meta.id && changedIds.has(rowFullKey(ex))) edited++
       }
-      stats[meta.id] = { filled, total: items.length, edited }
+      stats[meta.id] = { filled, total: ids.length, edited }
     }
     return stats
   }, [draftById, changedIds, extraRows])
@@ -556,7 +669,7 @@ export default function AdminPage() {
       return
     }
     setDraftRows((prev) => [...prev, candidate])
-    if (CATEGORY_META.some((c) => c.id === newCalc)) setCategory(newCalc as AdminCategoryId)
+    setCategory(tileOfCalc(newCalc))
     setNewKey('')
     setNewLabel('')
     setNewRate('')
@@ -597,7 +710,17 @@ export default function AdminPage() {
     return r && r.rateText.trim() !== '' && r.rate !== null ? r.rate : null
   }
 
+  const rowFallbacks = useMemo(() => {
+    const dp: Prices = {}
+    for (const r of draftRows) {
+      const k = rowFullKey(r)
+      if (k && r.rateText.trim() !== '' && r.rate !== null) dp[k] = r.rate
+    }
+    return inkjetRowDefaults(resolveInkjetConfig(dp))
+  }, [draftRows])
+
   const rowCtx: RowCtx = {
+    placeholders: rowFallbacks,
     lang,
     draftById,
     changedIds,
@@ -703,9 +826,16 @@ export default function AdminPage() {
   }
 
   const inkCfg = resolveInkjetConfig(draftPrices)
-  const inkjetRetail380Hi = inkjetRateOf('Retail', 'Solvent Ink 720 Dpi', 'Tarpaulin 380gsm', 12, draftPrices)
-  const inkjetAgent380Hi = inkjetRateOf('Agent', 'Solvent Ink 720 Dpi', 'Tarpaulin 380gsm', 12, draftPrices)
-  const inkjetUv380Hi = inkjetRateOf('Retail', 'UV Ink 1200 Dpi', 'Tarpaulin 380gsm', 12, draftPrices)
+  const tileFooters: Record<string, ReactNode> = {
+    magnet: (
+      <>
+        {en ? 'Magnet only' : 'Magnet sahaja'}: Retail ={' '}
+        <b className="text-foreground">{money(Math.round(inkCfg.magneticCost * inkCfg.magneticRetailMult * 20) / 20)}/sf</b>
+        {' · Agent = '}
+        <b className="text-foreground">{money(Math.round(inkCfg.magneticCost * inkCfg.magneticAgentMult * 20) / 20)}/sf</b>
+      </>
+    ),
+  }
 
   const bcCfgDraft = resolveBcConfig(draftPrices)
   const bcSampleKey = JSON.stringify(['89 × 54 mm', 'Gloss Art Card 250 gsm', '2 muka', 'Laminasi matte', 'Tiada', '300'])
@@ -718,23 +848,6 @@ export default function AdminPage() {
 
   const signPkg = numDraft('signboard.lightbox_uv_package')
   const quoteDays = numDraft('quote.validity_days') ?? 14
-
-  const inkjetPrintRows = [
-    { name: 'Solvent Ink 720 Dpi', sub: en ? 'Outdoor ~3 months' : 'Luar ~3 bulan', lo: 'inkjet.rate.solvent720.lo', hi: 'inkjet.rate.solvent720.hi' },
-    { name: 'Solvent Ink 1200 Dpi', sub: en ? 'Outdoor ~6 months' : 'Luar ~6 bulan', lo: 'inkjet.rate.solvent1200.lo', hi: 'inkjet.rate.solvent1200.hi' },
-    { name: 'UV Ink 1200 Dpi', sub: en ? 'Indoor / outdoor ~24 months' : 'Dalam / luar ~24 bulan', lo: 'inkjet.rate.uv1200.lo', hi: 'inkjet.rate.uv1200.hi' },
-    { name: 'Epson Ink 1440 Dpi', sub: en ? 'High-res indoor ~24 months' : 'Resolusi tinggi ~24 bulan', lo: 'inkjet.rate.epson1440.lo', hi: 'inkjet.rate.epson1440.hi' },
-  ] as const
-
-  const inkjetMatRows = [
-    { name: 'Tarpaulin 380gsm', id: 'inkjet.mat.tarp380', allowSolvent: true },
-    { name: 'Tarpaulin 440gsm', id: 'inkjet.mat.tarp440', allowSolvent: true },
-    { name: 'Tarpaulin 510gsm', id: 'inkjet.mat.tarp510', allowSolvent: true },
-    { name: 'Tarpaulin Black Back 440gsm', id: 'inkjet.mat.blackback440', allowSolvent: true },
-    { name: 'Mesh Vinyl 380gsm', id: 'inkjet.mat.mesh380', allowSolvent: true },
-    { name: 'Synthetic Paper 180micron', id: 'inkjet.mat.syn180', allowSolvent: false },
-    { name: 'Synthetic Paper 210micron', id: 'inkjet.mat.syn210', allowSolvent: false },
-  ] as const
 
   return (
     <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:pt-6 lg:pb-24 xl:max-w-[1380px] xl:px-8 2xl:max-w-[1680px]">
@@ -843,7 +956,7 @@ export default function AdminPage() {
                   size="sm"
                   variant="outline"
                   className="h-9 bg-card text-xs"
-                  onClick={() => { setNewCalc(category); setAdding((v) => !v) }}
+                  onClick={() => { setNewCalc(TILE_BY_ID.get(category)?.calc ?? 'quote'); setAdding((v) => !v) }}
                 >
                   <Plus className="size-3.5" />
                   {en ? 'Add Key' : 'Tambah Kunci'}
@@ -856,8 +969,8 @@ export default function AdminPage() {
         {/* PRICE LIST TAB */}
         <TabsContent value="prices" className="mt-0 space-y-5">
           {/* 6 Horizontal Calculator Tiles (kept cleanly on top!) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-            {CATEGORY_META.map((meta) => {
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+            {TILES.map((meta) => {
               const active = !query.trim() && category === meta.id
               const st = categoryProgress[meta.id]
               const Icon = meta.Icon
@@ -866,15 +979,17 @@ export default function AdminPage() {
                   key={meta.id}
                   type="button"
                   onClick={() => { setCategory(meta.id); setQuery('') }}
+                  style={active ? { borderColor: meta.color, backgroundColor: `${meta.color}1a`, boxShadow: `0 0 0 2px ${meta.color}33` } : undefined}
                   className={cn(
                     'flex cursor-pointer flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all',
-                    active
-                      ? meta.tileActive
-                      : 'border-border/80 bg-card hover:border-border hover:bg-muted/30',
+                    !active && 'border-border/80 bg-card hover:border-border hover:bg-muted/30',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={cn('grid size-8 place-items-center rounded-lg', active ? meta.iconBadge : meta.iconBg)}>
+                    <span
+                      className="grid size-8 place-items-center rounded-lg"
+                      style={active ? { backgroundColor: meta.color, color: '#fff' } : { backgroundColor: `${meta.color}26`, color: meta.color }}
+                    >
                       <Icon className="size-4" />
                     </span>
                     <div className="flex items-center gap-1">
@@ -963,351 +1078,32 @@ export default function AdminPage() {
             </Panel>
           ) : (
             <>
-              {/* 1. INKJET PRINTING — Clean 3 Sub-Tabs + Zebra Tables */}
-              {category === 'inkjet' && (
-                <div className="space-y-4">
-                  <div className="inline-flex flex-wrap gap-1 rounded-xl border border-border/80 bg-card p-1">
-                    {([
-                      { id: 'rates' as const, label: en ? '1. Print & Materials' : '1. Cetakan & Bahan' },
-                      { id: 'finishing' as const, label: en ? '2. Finishing & Tripod' : '2. Kemasan & Tripod' },
-                      { id: 'design' as const, label: en ? '3. Design & Terms' : '3. Rekaan & Terma' },
-                      { id: 'v2' as const, label: en ? '4. Fabric, Magnetic & Sticker' : '4. Kain, Magnet & Stiker' },
-                    ]).map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => setInkjetSub(st.id)}
-                        className={cn(
-                          'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors',
-                          inkjetSub === st.id
-                            ? 'bg-brand text-brand-foreground shadow-2xs'
-                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                        )}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                  </div>
+              {/* INKJET TILES (client layout) */}
+              {INKJET_TILE_BY_ID.has(category) && category !== 'sticker' && (
+                <InkjetTileView key={category} def={INKJET_TILE_BY_ID.get(category)!} ctx={rowCtx} footers={tileFooters} />
+              )}
 
-                  {inkjetSub === 'rates' && (
-                    <div className="space-y-4">
-                      <Panel
-                        title={en ? 'Base Print Rates (Tarpaulin 340gsm)' : 'Kadar Asas Cetakan (Tarpaulin 340gsm)'}
-                        subtitle={en ? 'Agent columns auto-subtract your Agent Discount' : 'Lajur Ejen menolak Diskaun Ejen secara automatik'}
-                      >
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-[600px] border-collapse text-left">
-                            <thead>
-                              <tr>
-                                <th className={TH_CLS}>{en ? 'Print Type' : 'Jenis Cetakan'}</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Retail &lt; 11 sqft</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Retail 11+ sqft</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Agent &lt; 11 (auto)</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Agent 11+ (auto)</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {inkjetPrintRows.map((pr) => {
-                                const [lo, hi] = inkCfg.base[pr.name]
-                                return (
-                                  <tr key={pr.name} className={ZEBRA_TR}>
-                                    <td className="px-3.5 py-2.5">
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-sm font-semibold text-foreground">{pr.name}</span>
-                                        {advanced && <code className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">{pr.lo}</code>}
-                                      </div>
-                                      <div className="text-[11px] text-muted-foreground">{pr.sub}</div>
-                                    </td>
-                                    <td className="px-3.5 py-2 text-right"><InlineRateInput id={pr.lo} ctx={rowCtx} /></td>
-                                    <td className="px-3.5 py-2 text-right"><InlineRateInput id={pr.hi} ctx={rowCtx} /></td>
-                                    <td className="px-3.5 py-2 text-right"><AutoVal>{money(Math.max(0, lo - inkCfg.agentDiscLo))}</AutoVal></td>
-                                    <td className="px-3.5 py-2 text-right"><AutoVal>{money(Math.max(0, hi - inkCfg.agentDiscHi))}</AutoVal></td>
-                                  </tr>
-                                )
-                              })}
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-sm font-semibold text-foreground">Canvas 400micron (UV)</span>
-                                    {advanced && <code className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">inkjet.rate.canvas</code>}
-                                  </div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Flat poster rate' : 'Kadar rata poster kanvas'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right" colSpan={2}>
-                                  <InlineRateInput id="inkjet.rate.canvas" ctx={rowCtx} className="w-32" />
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><AutoVal>{money(Math.max(0, inkCfg.canvas - inkCfg.agentDiscLo))}</AutoVal></td>
-                                <td className="px-3.5 py-2 text-right"><AutoVal>{money(Math.max(0, inkCfg.canvas - inkCfg.agentDiscHi))}</AutoVal></td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </Panel>
-
-                      <Panel
-                        title={en ? 'Material Upgrades (+RM/sqft above 340gsm)' : 'Tambahan Bahan (+RM/kps atas 340gsm)'}
-                        subtitle={en ? 'Final 11+ sqft Retail rates update live on the right' : 'Kadar akhir Retail 11+ kps dikira automatik'}
-                        footer={
-                          <>
-                            6 × 2 ft Tarpaulin 380gsm (12 sqft): Solvent 720 Retail ={' '}
-                            <b className="text-foreground">{inkjetRetail380Hi !== null ? `${money(inkjetRetail380Hi)}/sf (${money(inkjetRetail380Hi * 12)})` : '—'}</b>
-                            {' · Agent = '}
-                            <b className="text-foreground">{inkjetAgent380Hi !== null ? `${money(inkjetAgent380Hi)}/sf` : '—'}</b>
-                            {' · UV 1200 = '}
-                            <b className="text-foreground">{inkjetUv380Hi !== null ? `${money(inkjetUv380Hi)}/sf (${money(inkjetUv380Hi * 12)})` : '—'}</b>
-                          </>
-                        }
-                      >
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-[540px] border-collapse text-left">
-                            <thead>
-                              <tr>
-                                <th className={TH_CLS}>{en ? 'Material' : 'Bahan'}</th>
-                                <th className={cn(TH_CLS, 'text-right')}>{en ? 'Upgrade (+RM/sf)' : 'Tambahan (+RM/sf)'}</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Solvent 720 (11+)</th>
-                                <th className={cn(TH_CLS, 'text-right')}>UV 1200 (11+)</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {inkjetMatRows.map((m) => {
-                                const meta = ADMIN_CATALOG_BY_ID.get(m.id)
-                                const solRate = m.allowSolvent
-                                  ? inkjetRateOf('Retail', 'Solvent Ink 720 Dpi', m.name, 12, draftPrices)
-                                  : null
-                                const uvRate = inkjetRateOf('Retail', 'UV Ink 1200 Dpi', m.name, 12, draftPrices)
-                                return (
-                                  <tr key={m.id} className={ZEBRA_TR}>
-                                    <td className="px-3.5 py-2.5">
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-sm font-semibold text-foreground">{meta?.title[lang] ?? m.name}</span>
-                                        {advanced && <code className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">{m.id}</code>}
-                                      </div>
-                                      {meta?.desc[lang] && <div className="text-[11px] text-muted-foreground">{meta.desc[lang]}</div>}
-                                    </td>
-                                    <td className="px-3.5 py-2 text-right"><InlineRateInput id={m.id} ctx={rowCtx} /></td>
-                                    <td className="px-3.5 py-2 text-right"><AutoVal>{solRate !== null ? money(solRate) : 'N/A'}</AutoVal></td>
-                                    <td className="px-3.5 py-2 text-right"><AutoVal>{uvRate !== null ? money(uvRate) : '—'}</AutoVal></td>
-                                  </tr>
-                                )
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      </Panel>
+              {category === 'general' && advanced && (
+                <div className="grid items-start gap-4 lg:grid-cols-2">
+                  <Panel
+                    title={en ? 'Legacy Formula Keys (Fallback)' : 'Kunci Formula Lama (Sandaran)'}
+                    subtitle={en ? 'Empty per-row prices use these' : 'Harga per baris yang kosong guna ini'}
+                  >
+                    <div className="divide-y divide-border/50">
+                      {LEGACY_INKJET_IDS.map((id) => <RateRow key={id} id={id} ctx={rowCtx} />)}
                     </div>
-                  )}
-
-                  {inkjetSub === 'finishing' && (
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      <Panel
-                        title={en ? 'Eyelets, String & Borders' : 'Eyelet, Tali & Sempadan'}
-                        subtitle={en ? 'Per piece / ft / sqft' : 'Per unit / kaki / kps'}
-                      >
-                        <div className="divide-y divide-border/50">
-                          <RateRow id="inkjet.finish.eyelet" ctx={rowCtx} />
-                          <RateRow id="inkjet.finish.string_ft" ctx={rowCtx} />
-                          <RateRow id="inkjet.finish.nail_wire" ctx={rowCtx} />
-                          <RateRow id="inkjet.finish.blank_std" ctx={rowCtx} />
-                          <RateRow id="inkjet.finish.blank_light" ctx={rowCtx} />
-                        </div>
-                      </Panel>
-
-                      <Panel
-                        title={en ? 'Rods & Tripod Stand' : 'Kayu, Paip PVC & Tripod'}
-                        subtitle={en ? 'Retail vs Agent side by side' : 'Retail dan Ejen bersebelahan'}
-                      >
-                        <div className="overflow-x-auto">
-                          <table className="w-full border-collapse text-left">
-                            <thead>
-                              <tr>
-                                <th className={TH_CLS}>{en ? 'Item' : 'Item'}</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Retail</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Agent</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">{en ? 'Wood Rod' : 'Kayu Bunting'}</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Per foot (min 2ft)' : 'Setiap kaki (min 2 kaki)'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.wood_ft.retail" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.wood_ft.agent" ctx={rowCtx} /></td>
-                              </tr>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">{en ? 'PVC Pipe' : 'Paip PVC'}</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Per foot (min 2ft)' : 'Setiap kaki (min 2 kaki)'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.pipe.retail" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.pipe.agent" ctx={rowCtx} /></td>
-                              </tr>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">{en ? 'PVC Pipe Caps' : 'Penutup Paip PVC'}</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Per pipe (2 caps)' : 'Setiap batang paip (2 penutup)'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.pipe_cap.retail" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.pipe_cap.agent" ctx={rowCtx} /></td>
-                              </tr>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">Tripod (1–3 pcs)</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Standard bunting stand' : 'Kadar biasa'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.tripod.retail" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.tripod.agent" ctx={rowCtx} /></td>
-                              </tr>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">Tripod (4+ pcs)</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Retail bulk rate' : 'Kadar borong Retail'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.tripod.retail_bulk" ctx={rowCtx} /></td>
-                                <td className="px-3.5 py-2 text-right"><AutoVal>{money(inkCfg.tripodAgent)}</AutoVal></td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </Panel>
+                  </Panel>
+                  <Panel title={en ? 'Legacy Banner Keys (Reference Only)' : 'Kunci Banner Lama (Rujukan)'}>
+                    <div className="divide-y divide-border/50">
+                      {['tarpaulin', 'bunting', 'mesh', 'finish.eyelet', 'finish.rope', 'finish.pole_pocket', 'minimum'].map((k) => (
+                        <RateRow key={k} id={`banner.${k}`} ctx={rowCtx} />
+                      ))}
                     </div>
-                  )}
-
-                  {inkjetSub === 'design' && (
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      <Panel
-                        title={en ? 'Design Service Tiers' : 'Kadar Servis Rekaan'}
-                        subtitle={en ? 'Flat RM per order' : 'RM tetap setiap tempahan'}
-                      >
-                        <div className="divide-y divide-border/50">
-                          <RateRow id="inkjet.design.w1" ctx={rowCtx} />
-                          <RateRow id="inkjet.design.w4" ctx={rowCtx} />
-                          <RateRow id="inkjet.design.ws" ctx={rowCtx} />
-                          <RateRow id="inkjet.design.wl" ctx={rowCtx} />
-                          <RateRow id="inkjet.design.fd" ctx={rowCtx} />
-                          <RateRow id="inkjet.design.dx" ctx={rowCtx} />
-                        </div>
-                      </Panel>
-
-                      <Panel
-                        title={en ? 'Agent Discount & LO / PO Terms' : 'Diskaun Ejen & Terma LO / PO'}
-                        subtitle={en ? 'Applied automatically across Inkjet' : 'Digunakan secara automatik'}
-                      >
-                        <div className="divide-y divide-border/50">
-                          <RateRow id="inkjet.agent_disc.lo" ctx={rowCtx} />
-                          <RateRow id="inkjet.agent_disc.hi" ctx={rowCtx} />
-                          <RateRow id="inkjet.lopo_pct" ctx={rowCtx} />
-                        </div>
-                      </Panel>
-                    </div>
-                  )}
-
-                  {inkjetSub === 'v2' && (
-                    <div className="space-y-4">
-                      <div className="grid gap-4 lg:grid-cols-2">
-                        <Panel
-                          title={en ? 'Fabric Rates (Pongee / Polymesh / Trafela)' : 'Kadar Kain (Pongee / Polymesh / Trafela)'}
-                          subtitle={en ? 'Same rate for Retail & Agent' : 'Kadar sama untuk Retail & Ejen'}
-                        >
-                          <div className="divide-y divide-border/50">
-                            <RateRow id="inkjet.fabric.cut" ctx={rowCtx} />
-                            <RateRow id="inkjet.fabric.sewn" ctx={rowCtx} />
-                          </div>
-                        </Panel>
-
-                        <Panel
-                          title={en ? 'Magnetic Sheet 0.8mm' : 'Kepingan Magnet 0.8mm'}
-                          subtitle={en ? 'Auto-rounded to nearest 5 sen' : 'Dibundar automatik kepada 5 sen'}
-                          footer={
-                            <>
-                              Magnet only: Retail ={' '}
-                              <b className="text-foreground">
-                                {money(Math.round(inkCfg.magneticCost * inkCfg.magneticRetailMult * 20) / 20)}/sf
-                              </b>
-                              {' · Agent = '}
-                              <b className="text-foreground">
-                                {money(Math.round(inkCfg.magneticCost * inkCfg.magneticAgentMult * 20) / 20)}/sf
-                              </b>
-                            </>
-                          }
-                        >
-                          <div className="divide-y divide-border/50">
-                            <RateRow id="inkjet.magnetic.cost" ctx={rowCtx} />
-                            <RateRow id="inkjet.magnetic.retail_mult" ctx={rowCtx} />
-                            <RateRow id="inkjet.magnetic.agent_mult" ctx={rowCtx} />
-                          </div>
-                        </Panel>
-                      </div>
-
-                      <Panel
-                        title={en ? 'Sticker Suite Markups (Supplier Cost Multipliers)' : 'Gandaan Suite Stiker (Faktor Kos Pembekal)'}
-                        subtitle={en ? 'Retail margin on supplier cost · Agent is always Retail less 20%' : 'Margin Retail atas kos pembekal · Ejen sentiasa Retail tolak 20%'}
-                      >
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-[520px] border-collapse text-left">
-                            <thead>
-                              <tr>
-                                <th className={TH_CLS}>{en ? 'Sticker Family' : 'Kumpulan Stiker'}</th>
-                                <th className={cn(TH_CLS, 'text-right')}>Retail (×)</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">Standard Mirrorkote (13×19″)</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Base RM 5.00 + lam/die-cut × multiplier' : 'Asas RM 5.00 + lam/die-cut × gandaan'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.mk_retail_mult" ctx={rowCtx} /></td>
-                              </tr>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">Digital UV &amp; Inkjet Label</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'A4 & large label sheet multiplier' : 'Gandaan helaian label A4 & besar'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.uv_retail_mult" ctx={rowCtx} /></td>
-                              </tr>
-                              <tr className={ZEBRA_TR}>
-                                <td className="px-3.5 py-2.5">
-                                  <div className="text-sm font-semibold">Floor / Vehicle / Roadtax Sheets</div>
-                                  <div className="text-[11px] text-muted-foreground">{en ? 'Rounded to nearest 5 sen per sqft' : 'Dibundar 5 sen setiap kps'}</div>
-                                </td>
-                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.sticker.sheet_retail_mult" ctx={rowCtx} /></td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </Panel>
-                    </div>
-                  )}
-
-                  {advanced && (
-                    <Panel title={en ? 'Legacy Banner Keys (Reference Only)' : 'Kunci Banner Lama (Rujukan)'}>
-                      <div className="divide-y divide-border/50">
-                        <RateRow id="banner.tarpaulin" ctx={rowCtx} />
-                        <RateRow id="banner.bunting" ctx={rowCtx} />
-                        <RateRow id="banner.mesh" ctx={rowCtx} />
-                        <RateRow id="banner.finish.eyelet" ctx={rowCtx} />
-                        <RateRow id="banner.finish.rope" ctx={rowCtx} />
-                        <RateRow id="banner.finish.pole_pocket" ctx={rowCtx} />
-                        <RateRow id="banner.minimum" ctx={rowCtx} />
-                      </div>
-                    </Panel>
-                  )}
+                  </Panel>
                 </div>
               )}
 
-              {/* 2. STICKER — Clean 2-Column Zebra Row Panels */}
-              {category === 'sticker' && (
-                <Panel
-                  title={en ? 'Sticker Markup' : 'Markup Sticker'}
-                  subtitle={en ? 'Retail = supplier cost × markup · Agent is always Retail less 20%' : 'Retail = kos pembekal × markup · Agent sentiasa Retail tolak 20%'}
-                  footer={en
-                    ? 'Shared by the Sticker page and Inkjet Wall / Window / Vehicle Cut stickers. Other sticker prices come from the client price list in the code (src/lib/pricing/sticker-cost.ts).'
-                    : 'Dikongsi oleh page Sticker dan sticker Inkjet Wall / Window / Vehicle Cut. Harga sticker lain dari senarai harga klien dalam kod (src/lib/pricing/sticker-cost.ts).'}
-                >
-                  <RateRow id="inkjet.sticker.sheet_retail_mult" ctx={rowCtx} />
-                </Panel>
-              )}
+              {category === 'sticker' && <StickerTileView ctx={rowCtx} />}
 
               {/* 3. BOARD — UV Panel + Zebra Material × Thickness Matrix */}
               {category === 'board' && (
