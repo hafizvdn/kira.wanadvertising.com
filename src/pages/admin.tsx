@@ -304,10 +304,19 @@ const TONE_CLS = {
   bad: 'text-red-600 dark:text-red-400',
 } as const
 
-function MarginNote({ price, cost }: { price: number | null; cost: number | null }) {
+/** `incomplete`: a print row with material/transport but no ink or supplier cost yet, so the real margin is lower than shown. */
+function MarginNote({ price, cost, incomplete }: { price: number | null; cost: number | null; incomplete?: boolean }) {
   const m = marginOf(price, cost)
   if (m === null) return null
-  return <div className={cn('mt-0.5 text-[10px] font-bold tabular-nums', TONE_CLS[marginTone(m)])}>{(m * 100).toFixed(1)}%</div>
+  const label = `${(m * 100).toFixed(1)}%`
+  if (incomplete) {
+    return (
+      <div className="mt-0.5 text-[10px] font-bold text-muted-foreground tabular-nums" title="Add the ink / labour cost to see the real margin">
+        ≥{label} <span className="font-semibold">· no ink cost</span>
+      </div>
+    )
+  }
+  return <div className={cn('mt-0.5 text-[10px] font-bold tabular-nums', TONE_CLS[marginTone(m)])}>{label}</div>
 }
 
 const COST_TAG = {
@@ -369,6 +378,8 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                 const label = r.label.en ? r.label[ctx.lang] : (ADMIN_CATALOG_BY_ID.get(id)?.title[ctx.lang] ?? id)
                 const rowMode = r.costs
                 const cost = rowMode === 'none' ? null : totalCost(COST_FIELDS[rowMode].map((f) => liveValue(ctx, costKey(r.id, f))))
+                // Print rows need the supplier cost (outsourced, all-in) or the ink cost; material + transport alone is only part of it
+                const incomplete = rowMode === 'full' && liveValue(ctx, costKey(r.id, 'supplier')) === null && liveValue(ctx, costKey(r.id, 'ink')) === null
                 const retail = liveValue(ctx, r.single ?? r.retail ?? '')
                 const agent = r.single ? retail : r.agent ? liveValue(ctx, r.agent) : null
                 const profit = (p: number | null) => (cost === null || p === null ? '—' : money(p - cost))
@@ -399,7 +410,7 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                           <span className="text-[10px] text-muted-foreground">{en ? 'Retail & Agent' : 'Retail & Ejen'}</span>
                           <div>
                             <InlineRateInput id={r.single} ctx={ctx} unitOverride={r.unit} />
-                            <MarginNote price={retail} cost={cost} />
+                            <MarginNote price={retail} cost={cost} incomplete={incomplete} />
                           </div>
                         </div>
                       </td>
@@ -407,11 +418,11 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                       <>
                         <td className="px-3.5 py-2 text-right">
                           {r.retail && <InlineRateInput id={r.retail} ctx={ctx} unitOverride={r.unit} />}
-                          <MarginNote price={retail} cost={cost} />
+                          <MarginNote price={retail} cost={cost} incomplete={incomplete} />
                         </td>
                         <td className="px-3.5 py-2 text-right">
                           {r.agent && <InlineRateInput id={r.agent} ctx={ctx} unitOverride={r.unit} />}
-                          <MarginNote price={agent} cost={cost} />
+                          <MarginNote price={agent} cost={cost} incomplete={incomplete} />
                         </td>
                       </>
                     )}
