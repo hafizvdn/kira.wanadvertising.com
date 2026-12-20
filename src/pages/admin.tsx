@@ -106,16 +106,6 @@ function pricesToAdminRows(prices: Prices): AdminRow[] {
   return rows
 }
 
-function shortUnit(unit: string): string {
-  return unit
-    .replace('RM/sqft', '/sf')
-    .replace('+RM/sqft', '+RM')
-    .replace('RM/pc', '/pc')
-    .replace('RM/ft', '/ft')
-    .replace('RM/book', '/bk')
-    .replace('RM/box', '/box')
-}
-
 interface RowCtx {
   lang: 'en' | 'ms'
   draftById: Map<string, AdminDraftRow>
@@ -149,11 +139,11 @@ function InlineRateInput({
   const edited = ctx.changedIds.has(id)
   const invalid = ctx.invalidIds.has(id)
   const hasDefault = meta?.defaultRate !== undefined
-  const unit = unitOverride ?? shortUnit(meta?.unit ?? 'RM')
+  const unit = unitOverride ?? meta?.unit ?? 'RM'
   const label = meta ? meta.title[ctx.lang] : (row?.label || id)
 
   return (
-    <div className={cn('relative inline-flex w-28 shrink-0 items-center', className)}>
+    <div className={cn('relative inline-flex w-36 shrink-0 items-center', className)}>
       <Input
         type="number"
         inputMode="decimal"
@@ -165,7 +155,7 @@ function InlineRateInput({
         placeholder={ctx.placeholders[id] !== undefined ? String(ctx.placeholders[id]) : hasDefault ? String(meta.defaultRate) : 'Manual'}
         onChange={(e) => ctx.onRateChange(id, e.target.value)}
         className={cn(
-          'h-9 bg-background pr-10 text-right text-sm font-bold tabular-nums dark:bg-input/30',
+          'h-9 bg-background pr-16 text-right text-sm font-bold tabular-nums dark:bg-input/30',
           edited && 'border-amber-500 bg-amber-500/[0.08] ring-2 ring-amber-500/20',
           invalid && 'border-destructive ring-2 ring-destructive/20',
         )}

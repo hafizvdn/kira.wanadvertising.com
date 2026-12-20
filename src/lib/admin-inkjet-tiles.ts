@@ -71,7 +71,7 @@ const panel = (id: string, title: T, unit: T, rows: TileRow[]): TilePanel => ({ 
 
 const WOOD = panel('wood', t('Wood', 'Kayu'), PER_FT, [pair(t('Wood rod (min 2ft)', 'Kayu (min 2 kaki)'), 'inkjet.finish.wood_ft')])
 const PIPE = panel('pipe', t('PVC Pipe', 'Paip PVC'), PER_FT, [pair(t('PVC pipe (min 2ft)', 'Paip PVC (min 2 kaki)'), 'inkjet.finish.pipe')])
-const CAP = panel('cap', t('Cap', 'Penutup'), PER_PC, [{ ...pair(t('PVC pipe caps (2 per pipe)', 'Penutup paip PVC (2 setiap paip)'), 'inkjet.finish.pipe_cap'), unit: '/pipe' }])
+const CAP = panel('cap', t('Cap', 'Penutup'), PER_PC, [{ ...pair(t('PVC pipe caps (2 per pipe)', 'Penutup paip PVC (2 setiap paip)'), 'inkjet.finish.pipe_cap'), unit: 'RM/pipe' }])
 const NAIL = panel('nail', t('Nail & Wire', 'Paku & Dawai'), PER_PC, [one(t('Nail & wire', 'Paku & dawai'), 'inkjet.finish.nail_wire')])
 const STRING = panel('string', t('String', 'Tali'), PER_FT, [one(t('String', 'Tali'), 'inkjet.finish.string_ft')])
 const EYELET = panel('eyelet', t('Eyelet', 'Eyelet'), PER_PC, [one(t('Eyelet', 'Eyelet'), 'inkjet.finish.eyelet')])
