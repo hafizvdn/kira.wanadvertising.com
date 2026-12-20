@@ -151,6 +151,9 @@ function InlineRateInput({
   const hasDefault = meta?.defaultRate !== undefined
   const unit = unitOverride ?? meta?.unit ?? 'RM'
   const label = meta ? meta.title[ctx.lang] : (row?.label || id)
+  // "RM/sqft" is shown as RM ......... /sqft: RM on the left, the per-unit part on the right
+  const rm = /^RM(\/.+)?$/.exec(unit)
+  const suffix = rm ? (rm[1] ?? '') : unit
 
   return (
     <div className={cn('relative inline-flex w-36 shrink-0 items-center', className)}>
@@ -166,14 +169,16 @@ function InlineRateInput({
         onChange={(e) => ctx.onRateChange(id, e.target.value)}
         className={cn(
           'h-9 bg-background text-right text-sm font-bold tabular-nums dark:bg-input/30',
-          unit ? 'pr-16' : 'pr-2.5',
+          rm ? 'pl-9' : '',
+          suffix ? (rm ? 'pr-12' : 'pr-16') : 'pr-2.5',
           edited && 'border-amber-500 bg-amber-500/[0.08] ring-2 ring-amber-500/20',
           invalid && 'border-destructive ring-2 ring-destructive/20',
         )}
       />
-      {unit && (
+      {rm && <span className="pointer-events-none absolute left-2.5 text-[10px] font-semibold text-muted-foreground">RM</span>}
+      {suffix && (
         <span className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-muted-foreground">
-          {unit}
+          {suffix}
         </span>
       )}
     </div>
