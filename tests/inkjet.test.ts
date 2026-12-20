@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  defaultInkjetState, deriveInkjet, INKJET_CATEGORIES, inkjetRateOf, LIVE_INKJET_CATEGORIES,
+  defaultInkjetState, deriveInkjet, INKJET_CATEGORIES, inkjetRateOf, LIVE_INKJET_CATEGORIES, resolveInkjetConfig,
 } from '@/lib/pricing/inkjet'
 import { COMPANY } from '@/lib/quote'
 import { parseHash } from '@/lib/router'
@@ -503,5 +503,13 @@ describe('Inkjet Printing Calculator v2 (wan-inkjet-calculator (1).html parity)'
     )
     // 2.5 * 2.2 = 5.50
     expect(mag.ratePerSqft).toBe(5.5)
+  })
+})
+
+describe('Admin rates of 0', () => {
+  it('a 0 print rate or markup falls back to the default; a 0 Agent discount is kept', () => {
+    const cfg = resolveInkjetConfig({ 'inkjet.rate.uv1200.lo': 0, 'inkjet.fabric.cut': 0, 'inkjet.agent_disc.lo': 0 })
+    expect(cfg.base['UV Ink 1200 Dpi'][0]).toBe(3.9)
+    expect(cfg.agentDiscLo).toBe(0)
   })
 })

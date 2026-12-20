@@ -94,8 +94,8 @@ export function useRate(key: string): Rate {
   }
 }
 
-/** Number from the sheet with a fallback, e.g. thresholds. */
+/** Positive number from the sheet (markups, validity days); blank or 0 uses the fallback. */
 export function usePrice(key: string, fallback: number): number {
-  const { prices } = usePrices()
-  return prices[key] ?? fallback
+  const v = usePrices().prices[key]
+  return typeof v === 'number' && v > 0 ? v : fallback
 }

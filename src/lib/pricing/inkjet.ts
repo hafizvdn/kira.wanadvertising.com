@@ -404,9 +404,13 @@ export interface InkjetPricingConfig {
   stickerMarkups: StickerMarkupConfig
 }
 
+// Print rates, Fabric/Magnetic prices and markups can't be 0: a typo there would price whole jobs at RM 0.
+const MUST_BE_POSITIVE = /^inkjet\.(rate|fabric|magnetic)\.|_mult$/
+
 function sheetNum(prices: Prices | undefined, key: InkjetRateKey): number {
   const v = prices?.[key]
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : INKJET_DEFAULT_RATES[key]
+  const ok = typeof v === 'number' && Number.isFinite(v) && (MUST_BE_POSITIVE.test(key) ? v > 0 : v >= 0)
+  return ok ? v : INKJET_DEFAULT_RATES[key]
 }
 
 export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {

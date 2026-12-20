@@ -30,9 +30,10 @@ describe('staff session', () => {
     saveStaffCred(TOKEN, '', now + 864e5, now)
     expect(loadStaffCred(now + 2 * 864e5)).toBeNull()
   })
-  it('reads a session saved by the older version (password) as a key login', () => {
+  it('deletes a session saved by an older version (the password itself)', () => {
     localStorage.setItem('wan-staff-v1', JSON.stringify({ key: 'oldpw', expires: Date.now() + 1e6 }))
-    expect(loadStaffCred()).toEqual({ kind: 'key', value: 'oldpw' })
+    expect(loadStaffCred()).toBeNull()
+    expect(localStorage.getItem('wan-staff-v1')).toBeNull()
   })
   it('keeps the staff name after log out (prefills the login)', () => {
     saveStaffCred(TOKEN, 'Siti')
@@ -58,9 +59,9 @@ describe('staffLogin', () => {
     expect(Object.fromEntries(u.searchParams)).toEqual({ login: '1', key: 'p@ss', name: 'Ali', device: 'iPhone · Safari' })
     expect(JSON.parse(localStorage.getItem('wan-prices-v1')!).prices['sticker.white']).toBe(6)
   })
-  it('old Apps Script (answers with prices) falls back to a password login', async () => {
+  it('an answer without a token is an error (the password is never kept)', async () => {
     vi.stubGlobal('fetch', reply({ 'sticker.white': 6 }))
-    expect(await staffLogin(URL_, 'pw')).toEqual({ ok: true, cred: { kind: 'key', value: 'pw' } })
+    expect(await staffLogin(URL_, 'pw')).toMatchObject({ ok: false })
   })
   it('wrong password and lockout are errors', async () => {
     vi.stubGlobal('fetch', reply({ ok: false, code: 'staff_auth', error: 'Incorrect staff password.' }))
@@ -82,12 +83,6 @@ describe('fetchPrices with a login', () => {
     expect(r.source).toBe('sheet')
     expect(r.prices['sticker.white']).toBe(6)
     expect(String((f.mock.calls[0] as unknown[])[0])).toBe(URL_ + '?token=tok')
-  })
-  it('old password sessions still send ?key=', async () => {
-    const f = reply({ 'sticker.white': 6 })
-    vi.stubGlobal('fetch', f)
-    await fetchPrices(URL_, { kind: 'key', value: 'p@ss word' })
-    expect(String((f.mock.calls[0] as unknown[])[0])).toBe(URL_ + '?key=p%40ss+word')
   })
   it.each(['token_invalid', 'login_required', 'staff_auth'])('%s → authFailed (back to the login screen)', async (code) => {
     vi.stubGlobal('fetch', reply({ ok: false, code, error: 'Please log in again.' }))

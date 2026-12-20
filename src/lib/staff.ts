@@ -4,28 +4,23 @@ const STAFF_KEY = 'wan-staff-v1'
 const NAME_KEY = 'wan-staff-name'
 export const STAFF_SESSION_DAYS = 30
 
-/**
- * How this device proves it is logged in:
- * - token: a random per-device token issued by the Apps Script at login (the password is not stored).
- * - key:   the staff password itself (only with an old Apps Script that does not issue tokens yet).
- */
-export interface StaffCred { kind: 'token' | 'key'; value: string }
+/** How this device proves it is logged in: a random per-device token from the Apps Script (never the password). */
+export interface StaffCred { kind: 'token'; value: string }
 
-interface StaffSession { kind?: 'token' | 'key'; value?: string; key?: string; expires: number; name?: string }
+interface StaffSession { kind?: string; value?: string; expires: number; name?: string }
 
 function read(now: number): StaffCred | null {
   try {
     const s = JSON.parse(localStorage.getItem(STAFF_KEY) ?? 'null') as StaffSession | null
     if (s && typeof s.expires === 'number' && s.expires > now) {
-      if ((s.kind === 'token' || s.kind === 'key') && typeof s.value === 'string' && s.value) return { kind: s.kind, value: s.value }
-      if (typeof s.key === 'string' && s.key) return { kind: 'key', value: s.key } // saved by an older version
+      if (s.kind === 'token' && typeof s.value === 'string' && s.value) return { kind: 'token', value: s.value }
     }
     if (s) localStorage.removeItem(STAFF_KEY)
   } catch { /* ignore */ }
   return null
 }
 
-/** This device's login (token or, with an old script, the password), or null if none / expired. */
+/** This device's login token, or null if none / expired (old password sessions are deleted). */
 export function loadStaffCred(now = Date.now()): StaffCred | null {
   return read(now)
 }

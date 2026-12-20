@@ -11,8 +11,8 @@ import { loadStickyNote, type StickyNoteState } from '@/lib/sticky-note'
 import Home from '@/pages/home'
 import StaffLogin from '@/pages/staff-login'
 
-// shortcut: staff login temporarily bypassed so anyone can open the calculators; set true to re-enable
-const REQUIRE_STAFF_AUTH = false
+// Set false to let anyone open the calculators (they then get built-in prices, not the Sheet's).
+const REQUIRE_STAFF_AUTH = true
 
 const calcLoaders = {
   inkjet: () => import('@/pages/inkjet'),

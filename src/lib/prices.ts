@@ -111,12 +111,12 @@ export interface StaffInfo {
 /** Sheet answers that mean "this device is not logged in (any more)". */
 const AUTH_CODES = new Set(['staff_auth', 'staff_not_set', 'token_invalid', 'login_required'])
 
-/** Loads prices with this device's login token (or, with an old Apps Script, the staff password). */
+/** Loads prices with this device's login token. */
 export async function fetchPrices(url = PRICES_URL, cred: StaffCred | null = null): Promise<PriceState> {
   if (!url) return { ...loadCached(), error: 'No price sheet connected (VITE_PRICES_URL not set)' }
   try {
     const u = new URL(url)
-    if (cred) u.searchParams.set(cred.kind === 'token' ? 'token' : 'key', cred.value)
+    if (cred) u.searchParams.set('token', cred.value)
     const res = await fetch(u.toString(), { cache: 'no-store' })
     if (!res.ok) throw new Error('HTTP ' + res.status)
     const text = await res.text()
@@ -159,9 +159,7 @@ export async function staffLogin(url = PRICES_URL, password: string, info: Staff
       cachePrices(parsePrices(JSON.stringify(data.prices ?? {})))
       return { ok: true, cred: { kind: 'token', value: data.token }, expires: Number(data.expires) || undefined }
     }
-    // Old Apps Script (no tokens yet): it answered with the prices themselves.
-    cachePrices(parsePrices(text))
-    return { ok: true, cred: { kind: 'key', value: password } }
+    return { ok: false, error: 'The price sheet did not return a login token. Deploy the latest Apps Script (docs/apps-script.gs).' }
   } catch (e) {
     return { ok: false, offline: true, error: 'Could not reach the price sheet. Check your internet and try again. (' + (e as Error).message + ')' }
   }
