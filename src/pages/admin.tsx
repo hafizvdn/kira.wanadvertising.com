@@ -3,7 +3,7 @@ import {
   Presentation, RectangleHorizontal, RefreshCw, RotateCcw, Save, Search, Settings2, Shirt, ShieldCheck, Signpost, Sticker,
   Trash2, TriangleAlert, UsersRound, Wallet, X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { LoginHistory } from '@/components/admin/login-history'
 import { Badge } from '@/components/ui/badge'
@@ -450,6 +450,12 @@ function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: string }
 function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; footers: Record<string, ReactNode> }) {
   const [tabId, setTabId] = useState(def.tabs[0]?.id ?? '')
   const [panelId, setPanelId] = useState('all')
+  const panelsRef = useRef<HTMLDivElement>(null)
+  // After a pick the list changes height: bring the panels back to the top of the screen, not where the old list was.
+  const pick = (id: string) => {
+    setPanelId(id)
+    requestAnimationFrame(() => panelsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
   const tab = def.tabs.find((x) => x.id === tabId) ?? def.tabs[0]
   if (!tab) return null
   const shown = panelId === 'all' ? tab.panels : tab.panels.filter((p) => p.id === panelId)
@@ -466,7 +472,7 @@ function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; f
           />
         )}
       </div>
-      <div className="grid items-start gap-4">
+      <div ref={panelsRef} className="grid scroll-mt-28 items-start gap-4">
         {shown.map((p) => (
           <TilePanelView
             key={p.id}
@@ -474,13 +480,14 @@ function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; f
             ctx={ctx}
             footer={footers[p.id]}
             picker={tab.panels.length < 2 ? undefined : (
-              // Client Admin: the panel title is the material picker. Each panel shows its own name; "All" shows every panel again.
-              <Select value={p.id} onValueChange={setPanelId}>
+              // Client Admin: the panel title is the material picker. In "All" mode it still shows its own name, but its value is
+              // "all", so picking any material (this one too) filters.
+              <Select value={panelId} onValueChange={pick}>
                 <SelectTrigger
                   className="h-9 w-auto max-w-full min-w-56 border-transparent bg-card text-xs font-extrabold tracking-wider uppercase shadow-none hover:border-border"
                   aria-label={en ? 'Choose material' : 'Pilih bahan'}
                 >
-                  <SelectValue />
+                  <SelectValue>{specTitle(p.title[ctx.lang])}</SelectValue>
                 </SelectTrigger>
                 <SelectContent position="popper">
                   <SelectItem value="all" className="text-xs font-bold uppercase">{allLabel[ctx.lang]}</SelectItem>
