@@ -24,3 +24,9 @@ Don't copy its tables into another file; when the client sends a new price list,
 **Rounding discount**: all customers round down to the nearest 10 sen; Retail paying cash also drops totals ending under RM0.50 to the ringgit.
 
 **Package price**: price of the sticker job before design fee, installation and LO/PO surcharge.
+
+**Inkjet price list**: `src/lib/pricing/inkjet-price-list.ts`. Every Inkjet Admin price row, declared once: Sheet key(s),
+label (EN/MS), unit, formula fallback, cost mode and prefilled costs. The Admin tiles pick rows by id; the Admin catalog and the
+cost columns are generated from it. Sheet keys never change name. Add or change an Inkjet price row here only.
+
+**Area tier**: the UV price step by billed area: up to 4 sqft, over 4 to 11 sqft, over 11 sqft (`tierOf` in the Sticker cost module).
