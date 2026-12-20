@@ -241,26 +241,31 @@ function RateRow({ id, ctx, unitOverride }: { id: string; ctx: RowCtx; unitOverr
   )
 }
 
+/** Material spec (340gsm, 180micron, 0.8mm) in its own colour so similar panels are easy to tell apart. */
+function specTitle(title: string) {
+  return title.split(/(\d+(?:\.\d+)?\s?(?:gsm|micron|mm)\b)/i).map((part, i) => (
+    i % 2 ? <span key={i} className="text-sky-700 dark:text-sky-300">{part}</span> : part
+  ))
+}
+
 function Panel({
   title,
   subtitle,
   footer,
+  picker,
   children,
 }: {
   title: string
   subtitle?: string
   footer?: ReactNode
+  /** Replaces the title (client Admin: the material dropdown sits in the panel header). */
+  picker?: ReactNode
   children: ReactNode
 }) {
   return (
     <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/30 bg-brand/10 px-4 py-3 text-foreground dark:bg-brand/10">
-        <h2 className="text-xs font-extrabold tracking-wider uppercase">
-          {/* Material spec (340gsm, 180micron, 0.8mm) in its own colour so similar panels are easy to tell apart */}
-          {title.split(/(\d+(?:\.\d+)?\s?(?:gsm|micron|mm)\b)/i).map((part, i) => (
-            i % 2 ? <span key={i} className="text-sky-700 dark:text-sky-300">{part}</span> : part
-          ))}
-        </h2>
+        {picker ?? <h2 className="text-xs font-extrabold tracking-wider uppercase">{specTitle(title)}</h2>}
         {subtitle && <span className="text-[11px] text-muted-foreground">{subtitle}</span>}
       </div>
       {children}
@@ -312,7 +317,7 @@ const COST_HEAD = {
   material: [{ en: 'Material', ms: 'Bahan' }, { en: 'Transport', ms: 'Pengangkutan' }],
 } as const
 
-function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
+function TilePanelView({ panel, ctx, footer, picker }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode; picker?: ReactNode }) {
   const en = ctx.lang === 'en'
   const modes = panel.groups.flatMap((g) => g.rows.map((r) => r.costs))
   const mode = modes.includes('full') ? 'full' : modes.includes('material') ? 'material' : 'none'
@@ -330,7 +335,7 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
     )
   }
   return (
-    <Panel title={panel.title[ctx.lang]} subtitle={panel.note?.[ctx.lang]} footer={footer}>
+    <Panel title={panel.title[ctx.lang]} subtitle={panel.note?.[ctx.lang]} footer={footer} picker={picker}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
@@ -449,6 +454,7 @@ function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; f
   if (!tab) return null
   const shown = panelId === 'all' ? tab.panels : tab.panels.filter((p) => p.id === panelId)
   const allLabel = ALL_LABEL[tab.id] ?? { en: 'All sections', ms: 'Semua bahagian' }
+  const en = ctx.lang === 'en'
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -459,18 +465,31 @@ function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; f
             onPick={(id) => { setTabId(id); setPanelId('all') }}
           />
         )}
-        {tab.panels.length > 1 && (
-          <Select value={panelId} onValueChange={setPanelId}>
-            <SelectTrigger className="h-9 w-56 bg-card text-xs" aria-label={allLabel[ctx.lang]}><SelectValue /></SelectTrigger>
-            <SelectContent position="popper">
-              <SelectItem value="all">{allLabel[ctx.lang]}</SelectItem>
-              {tab.panels.map((p) => <SelectItem key={p.id} value={p.id}>{p.title[ctx.lang]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        )}
       </div>
       <div className="grid items-start gap-4">
-        {shown.map((p) => <TilePanelView key={p.id} panel={p} ctx={ctx} footer={footers[p.id]} />)}
+        {shown.map((p) => (
+          <TilePanelView
+            key={p.id}
+            panel={p}
+            ctx={ctx}
+            footer={footers[p.id]}
+            picker={tab.panels.length < 2 ? undefined : (
+              // Client Admin: the panel title is the material picker. Each panel shows its own name; "All" shows every panel again.
+              <Select value={p.id} onValueChange={setPanelId}>
+                <SelectTrigger
+                  className="h-9 w-auto max-w-full min-w-56 border-transparent bg-card text-xs font-extrabold tracking-wider uppercase shadow-none hover:border-border"
+                  aria-label={en ? 'Choose material' : 'Pilih bahan'}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value="all" className="text-xs font-bold uppercase">{allLabel[ctx.lang]}</SelectItem>
+                  {tab.panels.map((x) => <SelectItem key={x.id} value={x.id} className="text-xs font-bold uppercase">{specTitle(x.title[ctx.lang])}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        ))}
       </div>
     </div>
   )

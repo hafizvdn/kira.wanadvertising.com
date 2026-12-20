@@ -18,8 +18,8 @@ staff logins and lets the owner log out staff devices.
    Board, Signboard, Business Essentials, Quotation. Every Inkjet price row (keys, labels, fallback, cost mode, prefilled
    costs) is declared once in `src/lib/pricing/inkjet-price-list.ts`; the tiles pick rows by id. Each tile has a filled/total badge (`categoryProgress`).
 4. Panels for the chosen tile:
-   - **Inkjet tiles** (`InkjetTileView`): numbered tabs, an "All materials / All finishing" panel picker, one table
-     per panel with yellow unit header rows and Retail + Agent inputs. A row in two tiles is the same Sheet key.
+   - **Inkjet tiles** (`InkjetTileView`): numbered tabs, one table
+     per panel with yellow unit header rows and Retail + Agent inputs. The panel title is a dropdown (client Admin): pick a material to show only that panel, "All materials / All finishing" to show them all. A row in two tiles is the same Sheet key.
      Per-row keys: `inkjet.print.<ink>.<material>.<lo|hi>.<retail|agent>`, `inkjet.ws.<material>.<retail|agent>`,
      `inkjet.ws.billboard_factor`, `inkjet.fabric.<pongee|polymesh|trafela>.<cut|sewn>`, `inkjet.magnetic.uv.<t1-t3>.<retail|agent>`.
      An empty per-row price falls back to the old formula keys (`inkjet.rate.*`, `inkjet.mat.*`, `inkjet.agent_disc.*`,
