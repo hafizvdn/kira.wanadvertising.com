@@ -1,7 +1,8 @@
 // Sticker cost module: the one place for sticker prices (supplier costs, own UV base rates,
-// Sticker Only list, plot cut fees, size rules, Retail markup and the Agent rule).
+// Sticker Only list, plot cut fees, size rules, Retail markup and Agent prices).
 // Used by the Sticker page (sticker-client.ts) and Inkjet Wall / Window / Vehicle Cut stickers (inkjet-sticker.ts).
-// Numbers come from the client's Sticker Calculator (17 Dec 2026). Names follow the client's file.
+// Numbers come from the client's Sticker Calculator (17 Dec 2026), overridden by the client's
+// price database seed (price-database-seed.json, 20 Dec 2026) where the two disagree. Names follow the client's files.
 
 export const ECO = 'Eco Solvent Ink 1440 Dpi', UV = 'UV Ink 1200 Dpi', EPS = 'Epson Ink 1440 Dpi'
 
@@ -37,7 +38,7 @@ export const ORULES: Record<string, Rule> = {
 // Retail per sqft, Sticker Only (flat across area tiers)
 export const ORATE: Record<string, number> = {
   'IQ White Sticker Matt 80micron': 1.65, 'IQ Blockout Sticker Matt (White Back) 120micron': 2.45, 'IQ Blockout Sticker Matt (Grey Back) 120micron': 2.60,
-  'Clear Sticker 100micron': 1.90, 'Ultra Clear Sticker 100micron': 2.70, 'Frosted Sticker 120micron': 2.95, 'One Way Vision 180micron': 3.85,
+  'Clear Sticker 100micron': 1.90, 'Ultra Clear Sticker 100micron': 2.70, 'Frosted Sticker 120micron': 2.70 /* up to 4 sqft; tiers in plainRate */, 'One Way Vision 180micron': 3.85,
   'Roadtax Sticker (Clear) (No Glue) 180micron': 3.25, 'Reflective Sticker 280micron': 3.55, 'Polymeric Bubble Free Stk Gloss 85micron': 4.15,
   'Coarse Aluminum Foil Sticker 420micron': 9.85, 'Grande Sheet': 3.00,
 }
@@ -90,29 +91,60 @@ export const SUP: Record<string, Record<string, Record<string, Costs>>> = {
 
 /** Default Retail markup on supplier cost; the live value is the Admin rate inkjet.sticker.sheet_retail_mult. */
 export const DEFAULT_MARKUP = 2.30
-const ADD_RETAIL = 2.00, AGENT_OFF = 0.20
+/** Agent markup on supplier cost (seed: "Cost x 2.30 Retail / x 1.91 Agent"). */
+export const AGENT_MARKUP = 1.91
+// shortcut: Agent add-on 1.70 is our guess (seed has no Agent UV add-on); ask the client if Agent Kiss-Cut / IQ White UV prices look wrong
+const ADD = { retail: 2.00, agent: 1.70 }, AGENT_OFF = 0.20
+const COARSE = 'Coarse Aluminum Foil Sticker 420micron', COARSE_MULT = { retail: 2.1, agent: 1.7 }
 type Tier = [number, number, number]
-const CLB: Record<string, Tier> = { N: [5.5, 5.5, 5], WL: [6.75, 6.75, 6.25], L2: [7, 7, 6.5], L3: [8.5, 8.5, 8] }
+type Who = 'retail' | 'agent'
+type Tiers = Record<Who, Tier>
+const T = (retail: Tier, agent: Tier): Tiers => ({ retail, agent })
+const plus = (t: Tiers, r: number, a: number): Tiers => T(t.retail.map((x) => x + r) as Tier, t.agent.map((x) => x + a) as Tier)
+/** Area tier: up to 4 sqft, 4 to 11 sqft, over 11 sqft. */
+const tierOf = (area: number) => area > 11 + E ? 2 : area > 4 + E ? 1 : 0
+const CLB: Record<string, Tiers> = {
+  N: T([5.5, 5.5, 5], [3.6, 3.6, 3.5]), WL: T([6.75, 6.75, 6.25], [4.65, 4.65, 4.55]),
+  L2: T([7, 7, 6.5], [4.85, 4.85, 4.75]), L3: T([8.5, 8.5, 8], [6.1, 6.1, 6]),
+}
 const optK = (o: string) => /3 Layer/.test(o) ? 'L3' : /2 Layer/.test(o) ? 'L2' : /White Sticker Lam/.test(o) ? 'WL' : 'N'
-const UVB: Record<string, { min: number; ref?: string; base?: (o: string) => Tier }> = {
-  'IQ Blockout Sticker Matt (White Back) 120micron': { min: 4, base: () => [6, 5.5, 5] },
-  'IQ Blockout Sticker Matt (Grey Back) 120micron': { min: 4, base: () => [6.4, 5.85, 5.3] },
+const UVB: Record<string, { min: number; ref?: string; base?: (o: string) => Tiers }> = {
+  'IQ Blockout Sticker Matt (White Back) 120micron': { min: 4, base: () => T([6, 5.5, 5], [3.7, 3.6, 3.5]) },
+  'IQ Blockout Sticker Matt (Grey Back) 120micron': { min: 4, base: () => T([6.4, 5.85, 5.3], [3.95, 3.8, 3.7]) },
   'IQ White Sticker Matt 80micron': { min: 4, ref: 'IQ Blockout Sticker Matt (White Back) 120micron' },
-  'Coarse Aluminum Foil Sticker 420micron': { min: 16, base: () => [15.96, 15.96, 15.96] },
+  [COARSE]: { min: 16 }, // priced by COARSE_MULT, only the minimum lives here
   'Clear Sticker 100micron': { min: 5, base: (o) => CLB[optK(o)] },
-  'Ultra Clear Sticker 100micron': { min: 5, base: (o) => CLB[optK(o)].map((x) => x + 0.25) as Tier },
+  'Ultra Clear Sticker 100micron': { min: 5, base: (o) => plus(CLB[optK(o)], 0.25, 0.20) },
   'Frosted Sticker 120micron': { min: 4, base: (o) => CLB[optK(o) === 'WL' ? 'N' : optK(o)] },
 }
+// Clear / Ultra Clear, Eco & Epson, Cut To Size (seed): per sqft [Retail, Agent] at the floor and cap rates.
+// Small jobs pay up to the cap rate so the job reaches CLEAR_JOB_VALUE: rate = max(floor, min(cap, RM30 ÷ sqft)).
+type FloorCap = { floor: [number, number]; cap: [number, number] }
+const FC = (fr: number, fa: number, cr: number, ca: number): FloorCap => ({ floor: [fr, fa], cap: [cr, ca] })
+const CLEAR_JOB_VALUE = 30
+const CLEAR_INK: Record<string, Record<'N' | 'WL', FloorCap>> = {
+  [`Clear Sticker 100micron|${EPS}`]: { N: FC(4.95, 4.1, 5.15, 4.3), WL: FC(6.2, 5.15, 6.5, 5.45) },
+  [`Ultra Clear Sticker 100micron|${EPS}`]: { N: FC(5.3, 4.4, 5.55, 4.65), WL: FC(6.6, 5.45, 6.85, 5.75) },
+  [`Clear Sticker 100micron|${ECO}`]: { N: FC(3.0, 2.5, 3.15, 2.63), WL: FC(4.25, 3.55, 4.45, 3.74) },
+  [`Ultra Clear Sticker 100micron|${ECO}`]: { N: FC(3.45, 2.85, 3.6, 3.0), WL: FC(4.7, 3.9, 4.9, 4.1) },
+}
+const FROSTED = 'Frosted Sticker 120micron'
+const FROSTED_PLAIN = T([2.7, 2.6, 2.5], [2.3, 2.2, 2.1]) // seed: Frosted Sticker, No Print
 export const PCRATE = { Small: 13, Big: 10 } as const
 export type PlotType = keyof typeof PCRATE
 const r5 = (n: number) => Math.round(n * 20) / 20
+const r2 = (n: number) => Math.round(n * 100) / 100
 const supAt = (m: string, f: string, k: string) => SUP[m]?.[UV]?.[f]?.[k] ?? null
 
-/** Agent = Retail less 20%, rounded to 5 sen (every sticker). */
+/** Agent = Retail less 20%, rounded to 5 sen. Only for prices the seed has no Agent column for (Sticker Only list, plot cut). */
 export const agentRate = (retail: number) => r5(retail * (1 - AGENT_OFF))
 
-/** Sticker Only (no print): Retail per sqft, or null if the material has no rate. */
-export const plainRetailRate = (material: string): number | null => ORATE[material] ?? null
+/** Sticker Only (no print) per sqft, or null if the material has no rate. Frosted goes by area tier (seed). */
+export function plainRate(material: string, area: number, agent: boolean): number | null {
+  if (material === FROSTED) return FROSTED_PLAIN[agent ? 'agent' : 'retail'][tierOf(area)]
+  const r = ORATE[material]
+  return r == null ? null : agent ? agentRate(r) : r
+}
 
 /** Cheapest Retail sticker rate, for the Home page "from" label. */
 export const STICKER_FROM_RATE = Math.min(...Object.values(ORATE))
@@ -132,25 +164,38 @@ export interface PrintedRateQuery {
 }
 
 /**
- * Printed sticker, Retail per sqft. UV with an own base rate: base by area tier, plus supplier
- * differences × 2.00. Otherwise supplier cost × markup. Rounded to 5 sen; null = no price for this combination.
+ * Printed sticker per sqft, Retail or Agent; null = no price for this combination.
+ * - UV with an own base rate: base by area tier, plus supplier differences × 2.00 (Agent 1.70), rounded to 5 sen.
+ * - Coarse Aluminum Foil: supplier cost × 2.10 (Agent 1.70), to the sen.
+ * - Clear / Ultra Clear on Eco or Epson: the seed's floor / cap rates (Cut To Size), other finishings add the supplier difference × markup.
+ * - Everything else: supplier cost × markup (Agent × 1.91), rounded to 5 sen.
  */
-export function printedRetailRate(q: PrintedRateQuery, markup = DEFAULT_MARKUP): number | null {
+export function printedRate(q: PrintedRateQuery, markup = DEFAULT_MARKUP, agent = false): number | null {
+  const who: Who = agent ? 'agent' : 'retail'
   const costs = SUP[q.material]?.[q.printType]?.[q.finishing]
   if (!costs) return null
   const key = 'none' in costs ? 'none' : q.option
   const cost = costs[key]
   if (!cost) return null
+  const m = agent ? AGENT_MARKUP : markup
+  if (q.material === COARSE) return r2(cost * COARSE_MULT[who])
+  const clear = CLEAR_INK[`${q.material}|${q.printType}`]?.[optK(key) as 'N' | 'WL']
+  if (clear) {
+    const i = agent ? 1 : 0
+    const r = Math.max(clear.floor[i], Math.min(clear.cap[i], CLEAR_JOB_VALUE / q.area))
+    if (q.finishing === CUT) return r
+    const c0 = SUP[q.material][q.printType][CUT]?.[key]
+    return c0 == null ? null : r5(r + (cost - c0) * m)
+  }
   const u = q.printType === UV ? UVB[q.material] : undefined
-  if (!u) return r5(cost * markup)
-  const tier = q.area > 11 + E ? 2 : q.area > 4 + E ? 1 : 0
+  if (!u) return r5(cost * m)
   const bm = u.ref || q.material
-  let r = UVB[bm].base!(key)[tier]
-  if (u.ref) r += (supAt(q.material, CUT, 'none')! - supAt(bm, CUT, 'none')!) * ADD_RETAIL
+  let r = UVB[bm].base!(key)[who][tierOf(q.area)]
+  if (u.ref) r += (supAt(q.material, CUT, 'none')! - supAt(bm, CUT, 'none')!) * ADD[who]
   if (q.finishing !== CUT) {
     const c0 = supAt(q.material, CUT, key), c1 = supAt(q.material, q.finishing, key)
     if (c0 == null || c1 == null) return null
-    r += (c1 - c0) * ADD_RETAIL
+    r += (c1 - c0) * ADD[who]
   }
   return r5(r)
 }

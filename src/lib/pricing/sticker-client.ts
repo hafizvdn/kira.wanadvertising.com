@@ -9,7 +9,7 @@ export const CATS = {
 export type Cat = keyof typeof CATS
 
 import {
-  ECO, EPS, FINS, LAMS, ORULES, RULES, UV, agentRate, plainRetailRate, plotCutRate, printedRetailRate, roundUp, uvMinimum,
+  ECO, EPS, FINS, LAMS, ORULES, RULES, UV, plainRate, plotCutRate, printedRate, roundUp, uvMinimum,
   DEFAULT_MARKUP, type PlotType,
 } from './sticker-cost'
 export { ECO, EPS, FINS, LAMS, UV, type PlotType }
@@ -126,9 +126,8 @@ export function deriveSticker(s: StickerInput) {
   const rlTxt = rl ? rl.t + (rl.n > 1 ? `, ${rl.n} panels joined (print-safe ${rl.pw}in each)` : ', single piece') : ''
 
   const option = isClr ? opt : needLam ? s.lam : ''
-  const retail = sox ? plainRetailRate(s.mat) : printedRetailRate({ material: s.mat, printType: ptype, finishing: fin, option, area: curTA }, s.markup ?? DEFAULT_MARKUP)
   const agent = s.ctype === 'Agent'
-  const rate = retail == null ? null : agent ? agentRate(retail) : retail
+  const rate = sox ? plainRate(s.mat, curTA, agent) : printedRate({ material: s.mat, printType: ptype, finishing: fin, option, area: curTA }, s.markup ?? DEFAULT_MARKUP, agent)
   const pcRate = pct ? plotCutRate(pct, agent) : 0
   const priceOf = (a: number) => rate == null || !(a > 0) ? null : plot ? (pct ? pcRate * a : null) : rate * a
 

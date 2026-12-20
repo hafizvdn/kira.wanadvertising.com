@@ -331,11 +331,11 @@ describe('Inkjet Printing Calculator v2 (wan-inkjet-calculator (1).html parity)'
     expect(frosted.ready).toBe(true)
     expect(frosted.plotCutValid).toBe(true)
     expect(frosted.plotCutFee).toBe(4)
-    expect(frosted.packagePrice).toBe(15.8)
-    expect(frosted.total).toBe(15.8)
+    expect(frosted.packagePrice).toBe(14.8) // 4 sqft × 2.70 (Frosted no print, up to 4 sqft) + plot cut 4.00
+    expect(frosted.total).toBe(14.8)
   })
 
-  it('matches Sticker Calculator (16 Dec 2026): Agent = Retail less 20%, Clear & Coarse supplier rates', () => {
+  it('matches the client price seed (20 Dec 2026): own Agent prices, Clear floor / cap rates, Frosted tiers', () => {
     const sticker = (over: Partial<ReturnType<typeof defaultInkjetState>>) =>
       deriveInkjet({ ...defaultInkjetState('Sticker'), unit: '1', width: '24', height: '24', qty: '1', design: 'No', ...over })
     const white = (customerType: 'Retail' | 'Agent') => sticker({
@@ -343,20 +343,21 @@ describe('Inkjet Printing Calculator v2 (wan-inkjet-calculator (1).html parity)'
       printType: 'UV Ink 1200 Dpi', material: 'IQ Blockout Sticker Matt (Grey Back) 120micron',
     })
     expect(white('Retail').ratePerSqft).toBe(6.4)
-    expect(white('Agent').ratePerSqft).toBe(5.1) // 6.40 × 0.80 = 5.12 -> 5.10
+    expect(white('Agent').ratePerSqft).toBe(3.95) // seed Agent tier, up to 4 sqft
 
     const clear = (printType: string, inkPrintOption: string) => sticker({
       stickerType: 'Window Sticker', stickerOption: 'Clear Sticker', printType, material: 'Clear Sticker 100micron', inkPrintOption,
     })
-    expect(clear('Eco Solvent Ink 1440 Dpi', 'Normal Print').ratePerSqft).toBe(3) // 1.31 × 2.30
-    expect(clear('Epson Ink 1440 Dpi', 'With White Sticker Lamination').ratePerSqft).toBe(7.5) // 3.25 × 2.30
+    // 5 sqft minimum: RM30 ÷ 5 = 6.00 per sqft, between the floor and cap rates
+    expect(clear('Eco Solvent Ink 1440 Dpi', 'Normal Print').ratePerSqft).toBe(3.15) // cap rate (floor 3.00)
+    expect(clear('Epson Ink 1440 Dpi', 'With White Sticker Lamination').ratePerSqft).toBe(6.2) // floor 6.20, cap 6.50
 
     const frostedAgent = sticker({
       customerType: 'Agent', stickerType: 'Window Sticker', stickerOption: 'Frosted Sticker',
       printType: 'No Print (Frosted Only)', material: 'Frosted Sticker 120micron', inkPrintOption: 'With Plot Cutting', plotCutW: '12', plotCutH: '12',
     })
-    expect(frostedAgent.ratePerSqft).toBe(2.35) // 2.95 × 0.80 = 2.36 -> 2.35
-    expect(frostedAgent.plotCutFee).toBe(3.2)
+    expect(frostedAgent.ratePerSqft).toBe(2.3) // seed Agent, up to 4 sqft
+    expect(frostedAgent.plotCutFee).toBe(3.5)
   })
 
   it('matches README1212 worked examples for Floor, Vehicle & Roadtax sheet auto best-fit', () => {

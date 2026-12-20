@@ -14,7 +14,7 @@ export type StickerTypeName =
   | 'Vehicle Sticker'
   | 'Roadtax Sticker'
 
-import { plainRetailRate, printedRetailRate } from './sticker-cost'
+import { AGENT_MARKUP, plainRate, printedRate } from './sticker-cost'
 
 /** Inkjet print option labels -> the Sticker cost module's (client) names. */
 function clientOption(material: string, o: string): string {
@@ -33,8 +33,15 @@ export interface StickerMarkupConfig {
   sheetRetail: number
 }
 
-/** Agent = Retail less 20% for every sticker, rounded to 5 sen (Sticker Calculator README 16 Dec 2026). */
-export const STICKER_AGENT_OFF = 0.2
+/** Agent prices from the client's price database seed (20 Dec 2026): label markups and own UV tiers. */
+const LABEL_AGENT = { mult: 1.7, capMult: 2.2, cap: 30 } // Retail: uvRetail, uvRetail + 0.5, RM 36
+const MK_AGENT_MULT = 1.7
+const OWV_RATE: Record<'retail' | 'agent', [number, number, number]> = { retail: [7, 6.5, 6], agent: [5.6, 5.5, 5.3] } // below 5, 5 to 10, over 10 sqft
+// Own UV tiers (up to 4, 4 to 11, over 11 sqft) for Floor Straight Cut and Vehicle Cut To Size
+const UV_TIER: Record<'White' | 'Grey', Record<'retail' | 'agent', [number, number, number]>> = {
+  White: { retail: [6, 5.5, 5], agent: [3.7, 3.6, 3.5] },
+  Grey: { retail: [6.4, 5.85, 5.3], agent: [3.95, 3.8, 3.7] },
+}
 
 export const DEFAULT_STICKER_MARKUPS: StickerMarkupConfig = {
   mkRetail: 2.0,
@@ -785,34 +792,32 @@ export interface StickerRateParams {
   plotCutOk: boolean
 }
 
+/** Sticker price per sqft for the chosen customer type (Retail or Agent); null = no price yet. */
 export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
-  const retail = stickerRetailRatePerSqft(p)
-  return retail == null || !p.isAgent ? retail : round5Sen(retail * (1 - STICKER_AGENT_OFF))
-}
-
-function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
   const {
-    mode, markups, printType: pt, material: mt, finishing: f,
+    mode, markups, isAgent, printType: pt, material: mt, finishing: f,
     printOption: iopt, uvPrintOption: uvopt, lamination: ilam,
     wMm, hMm, qty: q, billedTotalArea: TA,
     sheetWMm, sheetHMm, usableWMm, usableHMm, gapMm,
     mkLaminate, mkDieCut, fsN, plotCutOk,
   } = p
 
-  const sheetMult = markups.sheetRetail
-  const uvMult = markups.uvRetail
-  const mkMult = markups.mkRetail
+  const who = isAgent ? 'agent' : 'retail'
+  const sheetMult = isAgent ? AGENT_MARKUP : markups.sheetRetail
+  const uvMult = isAgent ? LABEL_AGENT.mult : markups.uvRetail
+  const mkMult = isAgent ? MK_AGENT_MULT : markups.mkRetail
+  const uvTier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
 
   // Cut-to-size prices shared with the Sticker page (Sticker cost module)
   const shared = (option: string) =>
-    printedRetailRate({ material: mt, printType: pt, finishing: 'Cut To Size', option: clientOption(mt, option), area: TA }, sheetMult)
+    printedRate({ material: mt, printType: pt, finishing: 'Cut To Size', option: clientOption(mt, option), area: TA }, markups.sheetRetail, isAgent)
 
   // 1. Frosted Sticker
   if (mode.isFrosted && mt && pt) {
     if (!iopt) return null
     if (pt !== 'UV Ink 1200 Dpi') {
       if (iopt === 'With Plot Cutting' && !plotCutOk) return null
-      return plainRetailRate(mt) // no print, Sticker Only list
+      return plainRate(mt, TA, isAgent) // no print, Sticker Only list
     }
     return shared(iopt)
   }
@@ -835,16 +840,13 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
     if (pt === 'Epson Ink 1440 Dpi') {
       return round5Sen((mt.includes('Grey') ? 3.04 : 3) * sheetMult)
     }
-    const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
-    return [[6, 6.4], [5.5, 5.85], [5, 5.3]][tier][1]
+    return UV_TIER.Grey[who][uvTier]
   }
 
   // 5. Floor Sticker
   if (mode.isFloor) {
     if (mode.sub === 'Straight Cut' && pt === 'UV Ink 1200 Dpi') {
-      const tier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
-      const gIdx = mt.includes('Grey') ? 1 : 0
-      return [[6, 6.4], [5.5, 5.85], [5, 5.3]][tier][gIdx]
+      return UV_TIER[mt.includes('Grey') ? 'Grey' : 'White'][who][uvTier]
     }
     if (mode.isFstd && fsN > 0 && ilam) {
       const cost = floorSheetCost(mode.sub, pt, mt, ilam)
@@ -858,9 +860,7 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
 
   // 7. Window One Way Vision
   if (mode.isOwv && pt === 'UV Ink 1200 Dpi') {
-    if (TA > 10 + 1e-9) return 6
-    if (TA >= 5 - 1e-9) return 6.5
-    return 7
+    return OWV_RATE[who][TA > 10 + 1e-9 ? 2 : TA >= 5 - 1e-9 ? 1 : 0]
   }
 
   // 8. Wall / Vehicle Cut / Window White (Blockout White): IQ White, Blockout White, Coarse
@@ -883,8 +883,8 @@ function stickerRetailRatePerSqft(p: StickerRateParams): number | null {
     if (!(cap > 0 && r > 0)) return null
     const cost = Math.max(1, Math.ceil(q / cap)) * r
     const baseSell = cost * uvMult
-    const highSell = cost * (uvMult + 0.5)
-    const capVal = 36
+    const highSell = cost * (isAgent ? LABEL_AGENT.capMult : uvMult + 0.5)
+    const capVal = isAgent ? LABEL_AGENT.cap : 36
     const totalPrice = Math.max(baseSell, Math.min(highSell, capVal))
     return totalPrice / TA
   }

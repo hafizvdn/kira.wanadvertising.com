@@ -11,9 +11,11 @@ Don't copy its tables into another file; when the client sends a new price list,
 
 **Markup**: the multiplier from supplier cost to Retail rate. Admin rate `inkjet.sticker.sheet_retail_mult` (default 2.30).
 
-**Retail rate**: price per sqft for walk-in customers, rounded to 5 sen.
+**Retail rate**: price per sqft for walk-in customers, rounded to 5 sen (Coarse Aluminum Foil and the Clear Eco / Epson floor and cap rates keep the seed's exact sen).
 
-**Agent rate**: Retail rate less 20%, rounded to 5 sen. Same rule for every sticker.
+**Agent rate**: price per sqft for agents, from the client's price seed: supplier cost × 1.91 (rounded to 5 sen), or the seed's own Agent tier for our UV prints, Clear / Frosted and One Way Vision. Only prices with no Agent column in the seed (Sticker Only list, plot cut Small / Big) use Retail less 20%.
+
+**Price seed**: the client's price database export (`price-database-seed.json`, 20 Dec 2026). When it and the Sticker Calculator disagree, the seed wins.
 
 **Charged area**: sqft we bill after rounding each side up to the size steps and applying the minimum sqft per size.
 

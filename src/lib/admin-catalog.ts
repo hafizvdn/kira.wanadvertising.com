@@ -180,6 +180,16 @@ const STATIC_CATALOG: AdminCatalogItem[] = [
     unit: 'RM/ft', defaultRate: INKJET_DEFAULT_RATES['inkjet.finish.pipe.agent'],
   },
   {
+    id: 'inkjet.finish.pipe_cap.retail', calculator: 'inkjet', key: 'finish.pipe_cap.retail', sheetLabel: 'Inkjet PVC pipe caps Retail (RM per pipe, 2 caps)',
+    title: { en: 'PVC Pipe Caps (Retail)', ms: 'Penutup Paip PVC (Retail)' }, desc: { en: 'Per pipe (2 caps)', ms: 'Setiap batang paip (2 penutup)' },
+    unit: 'RM/pipe', defaultRate: INKJET_DEFAULT_RATES['inkjet.finish.pipe_cap.retail'],
+  },
+  {
+    id: 'inkjet.finish.pipe_cap.agent', calculator: 'inkjet', key: 'finish.pipe_cap.agent', sheetLabel: 'Inkjet PVC pipe caps Agent (RM per pipe, 2 caps)',
+    title: { en: 'PVC Pipe Caps (Agent)', ms: 'Penutup Paip PVC (Ejen)' }, desc: { en: 'Per pipe (2 caps)', ms: 'Setiap batang paip (2 penutup)' },
+    unit: 'RM/pipe', defaultRate: INKJET_DEFAULT_RATES['inkjet.finish.pipe_cap.agent'],
+  },
+  {
     id: 'inkjet.finish.blank_std', calculator: 'inkjet', key: 'finish.blank_std', sheetLabel: 'Inkjet blank/pocket/fold Retail Tarp 380–510 (RM/sqft)',
     title: { en: 'White Space / Pocket (380–510)', ms: 'Ruang Putih / Poket (380–510)' }, desc: { en: 'Retail blank border (Agent −0.10)', ms: 'Sempadan kosong Retail (Ejen −0.10)' },
     unit: 'RM/sqft', defaultRate: INKJET_DEFAULT_RATES['inkjet.finish.blank_std'],

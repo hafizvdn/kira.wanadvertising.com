@@ -10,14 +10,14 @@ const run = (p: Partial<StickerInput>) => deriveSticker({ ...base, ...p })
 const printed = (p: Partial<StickerInput>) => run({ cat: 'Sticker + Printed + Cut', w: 12, h: 12, ...p })
 
 describe('Sticker Calculator (client file, 17 Dec 2026)', () => {
-  it('Sticker Only: width fixed to the roll, height rounded up, min per size, Agent less 20%', () => {
+  it('Sticker Only: width fixed to the roll, height rounded up, min per size, Frosted by area tier', () => {
     const r = run({ cat: 'Sticker Only', mat: 'IQ White Sticker Matt 80micron', h: 13 })
     expect(r.w).toBe(48)
     expect(r.ch).toBe(18)
     expect(r.ca).toBe(6)
     expect(r.pk).toBeCloseTo(9.9)
     expect(r.tot).toBe(9.9) // 90 sen is 50 sen or more: kept
-    expect(run({ cat: 'Sticker Only', mat: 'Frosted Sticker 120micron', h: 12 }).tot).toBe(11.8) // 4 sqft × 2.95
+    expect(run({ cat: 'Sticker Only', mat: 'Frosted Sticker 120micron', h: 12 }).tot).toBe(10.8) // 4 sqft × 2.70 (seed: up to 4 sqft)
     expect(run({ cat: 'Sticker Only', mat: 'Grande Sheet', gcol: 'White', gfin: 'Glossy', h: 12, ctype: 'Agent' }).pk).toBeCloseTo(4.8)
     expect(run({ cat: 'Sticker Only', mat: 'Polymeric Bubble Free Stk Gloss 85micron', h: 12, ctype: 'Agent' }).rate).toBe(3.3)
     const small = run({ cat: 'Sticker Only', mat: 'Clear Sticker 100micron', h: 10 })
@@ -40,16 +40,16 @@ describe('Sticker Calculator (client file, 17 Dec 2026)', () => {
     expect(run({ ...g, w: 100, h: 12 }).rlTxt).toBe('4ft roll (48in), 3 panels joined (print-safe 46in each)')
   })
 
-  it('Printed: Eco = supplier cost × 2.30, UV = own base + extras × 2.00', () => {
+  it('Printed: Eco = supplier cost × 2.30 (Agent × 1.91), UV = own base + extras × 2.00', () => {
     const fin = 'Cut To Size'
     // Blockout White Eco Indoor: 1.83 × 2.3 = 4.209 -> 4.20 × 5 sqft min
     const eco = printed({ mat: 'IQ Blockout Sticker Matt (White Back) 120micron', ptype: 'Eco Solvent Ink 1440 Dpi', lam: 'Indoor Matt Lam 55micron', fin })
     expect(eco.rate).toBe(4.2)
     expect(eco.ca).toBe(5)
     expect(eco.pk).toBeCloseTo(21)
-    // Grey UV: base 6.40, Agent 5.10
+    // Grey UV: base 6.40, Agent 3.95 (seed)
     expect(printed({ mat: 'IQ Blockout Sticker Matt (Grey Back) 120micron', ptype: 'UV Ink 1200 Dpi', fin }).rate).toBe(6.4)
-    expect(printed({ mat: 'IQ Blockout Sticker Matt (Grey Back) 120micron', ptype: 'UV Ink 1200 Dpi', fin, ctype: 'Agent' }).rate).toBe(5.1)
+    expect(printed({ mat: 'IQ Blockout Sticker Matt (Grey Back) 120micron', ptype: 'UV Ink 1200 Dpi', fin, ctype: 'Agent' }).rate).toBe(3.95)
     // IQ White UV = Blockout base 6.00 + (1.20 - 1.55) × 2 = 5.30; Kiss-Cut adds (2.80 - 1.20) × 2 = 3.20
     expect(printed({ mat: 'IQ White Sticker Matt 80micron', ptype: 'UV Ink 1200 Dpi', fin }).rate).toBe(5.3)
     expect(printed({ mat: 'IQ White Sticker Matt 80micron', ptype: 'UV Ink 1200 Dpi', fin: 'Kiss-Cut Singles' }).rate).toBe(8.5)
@@ -77,17 +77,18 @@ describe('Sticker Calculator (client file, 17 Dec 2026)', () => {
     expect(big.payNote).toBe('50% deposit required: RM 30.35, balance RM 30.35.')
     // 50.40 + design 10.00 = 60.40 -> 60.00 (Retail, under 50 sen dropped)
     expect(run({ ...p, w: 24, h: 24, q: 3, design: 'CU', addf: 10 }).tot).toBe(60)
-    // Agent 3.35 × 12 = 40.20 + 10.37 = 50.57 -> 50.50 (10 sen only)
-    expect(run({ ...p, w: 24, h: 24, q: 3, design: 'CU', addf: 10.37, ctype: 'Agent' }).tot).toBe(50.5)
+    // Agent 1.83 × 1.91 = 3.50 × 12 = 42.00 + 10.37 = 52.37 -> 52.30 (10 sen only)
+    expect(run({ ...p, w: 24, h: 24, q: 3, design: 'CU', addf: 10.37, ctype: 'Agent' }).tot).toBe(52.3)
     expect(run({ ...p, design: 'CU', addf: 0 }).ready).toBe(false)
     expect(run({ ...p, inst: 'Yes', instp: 0 }).ready).toBe(false)
   })
 
-  it('Coarse Epson: supplier 7.80 × 2.30 = 17.95, 16 sqft minimum per size', () => {
+  it('Coarse Epson: supplier 7.80 × 2.10 = 16.38 (seed), 16 sqft minimum per size', () => {
     const r = printed({ mat: 'Coarse Aluminum Foil Sticker 420micron', ptype: 'Epson Ink 1440 Dpi', fin: 'Cut To Size' })
-    expect(r.rate).toBe(17.95)
+    expect(r.rate).toBe(16.38)
     expect(r.ca).toBe(16)
-    expect(r.pk).toBeCloseTo(287.2)
+    expect(r.pk).toBeCloseTo(262.08)
+    expect(printed({ mat: 'Coarse Aluminum Foil Sticker 420micron', ptype: 'Epson Ink 1440 Dpi', fin: 'Cut To Size', ctype: 'Agent' }).rate).toBe(13.26)
     expect(r.ready).toBe(true)
   })
 
@@ -99,6 +100,6 @@ describe('Sticker Calculator (client file, 17 Dec 2026)', () => {
     expect(wall('UV Ink 1200 Dpi')).toBe(5.3)
     expect(wall('Eco Solvent Ink 1440 Dpi', 'Indoor Matt Lam 55micron')).toBe(3.4)
     expect(wall('Epson Ink 1440 Dpi', 'Outdoor Matt Lam 100micron')).toBe(6.1)
-    expect(wall('UV Ink 1200 Dpi', '', 'Agent')).toBe(4.25) // 5.30 × 0.8 = 4.24 -> 4.25
+    expect(wall('UV Ink 1200 Dpi', '', 'Agent')).toBe(3.1) // Agent base 3.70 + (1.20 - 1.55) × 1.70 = 3.105 -> 3.10
   })
 })

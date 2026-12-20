@@ -1144,6 +1144,14 @@ export default function AdminPage() {
                               </tr>
                               <tr className={ZEBRA_TR}>
                                 <td className="px-3.5 py-2.5">
+                                  <div className="text-sm font-semibold">{en ? 'PVC Pipe Caps' : 'Penutup Paip PVC'}</div>
+                                  <div className="text-[11px] text-muted-foreground">{en ? 'Per pipe (2 caps)' : 'Setiap batang paip (2 penutup)'}</div>
+                                </td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.pipe_cap.retail" ctx={rowCtx} /></td>
+                                <td className="px-3.5 py-2 text-right"><InlineRateInput id="inkjet.finish.pipe_cap.agent" ctx={rowCtx} /></td>
+                              </tr>
+                              <tr className={ZEBRA_TR}>
+                                <td className="px-3.5 py-2.5">
                                   <div className="text-sm font-semibold">Tripod (1–3 pcs)</div>
                                   <div className="text-[11px] text-muted-foreground">{en ? 'Standard bunting stand' : 'Kadar biasa'}</div>
                                 </td>

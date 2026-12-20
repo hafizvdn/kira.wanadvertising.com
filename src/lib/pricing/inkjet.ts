@@ -354,6 +354,8 @@ export const INKJET_DEFAULT_RATES = {
   'inkjet.finish.wood_ft.agent': 0.35,
   'inkjet.finish.pipe.retail': 0.8,
   'inkjet.finish.pipe.agent': 0.7,
+  'inkjet.finish.pipe_cap.retail': 0.6,
+  'inkjet.finish.pipe_cap.agent': 0.5,
   'inkjet.finish.blank_std': 0.5,
   'inkjet.finish.blank_light': 0.4,
   'inkjet.tripod.retail': 35,
@@ -390,6 +392,8 @@ export interface InkjetPricingConfig {
   nailWire: number
   woodFt: Record<InkjetCustomerType, number>
   pipeFt: Record<InkjetCustomerType, number>
+  /** 2 end caps, charged once per pipe */
+  pipeCap: Record<InkjetCustomerType, number>
   blankStd: number
   blankLight: number
   tripodRetail: number
@@ -445,6 +449,10 @@ export function resolveInkjetConfig(prices?: Prices): InkjetPricingConfig {
     pipeFt: {
       Retail: sheetNum(prices, 'inkjet.finish.pipe.retail'),
       Agent: sheetNum(prices, 'inkjet.finish.pipe.agent'),
+    },
+    pipeCap: {
+      Retail: sheetNum(prices, 'inkjet.finish.pipe_cap.retail'),
+      Agent: sheetNum(prices, 'inkjet.finish.pipe_cap.agent'),
     },
     blankStd: sheetNum(prices, 'inkjet.finish.blank_std'),
     blankLight: sheetNum(prices, 'inkjet.finish.blank_light'),
@@ -1261,7 +1269,11 @@ export function deriveInkjet(
     }
   }
 
-  const minOrderSqft = isMagnetic
+  // Tarpaulin 510gsm minimum charged area (client v2): Bunting 2.5 sqft, Banner / Backdrop / Billboard 6.25 sqft
+  const tarp510Min = (cat === 'Bunting' || cat === 'Banner' || isBackdropOrBillboard(cat)) && effectiveMaterial === 'Tarpaulin 510gsm'
+  const minOrderSqft = tarp510Min
+    ? (cat === 'Bunting' ? 2.5 : 6.25)
+    : isMagnetic
     ? 4
     : fl
       ? 1
@@ -1322,7 +1334,7 @@ export function deriveInkjet(
     || (plotCutWNum <= h + 1e-9 && plotCutHNum <= w + 1e-9)
   )
   const plotCutArea = plotCutValid ? Math.max(1, (plotCutWNum * plotCutHNum * u * u) / 144) : 0
-  const plotCutFee = plotCutValid ? +(plotCutArea * (state.customerType === 'Agent' ? 3.2 : 4.0)).toFixed(2) : 0
+  const plotCutFee = plotCutValid ? +(plotCutArea * (state.customerType === 'Agent' ? 3.5 : 4.0)).toFixed(2) : 0
   const plotCutNote = plotCutActive
     ? (plotCutWNum > 0 && plotCutHNum > 0 && !plotCutValid
       ? 'Plot cut area must fit inside the sticker size.'
@@ -1332,7 +1344,7 @@ export function deriveInkjet(
   // Areas & Rates
   const areaPerPc = sizeValid ? (chargedWidthIn * chargedHeightIn) / 144 : 0
   const actualAreaPerPc = sizeValid ? (widthIn * heightIn) / 144 : 0
-  const usesMinOrder = isPoster || wl || ow || wc || (fl && !sticker.isFstd) || isMagnetic
+  const usesMinOrder = isPoster || wl || ow || wc || (fl && !sticker.isFstd) || isMagnetic || tarp510Min
   const billedTotalArea = sticker.isFstd
     ? sheetsNeeded * fstdSqftPerSheet
     : usesMinOrder && sizeValid && qtyValid
@@ -1422,7 +1434,8 @@ export function deriveInkjet(
   }
 
   let sizeNote = ''
-  if ((isPoster || wl || ow || wc || isMagnetic) && sizeValid) {
+  const tarp510Short = tarp510Min && qtyValid && areaPerPc * qtyNum < minOrderSqft - 1e-9
+  if ((isPoster || wl || ow || wc || isMagnetic || tarp510Short) && sizeValid) {
     const notes: string[] = []
     if (Math.abs(chargedWidthIn - widthIn) > 1e-9 || Math.abs(chargedHeightIn - heightIn) > 1e-9) {
       notes.push(`Charged size is ${+chargedWidthIn.toFixed(2)}in × ${+chargedHeightIn.toFixed(2)}in.`)
@@ -1533,7 +1546,7 @@ export function deriveInkjet(
       unitCost = wlFt ? Math.round(Math.max(2, wlFt) * cfg.woodFt[ctype] * 100) / 100 : 0
     } else if (k === 'pipe') {
       const pl = widthFt !== null ? pickPipeLength(widthFt) : null
-      unitCost = (pl ? Math.max(2, pl) : 0) * cfg.pipeFt[ctype]
+      unitCost = pl ? Math.max(2, pl) * cfg.pipeFt[ctype] + cfg.pipeCap[ctype] : 0
     } else {
       unitCost = cfg.nailWire
     }
