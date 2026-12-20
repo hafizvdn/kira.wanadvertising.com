@@ -1,6 +1,6 @@
 import {
   Activity, Briefcase, Clock, Eye, EyeOff, FileImage, Flag, KeyRound, Layers, Loader2, Lock, LogOut, Magnet, Megaphone, Plus,
-  Presentation, RectangleHorizontal, RefreshCw, RotateCcw, Save, Search, Settings2, Shirt, ShieldCheck, Signpost, Sticker,
+  Presentation, RectangleHorizontal, RefreshCw, RotateCcw, Save, Search, Settings2, Shirt, Signpost, Sticker,
   Trash2, TriangleAlert, UsersRound, Wallet, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
@@ -26,7 +26,7 @@ import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL, type Prices } from '@/lib/prices'
 import { findBcPrice, resolveBcConfig } from '@/lib/pricing/business-card'
-import { COST_FIELDS, costKey, marginOf, marginTone, tileCostKeys, totalCost } from '@/lib/admin-costs'
+import { COST_FIELDS, costKey, marginOf, marginTone, priceFromMargin, tileCostKeys, totalCost } from '@/lib/admin-costs'
 import { INKJET_TILES, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel, type TileRow } from '@/lib/admin-inkjet-tiles'
 import { resolveInkjetConfig } from '@/lib/pricing/inkjet'
 import { inkjetRowDefaults } from '@/lib/pricing/inkjet-price-list'
@@ -43,11 +43,11 @@ interface TileMeta {
   calc: AdminCategoryId
   name: { en: string; ms: string }
   tagline: { en: string; ms: string }
-  Icon: ComponentType<{ className?: string }>
+  Icon: ComponentType<{ className?: string; strokeWidth?: number }>
   color: string
 }
 
-const INKJET_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+const INKJET_ICONS: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
   bunting: Flag, banner: RectangleHorizontal, backdrop: Presentation, billboard: Megaphone, zigzag: Activity,
   poster: FileImage, sticker: Sticker, fabric: Shirt, magnetic: Magnet, general: Settings2,
 }
@@ -114,10 +114,12 @@ interface RowCtx {
   changedIds: Set<string>
   invalidIds: Set<string>
   advanced: boolean
+  showCosts: boolean
   deletingId: string | null
   confirmDeleteId: string | null
   onRateChange: (id: string, raw: string) => void
   onNoteChange: (id: string, note: string) => void
+  onRevertIds: (ids: string[]) => void
   onAskDelete: (id: string | null) => void
   onConfirmDelete: (row: AdminDraftRow) => void
   /** Live fallback shown in empty per-row inputs (what the old formula gives right now). */
@@ -157,14 +159,17 @@ function InlineRateInput({
         placeholder={ctx.placeholders[id] !== undefined ? String(ctx.placeholders[id]) : hasDefault ? String(meta.defaultRate) : id.includes('.cost.') ? '—' : 'Manual'}
         onChange={(e) => ctx.onRateChange(id, e.target.value)}
         className={cn(
-          'h-9 bg-background text-right text-sm font-bold tabular-nums dark:bg-input/30',
-          unit ? 'pr-16' : 'pr-2.5',
-          edited && 'border-amber-500 bg-amber-500/[0.08] ring-2 ring-amber-500/20',
-          invalid && 'border-destructive ring-2 ring-destructive/20',
+          'h-9 text-right text-sm tabular-nums',
+          val.trim() === ''
+            ? 'bg-muted/30 font-normal text-muted-foreground placeholder:text-muted-foreground/65 dark:bg-input/15'
+            : 'bg-background font-medium text-foreground dark:bg-input/30',
+          unit ? 'pr-16' : 'pr-3',
+          edited && 'border-amber-500/80 bg-amber-500/[0.06] font-medium text-foreground ring-1 ring-amber-500/30',
+          invalid && 'border-destructive ring-1 ring-destructive/40',
         )}
       />
       {unit && (
-        <span className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-muted-foreground">
+        <span className="pointer-events-none absolute right-2.5 text-xs font-normal text-muted-foreground">
           {unit}
         </span>
       )}
@@ -182,21 +187,32 @@ function RateRow({ id, ctx, unitOverride }: { id: string; ctx: RowCtx; unitOverr
   const confirming = ctx.confirmDeleteId === id
 
   return (
-    <div className="px-4 py-2.5 transition-colors odd:bg-card even:bg-muted/35 hover:bg-muted/60 dark:even:bg-muted/20 dark:hover:bg-muted/35">
+    <div className="px-4 py-3 transition-colors odd:bg-card even:bg-muted/25 hover:bg-muted/45 dark:even:bg-muted/15 dark:hover:bg-muted/30">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-semibold text-foreground">{title}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-foreground">{title}</span>
             {edited && (
-              <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                {en ? 'Edited' : 'Diubah'}
-              </span>
+              <>
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                  {en ? 'Edited' : 'Diubah'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => ctx.onRevertIds([id])}
+                  title={en ? 'Revert this rate' : 'Batal perubahan ini'}
+                  aria-label={en ? `Revert ${title}` : `Batal ${title}`}
+                  className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <RotateCcw className="size-3.5" />
+                </button>
+              </>
             )}
             {ctx.advanced && (
-              <code className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{id}</code>
+              <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{id}</code>
             )}
           </div>
-          {desc && <p className="text-[11px] text-muted-foreground">{desc}</p>}
+          {desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}
         </div>
         <InlineRateInput id={id} ctx={ctx} unitOverride={unitOverride} />
       </div>
@@ -253,22 +269,21 @@ function Panel({
   children: ReactNode
 }) {
   return (
-    <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/30 bg-brand/10 px-4 py-3 text-foreground dark:bg-brand/10">
-        <h2 className="text-xs font-extrabold tracking-wider uppercase">
-          {/* Material spec (340gsm, 180micron, 0.8mm) in its own colour so similar panels are easy to tell apart */}
+    <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-2xs ring-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-4 py-3 text-foreground">
+        <h2 className="text-sm font-semibold">
+          {/* Material spec (340gsm, 180micron, 0.8mm) highlighted as a print-shop signature */}
           {title.split(/(\d+(?:\.\d+)?\s?(?:gsm|micron|mm)\b)/i).map((part, i) => (
-            i % 2 ? <span key={i} className="text-sky-700 dark:text-sky-300">{part}</span> : part
+            i % 2 ? <span key={i} className="font-mono text-[13px] font-medium text-brand-ink dark:text-brand">{part}</span> : part
           ))}
         </h2>
-        {subtitle && <span className="text-[11px] text-muted-foreground">{subtitle}</span>}
+        {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
       </div>
       {children}
       {footer && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
-          <Badge variant="outline" className="border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0 text-[10px] font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
-            Live Check
-          </Badge>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-muted/25 px-4 py-3 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Preview</span>
+          <span className="text-border">·</span>
           <span>{footer}</span>
         </div>
       )}
@@ -289,15 +304,74 @@ function liveValue(ctx: RowCtx, id: string): number | null {
 }
 
 const TONE_CLS = {
-  good: 'text-emerald-700 dark:text-emerald-300',
-  warn: 'text-orange-600 dark:text-orange-300',
-  bad: 'text-red-600 dark:text-red-400',
+  good: 'bg-emerald-500/12 text-emerald-700 ring-1 ring-emerald-500/25 dark:text-emerald-300',
+  warn: 'bg-orange-500/12 text-orange-700 ring-1 ring-orange-500/25 dark:text-orange-300',
+  bad: 'bg-red-500/12 text-red-700 ring-1 ring-red-500/25 dark:text-red-300',
 } as const
 
-function MarginNote({ price, cost }: { price: number | null; cost: number | null }) {
+function MarginInput({
+  price,
+  cost,
+  targetId,
+  ctx,
+}: {
+  price: number | null
+  cost: number | null
+  targetId?: string
+  ctx: RowCtx
+}) {
   const m = marginOf(price, cost)
-  if (m === null) return null
-  return <div className={cn('mt-0.5 text-[10px] font-bold tabular-nums', TONE_CLS[marginTone(m)])}>{(m * 100).toFixed(1)}%</div>
+  const formatted = m === null ? '' : (m * 100).toFixed(1)
+  const [text, setText] = useState(formatted)
+  const [focused, setFocused] = useState(false)
+  const en = ctx.lang === 'en'
+
+  useEffect(() => {
+    if (!focused) setText(formatted)
+  }, [formatted, focused])
+
+  if (cost === null || !targetId) return null
+
+  const commit = () => {
+    setFocused(false)
+    const trimmed = text.trim()
+    if (!trimmed || trimmed === formatted) { setText(formatted); return }
+    const pct = Number(trimmed)
+    const nextPrice = priceFromMargin(cost, pct)
+    if (nextPrice === null) {
+      toast.error(en ? 'Enter a margin below 100%' : 'Masukkan margin bawah 100%')
+      setText(formatted)
+      return
+    }
+    ctx.onRateChange(targetId, String(nextPrice))
+  }
+
+  return (
+    <div className="mt-1 flex items-center justify-end gap-0.5">
+      <input
+        type="number"
+        inputMode="decimal"
+        step="0.5"
+        max={99.9}
+        value={focused ? text : formatted}
+        placeholder="%"
+        aria-label={en ? 'Target margin %' : 'Sasaran margin %'}
+        title={en ? 'Type target margin % to calculate price' : 'Taip sasaran margin % untuk kira harga'}
+        onFocus={() => { setFocused(true); setText(formatted) }}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+          if (e.key === 'Escape') { setText(formatted); e.currentTarget.blur() }
+        }}
+        className={cn(
+          'h-6 w-14 rounded-md px-1.5 text-right text-xs font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring/40',
+          m === null ? 'bg-muted text-muted-foreground' : TONE_CLS[marginTone(m)],
+        )}
+      />
+      <span className="text-xs font-normal text-muted-foreground">%</span>
+    </div>
+  )
 }
 
 const COST_TAG = {
@@ -315,7 +389,8 @@ const COST_HEAD = {
 function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
   const en = ctx.lang === 'en'
   const modes = panel.groups.flatMap((g) => g.rows.map((r) => r.costs))
-  const mode = modes.includes('full') ? 'full' : modes.includes('material') ? 'material' : 'none'
+  const rawMode = modes.includes('full') ? 'full' : modes.includes('material') ? 'material' : 'none'
+  const mode = ctx.showCosts ? rawMode : 'none'
   const cols = mode === 'none' ? 3 : 7
   const costCell = (r: TileRow, i: number) => {
     const fields = COST_FIELDS[r.costs]
@@ -335,7 +410,7 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
         <table className="w-full border-collapse text-left">
           <thead>
             <tr>
-              <th className={TH_CLS}>{en ? 'Item' : 'Item'}</th>
+              <th className={cn(TH_CLS, 'sticky left-0 z-10 shadow-[1px_0_0_0_var(--border)]')}>{en ? 'Item' : 'Item'}</th>
               {mode !== 'none' && (
                 <>
                   {COST_HEAD[mode].map((h) => <th key={h.en} className={cn(TH_CLS, 'text-right')}>{h[ctx.lang]}</th>)}
@@ -350,24 +425,42 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
           {panel.groups.map((g) => (
             <tbody key={g.head.en}>
               <tr>
-                <td colSpan={cols} className="border-b border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-900 uppercase dark:bg-amber-500/15 dark:text-amber-200">
-                  {g.head[ctx.lang]} · {g.unit[ctx.lang]}
+                <td colSpan={cols} className="border-b border-border/70 bg-muted/40 px-4 py-2 text-xs font-medium text-foreground">
+                  {g.head[ctx.lang]} <span className="text-muted-foreground">· {g.unit[ctx.lang]}</span>
                 </td>
               </tr>
               {g.rows.map((r) => {
                 const id = r.single ?? r.retail ?? ''
                 const label = r.label.en ? r.label[ctx.lang] : (ADMIN_CATALOG_BY_ID.get(id)?.title[ctx.lang] ?? id)
                 const rowMode = r.costs
+                const rowKeys = [
+                  ...[r.single, r.retail, r.agent].filter((x): x is string => Boolean(x)),
+                  ...COST_FIELDS[rowMode].map((f) => costKey(r.id, f)),
+                ]
+                const rowDirty = rowKeys.some((k) => ctx.changedIds.has(k))
                 const cost = rowMode === 'none' ? null : totalCost(COST_FIELDS[rowMode].map((f) => liveValue(ctx, costKey(r.id, f))))
                 const retail = liveValue(ctx, r.single ?? r.retail ?? '')
                 const agent = r.single ? retail : r.agent ? liveValue(ctx, r.agent) : null
                 const profit = (p: number | null) => (cost === null || p === null ? '—' : money(p - cost))
                 return (
                   <tr key={id} className={ZEBRA_TR}>
-                    <td className="px-3.5 py-2.5">
-                      <div className="text-sm font-semibold">{label}</div>
+                    <td className="sticky left-0 z-10 bg-card px-4 py-3 shadow-[1px_0_0_0_var(--border)]">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">{label}</span>
+                        {rowDirty && (
+                          <button
+                            type="button"
+                            onClick={() => ctx.onRevertIds(rowKeys)}
+                            title={en ? 'Revert this row' : 'Batal perubahan baris ini'}
+                            aria-label={en ? `Revert ${label}` : `Batal ${label}`}
+                            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <RotateCcw className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
                       {ctx.advanced && (
-                        <code className="text-[10px] text-muted-foreground">{[r.single, r.retail, r.agent].filter(Boolean).join(' · ')}</code>
+                        <code className="mt-0.5 block text-xs text-muted-foreground">{[r.single, r.retail, r.agent].filter(Boolean).join(' · ')}</code>
                       )}
                     </td>
                     {mode !== 'none' && (
@@ -375,8 +468,8 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                         <>
                           {costCell(r, 0)}
                           {costCell(r, 1)}
-                          <td className="px-2 py-2 text-right">
-                            <span className="inline-block min-w-16 rounded-md bg-amber-50 px-2 py-1.5 text-sm font-bold tabular-nums dark:bg-amber-500/10">
+                          <td className="px-3 py-2 text-right">
+                            <span className="inline-block min-w-16 rounded-md bg-muted/60 px-2 py-1.5 text-sm font-medium tabular-nums text-foreground">
                               {cost === null ? '—' : cost.toFixed(4).replace(/0{1,2}$/, '')}
                             </span>
                           </td>
@@ -384,30 +477,41 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                       )
                     )}
                     {r.single ? (
-                      <td colSpan={2} className="px-3.5 py-2 text-right">
+                      <td colSpan={2} className="px-4 py-2 text-right">
                         <div className="inline-flex items-center gap-2">
-                          <span className="text-[10px] text-muted-foreground">{en ? 'Retail & Agent' : 'Retail & Ejen'}</span>
+                          <span className="text-xs text-muted-foreground">{en ? 'Retail & Agent' : 'Retail & Ejen'}</span>
                           <div>
                             <InlineRateInput id={r.single} ctx={ctx} unitOverride={r.unit} />
-                            <MarginNote price={retail} cost={cost} />
+                            {ctx.showCosts && <MarginInput price={retail} cost={cost} targetId={r.single} ctx={ctx} />}
                           </div>
                         </div>
                       </td>
                     ) : (
                       <>
-                        <td className="px-3.5 py-2 text-right">
+                        <td className="px-4 py-2 text-right align-top">
                           {r.retail && <InlineRateInput id={r.retail} ctx={ctx} unitOverride={r.unit} />}
-                          <MarginNote price={retail} cost={cost} />
+                          {ctx.showCosts && <MarginInput price={retail} cost={cost} targetId={r.retail} ctx={ctx} />}
                         </td>
-                        <td className="px-3.5 py-2 text-right">
+                        <td className="px-4 py-2 text-right align-top">
                           {r.agent && <InlineRateInput id={r.agent} ctx={ctx} unitOverride={r.unit} />}
-                          <MarginNote price={agent} cost={cost} />
+                          {ctx.showCosts && <MarginInput price={agent} cost={cost} targetId={r.agent} ctx={ctx} />}
                         </td>
                       </>
                     )}
                     {mode !== 'none' && (
-                      <td className="px-3.5 py-2 text-right text-xs font-semibold whitespace-nowrap tabular-nums text-muted-foreground">
-                        {rowMode === 'none' ? '' : <>{profit(retail)}<br />{profit(agent)}</>}
+                      <td className="px-4 py-2 text-right text-xs whitespace-nowrap tabular-nums text-muted-foreground">
+                        {rowMode === 'none' ? '' : (
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <span className="inline-flex items-center gap-2">
+                              <span className="font-mono text-xs text-muted-foreground">R</span>
+                              <span className="font-medium text-foreground">{profit(retail)}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-2">
+                              <span className="font-mono text-xs text-muted-foreground">A</span>
+                              <span>{profit(agent)}</span>
+                            </span>
+                          </div>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -430,8 +534,8 @@ function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: string }
           type="button"
           onClick={() => onPick(st.id)}
           className={cn(
-            'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors',
-            active === st.id ? 'bg-brand text-brand-foreground shadow-2xs' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+            'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors',
+            active === st.id ? 'bg-brand text-brand-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
           )}
         >
           {st.label}
@@ -508,8 +612,8 @@ function StickerTileView({ ctx }: { ctx: RowCtx }) {
   )
 }
 
-const ZEBRA_TR = 'border-b border-border/50 last:border-b-0 odd:bg-card even:bg-muted/35 hover:bg-muted/60 dark:even:bg-muted/20 dark:hover:bg-muted/35 transition-colors'
-const TH_CLS = 'bg-accent px-3.5 py-2.5 text-[10px] font-extrabold tracking-wider text-accent-foreground uppercase border-b border-brand/50'
+const ZEBRA_TR = 'border-b border-border/50 last:border-b-0 odd:bg-card even:bg-muted/25 hover:bg-muted/45 dark:even:bg-muted/15 dark:hover:bg-muted/30 transition-colors'
+const TH_CLS = 'bg-muted/50 px-4 py-2.5 text-xs font-medium text-muted-foreground border-b border-border/80'
 
 export default function AdminPage() {
   const { lang } = useI18n()
@@ -536,6 +640,8 @@ export default function AdminPage() {
   const [category, setCategory] = useState<string>(TILES[0].id)
   const [query, setQuery] = useState('')
   const [advanced, setAdvanced] = useState(false)
+  const [showCosts, setShowCosts] = useState(true)
+  const [editedOnly, setEditedOnly] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
@@ -641,6 +747,29 @@ export default function AdminPage() {
     const parsed = parseRateInput(raw)
     updateRow(id, { rateText: raw, rate: parsed.valid ? parsed.value : null })
   }, [updateRow])
+
+  const revertIds = useCallback((ids: string[]) => {
+    const target = new Set(ids)
+    const origById = new Map(originalRows.map((r) => [rowFullKey(r), r]))
+    setDraftRows((prev) =>
+      prev.flatMap((r) => {
+        const id = rowFullKey(r)
+        if (!target.has(id)) return [r]
+        const orig = origById.get(id)
+        if (orig) {
+          return [{
+            ...r,
+            label: orig.label,
+            rate: orig.rate,
+            rateText: orig.rate === null ? '' : String(orig.rate),
+            note: orig.note ?? '',
+          }]
+        }
+        if (r.isCustomNew) return []
+        return [{ ...r, rate: null, rateText: '', note: '' }]
+      }),
+    )
+  }, [originalRows])
 
   const invalidIds = useMemo(() => findInvalidDraftIds(draftRows), [draftRows])
   const changedRows = useMemo(() => diffAdminDraft(originalRows, draftRows), [originalRows, draftRows])
@@ -813,13 +942,29 @@ export default function AdminPage() {
     changedIds,
     invalidIds,
     advanced,
+    showCosts,
     deletingId,
     confirmDeleteId,
     onRateChange: updateRateText,
     onNoteChange: (rowId, note) => updateRow(rowId, { note }),
+    onRevertIds: revertIds,
     onAskDelete: setConfirmDeleteId,
     onConfirmDelete: (r) => void onDeleteRow(r),
   }
+
+  useEffect(() => {
+    if (!authed) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!saving && changedRows.length > 0 && invalidIds.size === 0) void onSave()
+      } else if (e.key === 'Escape' && query) {
+        setQuery('')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
 
   const overrideEntries = Object.entries(overrides)
 
@@ -939,51 +1084,48 @@ export default function AdminPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 sm:px-6 lg:pt-6 lg:pb-24 xl:max-w-[1380px] xl:px-8 2xl:max-w-[1680px]">
       {/* Top Header */}
-      <div className="mb-5 flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-6 flex flex-col gap-4 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className={cn(
-            'mb-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-            hasSheetAuth
-              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-          )}>
-            <ShieldCheck className="size-3.5" />
-            {hasSheetAuth
-              ? (en ? 'Connected to Google Sheet' : 'Disambung ke Google Sheet')
-              : (en ? 'Open Mode · Saves Locally on Device' : 'Mod Terbuka · Simpan pada Peranti')}
+          <div className="mb-2 inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <span className={cn('size-1.5 rounded-full', hasSheetAuth ? 'bg-emerald-600' : 'bg-muted-foreground/70')} />
+            <span>
+              {hasSheetAuth
+                ? (en ? 'Connected to Google Sheet' : 'Disambung ke Google Sheet')
+                : (en ? 'Open mode · saves locally on this device' : 'Mod terbuka · simpan pada peranti ini')}
+            </span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {en ? 'Price Sheet & Admin' : 'Tetapan Harga & Admin'}
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+          <p className="mt-1 text-sm text-muted-foreground">
             {en
-              ? 'Edit any number to override the default. Leave blank to keep its built-in default or stay manual.'
-              : 'Ubah mana-mana nombor untuk ganti nilai asal. Kosongkan untuk kekalkan nilai asal atau manual.'}
+              ? 'Override any built-in rate or clear a cell to restore its default'
+              : 'Ganti mana-mana kadar asal atau kosongkan untuk guna nilai asal'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            className="h-9 px-4 text-xs font-bold sm:h-10 sm:text-sm"
+            className="h-9 px-4 text-sm font-medium"
             disabled={saving || changedRows.length === 0 || invalidIds.size > 0}
             onClick={() => void onSave()}
           >
             {saving
               ? <><Loader2 className="size-4 animate-spin" /> {en ? 'Saving…' : 'Menyimpan…'}</>
-              : <><Save className="size-4" /> {changedRows.length > 0 ? (en ? `Save (${changedRows.length})` : `Simpan (${changedRows.length})`) : (en ? 'All Saved' : 'Semua Disimpan')}</>}
+              : <><Save className="size-4" /> {changedRows.length > 0 ? (en ? `Save (${changedRows.length})` : `Simpan (${changedRows.length})`) : (en ? 'All saved' : 'Semua disimpan')}</>}
           </Button>
-          <Button variant="outline" className="h-9 bg-card text-xs sm:h-10 sm:text-sm" onClick={() => void reloadSheet()} disabled={busy || saving}>
-            <RefreshCw className={cn('size-3.5', busy && 'animate-spin')} />
-            {en ? 'Reload' : 'Muat Semula'}
+          <Button variant="outline" className="h-9 bg-card text-sm font-normal" onClick={() => void reloadSheet()} disabled={busy || saving}>
+            <RefreshCw className={cn('size-4', busy && 'animate-spin')} />
+            {en ? 'Reload' : 'Muat semula'}
           </Button>
           {hasSheetAuth ? (
-            <Button variant="outline" className="h-9 bg-card text-xs text-destructive hover:text-destructive sm:h-10 sm:text-sm" onClick={() => lockAdmin()}>
-              <LogOut className="size-3.5" />
+            <Button variant="outline" className="h-9 bg-card text-sm font-normal text-destructive hover:text-destructive" onClick={() => lockAdmin()}>
+              <LogOut className="size-4" />
               {en ? 'Lock' : 'Kunci'}
             </Button>
           ) : (
-            <Button variant="outline" className="h-9 bg-card text-xs sm:h-10 sm:text-sm" onClick={() => setAuthed(false)}>
-              <Lock className="size-3.5" />
+            <Button variant="outline" className="h-9 bg-card text-sm font-normal" onClick={() => setAuthed(false)}>
+              <Lock className="size-4" />
               {en ? 'Sync Sheet' : 'Sambung Sheet'}
             </Button>
           )}
@@ -991,18 +1133,18 @@ export default function AdminPage() {
       </div>
 
       {/* Top Tabs + Search + Advanced Toggle */}
-      <Tabs value={topTab} onValueChange={(v) => setTopTab(v as 'prices' | 'staff')} className="space-y-5">
+      <Tabs value={topTab} onValueChange={(v) => setTopTab(v as 'prices' | 'staff')} className="space-y-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <TabsList className="h-10 w-fit bg-card p-1 ring-1 ring-border/80">
-            <TabsTrigger value="prices" className="gap-1.5 px-3.5 text-xs font-bold data-[state=active]:bg-brand data-[state=active]:text-brand-foreground">
-              <Wallet className="size-3.5" />
-              {en ? 'Price List' : 'Senarai Harga'}
+          <TabsList className="h-10 w-fit rounded-xl bg-card p-1 ring-1 ring-border/80">
+            <TabsTrigger value="prices" className="gap-2 rounded-lg px-3.5 text-sm font-medium data-[state=active]:bg-brand data-[state=active]:text-brand-foreground">
+              <Wallet className="size-4" />
+              {en ? 'Price list' : 'Senarai harga'}
             </TabsTrigger>
-            <TabsTrigger value="staff" className="gap-1.5 px-3.5 text-xs font-bold data-[state=active]:bg-brand data-[state=active]:text-brand-foreground">
-              <UsersRound className="size-3.5" />
-              {en ? 'Staff & Logins' : 'Staf & Log Masuk'}
+            <TabsTrigger value="staff" className="gap-2 rounded-lg px-3.5 text-sm font-medium data-[state=active]:bg-brand data-[state=active]:text-brand-foreground">
+              <UsersRound className="size-4" />
+              {en ? 'Staff & logins' : 'Staf & log masuk'}
               {overrideEntries.length > 0 && (
-                <span className="ml-0.5 rounded-full bg-amber-500/20 px-1.5 py-0 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                <span className="ml-0.5 font-mono text-xs text-muted-foreground tabular-nums">
                   {overrideEntries.length}
                 </span>
               )}
@@ -1011,14 +1153,14 @@ export default function AdminPage() {
 
           {topTab === 'prices' && (
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <div className="relative w-full sm:w-60">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={en ? 'Search any rate (e.g. eyelet, uv)…' : 'Cari kadar (cth: eyelet, uv)…'}
+                  placeholder={en ? 'Search rates' : 'Cari kadar'}
                   aria-label={en ? 'Search rates' : 'Cari kadar'}
-                  className="h-9 bg-card pr-8 pl-8 text-xs dark:bg-input/30"
+                  className="h-9 bg-card pr-8 pl-9 text-sm dark:bg-input/30"
                 />
                 {query && (
                   <button
@@ -1027,14 +1169,32 @@ export default function AdminPage() {
                     aria-label="Clear search"
                     className="absolute inset-y-0 right-2 flex cursor-pointer items-center text-muted-foreground hover:text-foreground"
                   >
-                    <X className="size-3.5" />
+                    <X className="size-4" />
                   </button>
                 )}
               </div>
 
               <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                <Switch checked={showCosts} onCheckedChange={setShowCosts} aria-label={en ? 'Show cost and margin columns' : 'Tunjuk lajur kos & margin'} />
+                <span>{en ? 'Cost & margin' : 'Kos & margin'}</span>
+              </label>
+
+              <Button
+                type="button"
+                size="sm"
+                variant={editedOnly ? 'default' : 'outline'}
+                className={cn('h-9 gap-2 text-xs font-medium', !editedOnly && 'bg-card')}
+                onClick={() => setEditedOnly((v) => !v)}
+              >
+                <span>{en ? 'Edited only' : 'Diubah sahaja'}</span>
+                <span className="font-mono text-xs tabular-nums opacity-75">
+                  {changedRows.length}
+                </span>
+              </Button>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
                 <Switch checked={advanced} onCheckedChange={setAdvanced} aria-label="Show Sheet keys and notes" />
-                <span>{en ? 'Show keys & notes' : 'Tunjuk kunci & nota'}</span>
+                <span>{en ? 'Keys & notes' : 'Kunci & nota'}</span>
               </label>
 
               {advanced && (
@@ -1054,57 +1214,88 @@ export default function AdminPage() {
         </div>
 
         {/* PRICE LIST TAB */}
-        <TabsContent value="prices" className="mt-0 space-y-5">
-          {/* 6 Horizontal Calculator Tiles (kept cleanly on top!) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+        <TabsContent value="prices" className="mt-0 space-y-4">
+          {/* Mobile Horizontal Category Strip */}
+          <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
             {TILES.map((meta) => {
-              const active = !query.trim() && category === meta.id
+              const active = !editedOnly && !query.trim() && category === meta.id
               const st = categoryProgress[meta.id]
-              const Icon = meta.Icon
               return (
                 <button
                   key={meta.id}
                   type="button"
-                  onClick={() => { setCategory(meta.id); setQuery('') }}
-                  style={active ? { borderColor: meta.color, backgroundColor: `${meta.color}1a`, boxShadow: `0 0 0 2px ${meta.color}33` } : undefined}
+                  onClick={() => { setCategory(meta.id); setQuery(''); setEditedOnly(false) }}
                   className={cn(
-                    'flex cursor-pointer flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all',
-                    !active && 'border-border/80 bg-card hover:border-border hover:bg-muted/30',
+                    'inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors',
+                    active
+                      ? 'border-brand bg-brand text-brand-foreground'
+                      : 'border-border/80 bg-card text-foreground hover:bg-muted/40',
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="grid size-8 place-items-center rounded-lg"
-                      style={active ? { backgroundColor: meta.color, color: '#fff' } : { backgroundColor: `${meta.color}26`, color: meta.color }}
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {st.edited > 0 && (
-                        <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-zinc-950">
-                          {st.edited}
-                        </span>
-                      )}
-                      <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
-                        {st.filled}/{st.total}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-extrabold text-foreground sm:text-sm">{meta.name[lang]}</div>
-                    <div className="truncate text-[10px] text-muted-foreground">{meta.tagline[lang]}</div>
-                  </div>
+                  <span>{meta.name[lang]}</span>
+                  {st.edited > 0 && (
+                    <span className="font-mono text-xs tabular-nums opacity-75">+{st.edited}</span>
+                  )}
                 </button>
               )
             })}
           </div>
 
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)]">
+            {/* Desktop Grouped Left Sidebar */}
+            <aside className="sticky top-20 hidden rounded-2xl border border-border/80 bg-card p-3 shadow-2xs lg:block">
+              {[
+                { label: en ? 'Inkjet & Sticker' : 'Inkjet & Sticker', items: TILES.filter((t) => INKJET_TILE_BY_ID.has(t.id)) },
+                { label: en ? 'Other calculators' : 'Kalkulator lain', items: TILES.filter((t) => !INKJET_TILE_BY_ID.has(t.id)) },
+              ].map((grp, gi) => (
+                <div key={grp.label} className={cn(gi > 0 && 'mt-5 border-t border-border/60 pt-4')}>
+                  <div className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">
+                    {grp.label}
+                  </div>
+                  <nav className="space-y-1">
+                    {grp.items.map((meta) => {
+                      const active = !editedOnly && !query.trim() && category === meta.id
+                      const st = categoryProgress[meta.id]
+                      const Icon = meta.Icon
+                      return (
+                        <button
+                          key={meta.id}
+                          type="button"
+                          onClick={() => { setCategory(meta.id); setQuery(''); setEditedOnly(false) }}
+                          className={cn(
+                            'relative flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm transition-colors',
+                            active
+                              ? 'bg-muted font-medium text-foreground'
+                              : 'font-normal text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                          )}
+                        >
+                          {active && <span className="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-brand" />}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Icon className={cn('size-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground')} strokeWidth={1.5} />
+                            <span className="truncate">{meta.name[lang]}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums">
+                            {st.edited > 0 && (
+                              <span className="font-medium text-amber-700 dark:text-amber-300">+{st.edited}</span>
+                            )}
+                            <span className="text-muted-foreground">{st.filled}/{st.total}</span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </nav>
+                </div>
+              ))}
+            </aside>
+
+            <div className="min-w-0 space-y-6">
+
           {/* Add Custom Key Form (Advanced Mode) */}
           {adding && advanced && (
-            <Card className="gap-0 border border-border/80 bg-card shadow-2xs ring-0">
+            <Card className="gap-0 rounded-2xl border border-border/80 bg-card shadow-2xs ring-0">
               <CardHeader className="border-b border-border/60 px-4 py-3">
-                <CardTitle className="text-xs font-extrabold uppercase">
-                  {en ? 'Add Custom Sheet Key' : 'Tambah Kunci Sheet Tersuai'}
+                <CardTitle className="text-sm font-semibold">
+                  {en ? 'Add custom Sheet key' : 'Tambah kunci Sheet tersuai'}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4">
@@ -1145,8 +1336,26 @@ export default function AdminPage() {
             </Card>
           )}
 
-          {/* SEARCH RESULTS MODE */}
-          {query.trim() ? (
+          {/* EDITED ONLY REVIEW MODE */}
+          {editedOnly ? (
+            <Panel
+              title={en ? `Unsaved Changes (${changedRows.length})` : `Perubahan Belum Disimpan (${changedRows.length})`}
+              subtitle={en ? 'Review or revert individual rates before saving' : 'Semak atau batal perubahan satu per satu sebelum simpan'}
+            >
+              {changedRows.length === 0 ? (
+                <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+                  {en ? 'No unsaved changes yet.' : 'Tiada perubahan belum disimpan.'}
+                </div>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {changedRows.map((r) => {
+                    const id = rowFullKey(r)
+                    return <RateRow key={id} id={id} ctx={rowCtx} />
+                  })}
+                </div>
+              )}
+            </Panel>
+          ) : query.trim() ? (
             <Panel
               title={en ? `Search Results (${searchMatches.length})` : `Keputusan Carian (${searchMatches.length})`}
               subtitle={en ? `Matching "${query.trim()}" across all calculators` : `Padanan "${query.trim()}"`}
@@ -1420,6 +1629,8 @@ export default function AdminPage() {
               )}
             </>
           )}
+            </div>
+          </div>
         </TabsContent>
 
         {/* STAFF & LOGINS TAB */}
@@ -1490,6 +1701,15 @@ export default function AdminPage() {
                   ? `unsaved change${changedRows.length === 1 ? '' : 's'}`
                   : 'perubahan belum disimpan'}
               </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="ml-1 bg-amber-500/10 text-amber-800 border-amber-500/30 hover:bg-amber-500/20 dark:text-amber-300"
+                onClick={() => setEditedOnly((v) => !v)}
+              >
+                {editedOnly ? (en ? 'Back to category' : 'Kembali') : (en ? 'Review edited' : 'Semak diubah')}
+              </Button>
             </div>
             <div className="flex items-center gap-2">
               <Button

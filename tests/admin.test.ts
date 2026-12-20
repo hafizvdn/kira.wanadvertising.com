@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { diffRows, normalizeRow, parseRateInput, rowFullKey, type AdminRow } from '@/lib/admin'
+import { priceFromMargin } from '@/lib/admin-costs'
 import {
   ADMIN_CATALOG_BY_ID, BOARD_MATRIX_MATERIALS, BOARD_MATRIX_THICKNESS, buildAdminDraft, diffAdminDraft,
   findInvalidDraftIds,
@@ -108,5 +109,12 @@ describe('admin price catalog & draft merging', () => {
     const draft = buildAdminDraft([])
     const bad = draft.map((r) => (rowFullKey(r) === 'banner.bunting' ? { ...r, rateText: '-5' } : r))
     expect([...findInvalidDraftIds(bad)]).toEqual(['banner.bunting'])
+  })
+
+  it('reverse-calculates price from cost and target margin %', () => {
+    expect(priceFromMargin(1.2, 50)).toBe(2.4)
+    expect(priceFromMargin(0.3, 40)).toBe(0.5)
+    expect(priceFromMargin(null, 40)).toBeNull()
+    expect(priceFromMargin(1.2, 100)).toBeNull()
   })
 })

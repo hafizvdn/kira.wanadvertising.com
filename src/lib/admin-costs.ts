@@ -26,6 +26,14 @@ export const marginOf = (price: number | null | undefined, cost: number | null) 
 /** Client colours: green 30% and above, orange 10 to 30%, red under 10%. */
 export const marginTone = (m: number) => (m >= 0.3 ? 'good' : m >= 0.1 ? 'warn' : 'bad')
 
+/** Reverse-calculate selling price from total cost and a target margin % (< 100%). */
+export function priceFromMargin(cost: number | null, marginPct: number): number | null {
+  if (cost === null || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(marginPct) || marginPct >= 100) return null
+  const raw = cost / (1 - marginPct / 100)
+  const k = raw < 1 ? 1000 : 100
+  return Math.round(raw * k) / k
+}
+
 /** Every cost key the Inkjet tiles show, with its prefilled value (undefined = empty until Along enters it). */
 export const INKJET_COST_KEYS: ReadonlyMap<string, number | undefined> = (() => {
   const out = new Map<string, number | undefined>()
