@@ -249,9 +249,14 @@ function Panel({
 }) {
   return (
     <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-brand px-4 py-3 text-brand-foreground dark:border-white/10">
-        <h2 className="text-xs font-extrabold tracking-wider uppercase">{title}</h2>
-        {subtitle && <span className="text-[11px] opacity-75">{subtitle}</span>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/30 bg-brand/10 px-4 py-3 text-foreground dark:bg-brand/10">
+        <h2 className="text-xs font-extrabold tracking-wider uppercase">
+          {/* Material spec (340gsm, 180micron, 0.8mm) in its own colour so similar panels are easy to tell apart */}
+          {title.split(/(\d+(?:\.\d+)?\s?(?:gsm|micron|mm)\b)/i).map((part, i) => (
+            i % 2 ? <span key={i} className="text-sky-700 dark:text-sky-300">{part}</span> : part
+          ))}
+        </h2>
+        {subtitle && <span className="text-[11px] text-muted-foreground">{subtitle}</span>}
       </div>
       {children}
       {footer && (
