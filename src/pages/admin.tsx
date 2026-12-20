@@ -3,7 +3,7 @@ import {
   Presentation, RectangleHorizontal, RefreshCw, RotateCcw, Save, Search, Settings2, Shirt, ShieldCheck, Signpost, Sticker,
   Trash2, TriangleAlert, UsersRound, Wallet, X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { LoginHistory } from '@/components/admin/login-history'
 import { Badge } from '@/components/ui/badge'
@@ -252,20 +252,17 @@ function Panel({
   title,
   subtitle,
   footer,
-  picker,
   children,
 }: {
   title: string
   subtitle?: string
   footer?: ReactNode
-  /** Replaces the title (client Admin: the material dropdown sits in the panel header). */
-  picker?: ReactNode
   children: ReactNode
 }) {
   return (
     <Card className="gap-0 overflow-hidden border border-border/80 bg-card py-0 shadow-2xs ring-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand/30 bg-brand/10 px-4 py-3 text-foreground dark:bg-brand/10">
-        {picker ?? <h2 className="text-xs font-extrabold tracking-wider uppercase">{specTitle(title)}</h2>}
+        <h2 className="text-xs font-extrabold tracking-wider uppercase">{specTitle(title)}</h2>
         {subtitle && <span className="text-[11px] text-muted-foreground">{subtitle}</span>}
       </div>
       {children}
@@ -317,7 +314,7 @@ const COST_HEAD = {
   material: [{ en: 'Material', ms: 'Bahan' }, { en: 'Transport', ms: 'Pengangkutan' }],
 } as const
 
-function TilePanelView({ panel, ctx, footer, picker }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode; picker?: ReactNode }) {
+function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
   const en = ctx.lang === 'en'
   const modes = panel.groups.flatMap((g) => g.rows.map((r) => r.costs))
   const mode = modes.includes('full') ? 'full' : modes.includes('material') ? 'material' : 'none'
@@ -335,7 +332,7 @@ function TilePanelView({ panel, ctx, footer, picker }: { panel: TilePanel; ctx: 
     )
   }
   return (
-    <Panel title={panel.title[ctx.lang]} subtitle={panel.note?.[ctx.lang]} footer={footer} picker={picker}>
+    <Panel title={panel.title[ctx.lang]} subtitle={panel.note?.[ctx.lang]} footer={footer}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
@@ -426,7 +423,7 @@ function TilePanelView({ panel, ctx, footer, picker }: { panel: TilePanel; ctx: 
   )
 }
 
-function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: string }[]; active: string; onPick: (id: string) => void }) {
+function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: ReactNode }[]; active: string; onPick: (id: string) => void }) {
   return (
     <div className="inline-flex flex-wrap gap-1 rounded-xl border border-border/80 bg-card p-1">
       {tabs.map((st) => (
@@ -446,16 +443,10 @@ function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: string }
   )
 }
 
-/** One client-style Inkjet tile: numbered tabs, a panel picker, then one table per panel. */
+/** One client-style Inkjet tile: numbered tabs, material buttons, then one table per panel. */
 function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; footers: Record<string, ReactNode> }) {
   const [tabId, setTabId] = useState(def.tabs[0]?.id ?? '')
   const [panelId, setPanelId] = useState('all')
-  const panelsRef = useRef<HTMLDivElement>(null)
-  // After a pick the list changes height: bring the panels back to the top of the screen, not where the old list was.
-  const pick = (id: string) => {
-    setPanelId(id)
-    requestAnimationFrame(() => panelsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-  }
   const tab = def.tabs.find((x) => x.id === tabId) ?? def.tabs[0]
   if (!tab) return null
   const shown = panelId === 'all' ? tab.panels : tab.panels.filter((p) => p.id === panelId)
@@ -472,31 +463,19 @@ function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; f
           />
         )}
       </div>
-      <div ref={panelsRef} className="grid scroll-mt-28 items-start gap-4">
-        {shown.map((p) => (
-          <TilePanelView
-            key={p.id}
-            panel={p}
-            ctx={ctx}
-            footer={footers[p.id]}
-            picker={tab.panels.length < 2 ? undefined : (
-              // Client Admin: the panel title is the material picker. In "All" mode it still shows its own name, but its value is
-              // "all", so picking any material (this one too) filters.
-              <Select value={panelId} onValueChange={pick}>
-                <SelectTrigger
-                  className="h-9 w-auto max-w-full min-w-56 border-transparent bg-card text-xs font-extrabold tracking-wider uppercase shadow-none hover:border-border"
-                  aria-label={en ? 'Choose material' : 'Pilih bahan'}
-                >
-                  <SelectValue>{specTitle(p.title[ctx.lang])}</SelectValue>
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value="all" className="text-xs font-bold uppercase">{allLabel[ctx.lang]}</SelectItem>
-                  {tab.panels.map((x) => <SelectItem key={x.id} value={x.id} className="text-xs font-bold uppercase">{specTitle(x.title[ctx.lang])}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            )}
+      {tab.panels.length > 1 && (
+        // All materials at a glance, one tap to filter (replaces the client's header dropdown)
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">{en ? 'Show' : 'Papar'}</span>
+          <SubTabs
+            tabs={[{ id: 'all', label: allLabel[ctx.lang] }, ...tab.panels.map((p) => ({ id: p.id, label: specTitle(p.title[ctx.lang]) }))]}
+            active={panelId}
+            onPick={setPanelId}
           />
-        ))}
+        </div>
+      )}
+      <div className="grid items-start gap-4">
+        {shown.map((p) => <TilePanelView key={p.id} panel={p} ctx={ctx} footer={footers[p.id]} />)}
       </div>
     </div>
   )
