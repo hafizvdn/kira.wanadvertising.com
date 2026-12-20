@@ -13,10 +13,11 @@ staff logins and lets the owner log out staff devices.
    "Price Sheet & Admin", buttons **Save** (shows "All Saved" when nothing changed), **Reload**, **Sync Sheet** / **Lock**.
 2. Top tabs: **Price List** | **Staff & Logins**. Right side: search box ("Search any rate") and
    the **Show keys & notes** switch (`advanced`: shows Sheet keys, notes, delete buttons, "Add custom key" form).
-3. Price List: tiles in the client's order: Bunting, Banner, Backdrop, Billboard, Zigzag Banner, Poster,
-   Sticker, Fabric, Magnetic Sheet, General (layout in `src/lib/admin-inkjet-tiles.ts`, `INKJET_TILES`), then
-   Board, Signboard, Business Essentials, Quotation. Every Inkjet price row (keys, labels, fallback, cost mode, prefilled
-   costs) is declared once in `src/lib/pricing/inkjet-price-list.ts`; the tiles pick rows by id. Each tile has a filled/total badge (`categoryProgress`).
+3. Price List: a sidebar (`SectionNav`; a grouped dropdown on phones) lists the sections grouped by calculator:
+   **Inkjet Printing** (client's tiles: Bunting, Banner, Backdrop, Billboard, Zigzag Banner, Poster, Fabric, Magnetic Sheet,
+   General; layout in `src/lib/admin-inkjet-tiles.ts`, `INKJET_TILES`), then Sticker, Mounting Board, Signboard,
+   Business Essentials, Quotation (`TILES`, each with a `group`). Every Inkjet price row (keys, labels, fallback, cost mode, prefilled
+   costs) is declared once in `src/lib/pricing/inkjet-price-list.ts`; the tiles pick rows by id. Each section shows filled/total (`categoryProgress`).
 4. Panels for the chosen tile:
    - **Inkjet tiles** (`InkjetTileView`): numbered tabs, one table
      per panel with yellow unit header rows and Retail + Agent inputs. A "Show" button row above the tables (All materials / All finishing, then one button per panel) filters to one panel. A row in two tiles is the same Sheet key.

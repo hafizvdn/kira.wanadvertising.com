@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { Lang } from '@/lib/i18n'
 import {
   ADMIN_CATEGORIES, adminDeleteRow, adminList, adminLogin, adminSaveRows, loadAdminSession, parseRateInput,
   rowFullKey, saveAdminSession, type AdminAuth, type AdminResponse, type AdminRow,
@@ -39,6 +40,8 @@ const REQUIRE_ADMIN_AUTH = false
 
 interface TileMeta {
   id: string
+  /** Sidebar group: the calculator this section prices */
+  group: { en: string; ms: string }
   /** Sheet calculator column the tile belongs to */
   calc: AdminCategoryId
   name: { en: string; ms: string }
@@ -52,18 +55,23 @@ const INKJET_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   poster: FileImage, sticker: Sticker, fabric: Shirt, magnetic: Magnet, general: Settings2,
 }
 
-// Client's Inkjet tiles first (Sticker among them), then our other calculators.
+const g = (en: string, ms = en) => ({ en, ms })
+const toMeta = (t: (typeof INKJET_TILES)[number], group: TileMeta['group']): TileMeta => ({
+  id: t.id, group, calc: (t.id === 'sticker' ? 'sticker' : 'inkjet') as AdminCategoryId,
+  name: t.name, tagline: t.sub, Icon: INKJET_ICONS[t.id] ?? Flag, color: t.color,
+})
+// Sidebar order = the site's calculators: Inkjet (client's tiles), Sticker, Mounting Board, Signboard, Business Essentials, then Quotation.
 const TILES: readonly TileMeta[] = [
-  ...INKJET_TILES.map((t) => ({
-    id: t.id, calc: (t.id === 'sticker' ? 'sticker' : 'inkjet') as AdminCategoryId,
-    name: t.name, tagline: t.sub, Icon: INKJET_ICONS[t.id] ?? Flag, color: t.color,
-  })),
-  { id: 'board', calc: 'board', name: { en: 'Board', ms: 'Board' }, tagline: { en: 'Material × 2–10mm + UV', ms: 'Bahan × 2–10mm + UV' }, Icon: Layers, color: '#2563eb' },
-  { id: 'signboard', calc: 'signboard', name: { en: 'Signboard', ms: 'Signboard' }, tagline: { en: 'Bases & Lightboard', ms: 'Asas & Lightboard' }, Icon: Signpost, color: '#ea580c' },
-  { id: 'essentials', calc: 'essentials', name: { en: 'Business Essentials', ms: 'Business Essentials' }, tagline: { en: 'Business Card & 5 Items', ms: 'Kad & 5 Produk Lain' }, Icon: Briefcase, color: '#7c3aed' },
-  { id: 'quote', calc: 'quote', name: { en: 'Quotation', ms: 'Sebut Harga' }, tagline: { en: 'Validity (Days)', ms: 'Tempoh Sah (Hari)' }, Icon: Clock, color: '#334155' },
+  ...INKJET_TILES.filter((t) => t.id !== 'sticker').map((t) => toMeta(t, g('Inkjet Printing', 'Cetakan Inkjet'))),
+  ...INKJET_TILES.filter((t) => t.id === 'sticker').map((t) => toMeta(t, g('Sticker'))),
+  { id: 'board', group: g('Mounting Board'), calc: 'board', name: { en: 'Mounting Board', ms: 'Mounting Board' }, tagline: { en: 'Material × 2–10mm + UV', ms: 'Bahan × 2–10mm + UV' }, Icon: Layers, color: '#2563eb' },
+  { id: 'signboard', group: g('Signboard'), calc: 'signboard', name: { en: 'Signboard', ms: 'Signboard' }, tagline: { en: 'Bases & Lightboard', ms: 'Asas & Lightboard' }, Icon: Signpost, color: '#ea580c' },
+  { id: 'essentials', group: g('Business Essentials'), calc: 'essentials', name: { en: 'Business Essentials', ms: 'Business Essentials' }, tagline: { en: 'Business Card & 5 Items', ms: 'Kad & 5 Produk Lain' }, Icon: Briefcase, color: '#7c3aed' },
+  { id: 'quote', group: g('Quotation', 'Sebut Harga'), calc: 'quote', name: { en: 'Quotation', ms: 'Sebut Harga' }, tagline: { en: 'Validity (Days)', ms: 'Tempoh Sah (Hari)' }, Icon: Clock, color: '#334155' },
 ]
 const TILE_BY_ID = new Map(TILES.map((t) => [t.id, t]))
+/** Sections grouped by calculator, in sidebar order. */
+const TILE_GROUPS = [...new Set(TILES.map((t) => t.group.en))].map((en) => TILES.filter((t) => t.group.en === en))
 /** Tile that shows a Sheet row of this calculator (custom rows; Inkjet ones go to General). */
 function tileOfCalc(calc: string): string {
   if (calc === 'inkjet' || calc === 'banner') return 'general'
@@ -440,6 +448,74 @@ function SubTabs({ tabs, active, onPick }: { tabs: { id: string; label: ReactNod
         </button>
       ))}
     </div>
+  )
+}
+
+type Progress = Record<string, { filled: number; total: number; edited: number }>
+
+function NavCount({ st }: { st: Progress[string] }) {
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-1">
+      {st.edited > 0 && <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-zinc-950">{st.edited}</span>}
+      <span className="text-[10px] font-semibold text-muted-foreground tabular-nums">{st.filled}/{st.total}</span>
+    </span>
+  )
+}
+
+/** Price sections grouped by calculator: a sticky sidebar on wide screens, a grouped dropdown on phones. */
+function SectionNav({ lang, active, progress, onPick }: { lang: Lang; active: string; progress: Progress; onPick: (id: string) => void }) {
+  const item = (m: TileMeta, top: boolean) => {
+    const on = active === m.id
+    const Icon = m.Icon
+    return (
+      <button
+        key={m.id}
+        type="button"
+        onClick={() => onPick(m.id)}
+        aria-current={on ? 'page' : undefined}
+        style={on ? { backgroundColor: `${m.color}1f`, boxShadow: `inset 3px 0 0 ${m.color}` } : undefined}
+        className={cn(
+          'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors',
+          top ? 'text-[13px] font-extrabold' : 'text-xs font-semibold',
+          on ? 'text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+        )}
+      >
+        <span style={{ color: m.color }} className="shrink-0"><Icon className="size-3.5" /></span>
+        <span className="truncate">{top ? m.group[lang] : m.name[lang]}</span>
+        <NavCount st={progress[m.id]} />
+      </button>
+    )
+  }
+  return (
+    <>
+      <nav aria-label={lang === 'en' ? 'Price sections' : 'Bahagian harga'} className="sticky top-20 hidden max-h-[calc(100vh-6rem)] space-y-1 overflow-y-auto rounded-2xl border border-border/80 bg-card p-2 lg:block">
+        {TILE_GROUPS.map((grp) => grp.length === 1 ? item(grp[0], true) : (
+          <div key={grp[0].group.en} className="space-y-0.5 pb-2">
+            <div className="px-2.5 pt-1 pb-0.5 text-[13px] font-extrabold text-foreground">{grp[0].group[lang]}</div>
+            <div className="ml-2 border-l border-border/70 pl-1">{grp.map((m) => item(m, false))}</div>
+          </div>
+        ))}
+      </nav>
+      <div className="mb-4 lg:hidden">
+        <Select value={active || undefined} onValueChange={onPick}>
+          <SelectTrigger className="h-11 w-full bg-card text-sm font-bold" aria-label={lang === 'en' ? 'Price section' : 'Bahagian harga'}>
+            <SelectValue placeholder={lang === 'en' ? 'Search results' : 'Hasil carian'} />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {TILE_GROUPS.map((grp) => (
+              <SelectGroup key={grp[0].group.en}>
+                {grp.length > 1 && <SelectLabel>{grp[0].group[lang]}</SelectLabel>}
+                {grp.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {grp.length > 1 ? m.name[lang] : m.group[lang]} · {progress[m.id].filled}/{progress[m.id].total}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </>
   )
 }
 
@@ -1060,50 +1136,14 @@ export default function AdminPage() {
 
         {/* PRICE LIST TAB */}
         <TabsContent value="prices" className="mt-0 space-y-5">
-          {/* 6 Horizontal Calculator Tiles (kept cleanly on top!) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-            {TILES.map((meta) => {
-              const active = !query.trim() && category === meta.id
-              const st = categoryProgress[meta.id]
-              const Icon = meta.Icon
-              return (
-                <button
-                  key={meta.id}
-                  type="button"
-                  onClick={() => { setCategory(meta.id); setQuery('') }}
-                  style={active ? { borderColor: meta.color, backgroundColor: `${meta.color}1a`, boxShadow: `0 0 0 2px ${meta.color}33` } : undefined}
-                  className={cn(
-                    'flex cursor-pointer flex-col gap-1.5 rounded-2xl border p-3 text-left transition-all',
-                    !active && 'border-border/80 bg-card hover:border-border hover:bg-muted/30',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="grid size-8 place-items-center rounded-lg"
-                      style={active ? { backgroundColor: meta.color, color: '#fff' } : { backgroundColor: `${meta.color}26`, color: meta.color }}
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {st.edited > 0 && (
-                        <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-zinc-950">
-                          {st.edited}
-                        </span>
-                      )}
-                      <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
-                        {st.filled}/{st.total}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-extrabold text-foreground sm:text-sm">{meta.name[lang]}</div>
-                    <div className="truncate text-[10px] text-muted-foreground">{meta.tagline[lang]}</div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
+          <div className="lg:grid lg:grid-cols-[244px_minmax(0,1fr)] lg:items-start lg:gap-5">
+          <SectionNav
+            lang={lang}
+            active={query.trim() ? '' : category}
+            progress={categoryProgress}
+            onPick={(id) => { setCategory(id); setQuery('') }}
+          />
+          <div className="min-w-0 space-y-5">
           {/* Add Custom Key Form (Advanced Mode) */}
           {adding && advanced && (
             <Card className="gap-0 border border-border/80 bg-card shadow-2xs ring-0">
@@ -1425,6 +1465,8 @@ export default function AdminPage() {
               )}
             </>
           )}
+          </div>
+          </div>
         </TabsContent>
 
         {/* STAFF & LOGINS TAB */}
