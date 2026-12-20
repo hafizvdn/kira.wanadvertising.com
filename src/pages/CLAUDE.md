@@ -29,6 +29,7 @@ staff logins and lets the owner log out staff devices.
      Staff-only cost columns (client Admin): Supplier / Material / Ink / Transport (Finishing + Fabric: Material + Transport),
      read-only Total cost, Margin % under each price (green ≥30%, orange 10–30%, red <10%) and Profit / unit.
      A print row with no supplier and no ink cost yet shows the margin grey as "≥96.0% · no ink cost" (the real margin is lower).
+     Once the cost is complete the margin % under a price is an input (`MarginInput`): type a % and the price becomes cost ÷ (1 − %) (`priceForMargin`, `admin-costs.ts`); you still press Save.
      Keys `<row id>.cost.<supplier|material|ink|transport>` (`src/lib/admin-costs.ts`); each row's cost mode and prefilled costs
      (client README §33–35) live on its price list row.
      No calculator reads them.

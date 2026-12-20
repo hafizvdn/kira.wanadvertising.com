@@ -55,3 +55,20 @@ describe('Admin cost columns (staff only)', () => {
     expect([0.3, 0.29, 0.09].map(marginTone)).toEqual(['good', 'warn', 'bad'])
   })
 })
+
+import { priceForMargin } from '../src/lib/admin-costs'
+
+describe('Typing a margin % sets the price (client Admin)', () => {
+  it('price = cost / (1 - margin), under RM 1 to 3 decimals else 2', () => {
+    expect(priceForMargin(0.16, 40)).toBe(0.267)
+    expect(priceForMargin(1.2, 40)).toBe(2)
+    expect(priceForMargin(0.82, 70)).toBe(2.73)
+    expect(marginOf(priceForMargin(2.35, 30)!, 2.35)).toBeCloseTo(0.3, 2)
+  })
+  it('refuses no cost, 100% or more, and negatives', () => {
+    expect(priceForMargin(0, 40)).toBeNull()
+    expect(priceForMargin(1, 100)).toBeNull()
+    expect(priceForMargin(1, -5)).toBeNull()
+    expect(priceForMargin(1, NaN)).toBeNull()
+  })
+})

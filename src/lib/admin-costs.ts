@@ -23,6 +23,14 @@ export function totalCost(values: (number | null | undefined)[]): number | null 
 export const marginOf = (price: number | null | undefined, cost: number | null) =>
   cost === null || !price ? null : (price - cost) / price
 
+/** Price that gives margin `pct` on `cost` (client Admin: cost / (1 - m); under RM 1 rounds to 3 decimals, else 2). */
+export function priceForMargin(cost: number, pct: number): number | null {
+  if (!(cost > 0) || !Number.isFinite(pct) || pct < 0 || pct >= 100) return null
+  const v = cost / (1 - pct / 100)
+  const k = v < 1 ? 1000 : 100
+  return Math.round(v * k) / k
+}
+
 /** Client colours: green 30% and above, orange 10 to 30%, red under 10%. */
 export const marginTone = (m: number) => (m >= 0.3 ? 'good' : m >= 0.1 ? 'warn' : 'bad')
 

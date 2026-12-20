@@ -27,7 +27,7 @@ import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL, type Prices } from '@/lib/prices'
 import { findBcPrice, resolveBcConfig } from '@/lib/pricing/business-card'
-import { COST_FIELDS, costKey, marginOf, marginTone, tileCostKeys, totalCost } from '@/lib/admin-costs'
+import { COST_FIELDS, costKey, marginOf, marginTone, priceForMargin, tileCostKeys, totalCost } from '@/lib/admin-costs'
 import { INKJET_TILES, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel, type TileRow } from '@/lib/admin-inkjet-tiles'
 import { resolveInkjetConfig } from '@/lib/pricing/inkjet'
 import { inkjetRowDefaults } from '@/lib/pricing/inkjet-price-list'
@@ -319,6 +319,40 @@ function MarginNote({ price, cost, incomplete }: { price: number | null; cost: n
   return <div className={cn('mt-0.5 text-[10px] font-bold tabular-nums', TONE_CLS[marginTone(m)])}>{label}</div>
 }
 
+/** Margin % under a price that can be typed in: sets the price from the cost (client Admin). Locked read-only while the cost is incomplete. */
+function MarginInput({ priceId, price, cost, incomplete, ctx }: { priceId: string; price: number | null; cost: number | null; incomplete: boolean; ctx: RowCtx }) {
+  const [text, setText] = useState<string | null>(null)
+  if (incomplete || cost === null || !(cost > 0)) return <MarginNote price={price} cost={cost} incomplete={incomplete} />
+  const m = marginOf(price, cost)
+  const shown = text ?? (m === null ? '' : (m * 100).toFixed(1))
+  return (
+    <div className="mt-0.5 flex items-center justify-end gap-0.5">
+      <input
+        type="number"
+        inputMode="decimal"
+        step="0.1"
+        min={0}
+        max={99.9}
+        value={shown}
+        placeholder="%"
+        aria-label={ctx.lang === 'en' ? 'Margin % (type to set the price)' : 'Margin % (taip untuk tetapkan harga)'}
+        title={ctx.lang === 'en' ? 'Type a margin % to set the price from the cost' : 'Taip margin % untuk tetapkan harga daripada kos'}
+        onChange={(e) => {
+          setText(e.target.value)
+          const next = priceForMargin(cost, parseFloat(e.target.value))
+          if (next !== null) ctx.onRateChange(priceId, String(next))
+        }}
+        onBlur={() => setText(null)}
+        className={cn(
+          'h-5 w-14 [appearance:textfield] rounded border border-transparent bg-transparent px-1 text-right text-[10px] font-bold tabular-nums hover:border-border focus:border-ring focus:bg-background focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+          m !== null && TONE_CLS[marginTone(m)],
+        )}
+      />
+      <span className="text-[10px] font-bold text-muted-foreground">%</span>
+    </div>
+  )
+}
+
 const COST_TAG = {
   supplier: { en: 'supp.', ms: 'pemb.' },
   material: { en: 'mat.', ms: 'bahan' },
@@ -410,7 +444,7 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                           <span className="text-[10px] text-muted-foreground">{en ? 'Retail & Agent' : 'Retail & Ejen'}</span>
                           <div>
                             <InlineRateInput id={r.single} ctx={ctx} unitOverride={r.unit} />
-                            <MarginNote price={retail} cost={cost} incomplete={incomplete} />
+                            <MarginInput priceId={r.single} price={retail} cost={cost} incomplete={incomplete} ctx={ctx} />
                           </div>
                         </div>
                       </td>
@@ -418,11 +452,11 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                       <>
                         <td className="px-3.5 py-2 text-right">
                           {r.retail && <InlineRateInput id={r.retail} ctx={ctx} unitOverride={r.unit} />}
-                          <MarginNote price={retail} cost={cost} incomplete={incomplete} />
+                          {r.retail && <MarginInput priceId={r.retail} price={retail} cost={cost} incomplete={incomplete} ctx={ctx} />}
                         </td>
                         <td className="px-3.5 py-2 text-right">
                           {r.agent && <InlineRateInput id={r.agent} ctx={ctx} unitOverride={r.unit} />}
-                          <MarginNote price={agent} cost={cost} incomplete={incomplete} />
+                          {r.agent && <MarginInput priceId={r.agent} price={agent} cost={cost} incomplete={incomplete} ctx={ctx} />}
                         </td>
                       </>
                     )}
