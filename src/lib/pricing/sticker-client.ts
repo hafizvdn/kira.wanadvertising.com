@@ -8,6 +8,7 @@ export const CATS = {
 } as const
 export type Cat = keyof typeof CATS
 
+import { DEFAULT_LOPO_PCT, orderTotal } from './order-total'
 import {
   ECO, EPS, FINS, LAMS, ORULES, RULES, UV, plainRate, plotCutRate, printedRate, roundUp, uvMinimum,
   DEFAULT_MARKUP, type PlotType,
@@ -73,6 +74,8 @@ export interface StickerInput {
   custom: number
   /** Retail markup on supplier cost (Admin: inkjet.sticker.sheet_retail_mult). Default 2.30. */
   markup?: number
+  /** LO/PO surcharge % (Admin: inkjet.lopo_pct, shared with Inkjet). Default 15. */
+  lopoPct?: number
 }
 
 const fmt = (n: number) => String(+n.toFixed(2))
@@ -144,13 +147,12 @@ export function deriveSticker(s: StickerInput) {
 
   const sub0 = (pkOk ? pk : 0) + df + ip
   const lo = s.ctype === 'Retail' && s.pay === 'lo'
-  const sur = lo ? Math.round(sub0 * 15) / 100 : 0
-  const gross = sub0 + sur, gc = Math.round(gross * 100), cents = gc % 100
-  const d0 = s.ctype === 'Retail' && !lo && cents < 50 ? cents : 0
-  const d5 = (gc - d0) % 10
-  const disc = (d0 + d5) / 100, tot = (gc - d0 - d5) / 100
+  const lopoPct = s.lopoPct ?? DEFAULT_LOPO_PCT
+  const { surcharge: sur, roundingDiscount: disc, total: tot, payNote } = orderTotal({
+    subtotal: sub0, customer: s.ctype, payment: s.pay, lopoPct, ringgitRounding: true,
+  })
+  const gross = sub0 + sur
   const each = q >= 1 && pkOk ? pk / q : 0
-  const payNote = tot < 30 ? 'Orders below RM30 require full payment.' : `50% deposit required: ${rm(tot / 2)}, balance ${rm(tot - tot / 2)}.`
 
   const matTxt = s.mat + (isGS && (gcol || gfin) ? ` (${[gcol, gfin].filter(Boolean).join(', ')})` : '')
   const fwFt = (R?.fw || 48) / 12
@@ -190,7 +192,7 @@ export function deriveSticker(s: StickerInput) {
     ['Package price', pkOk ? rm(pk) : ''],
     ['Design fee', dCu ? rm(df) : design === 'No' ? 'RM 0.00' : ''],
     ...(s.inst === 'Yes' ? [['Installation', rm(ip)] as [string, string]] : []),
-    ...(ready && lo ? [['Credit surcharge (15%)', rm(sur)] as [string, string]] : []),
+    ...(ready && lo ? [[`Credit surcharge (${lopoPct}%)`, rm(sur)] as [string, string]] : []),
     ...(ready ? [['Subtotal', rm(gross)], ...(lo && !disc ? [] : [['Rounding discount', disc ? '− ' + rm(disc) : 'RM 0.00']])] as [string, string][] : []),
   ]
   // Lines for the quote (same order as the client's quote text)
@@ -201,7 +203,7 @@ export function deriveSticker(s: StickerInput) {
     `Printing: ${rm(pk)}`,
     `Design: ${dCu ? `Yes ${rm(df)}${s.dbrief.trim() ? ` (${s.dbrief.trim()})` : ''}` : 'Not required'}`,
     ...(s.inst === 'Yes' && ip ? [`Installation: ${rm(ip)}${s.instn.trim() ? ` (${s.instn.trim()})` : ''}`] : []),
-    ...(lo ? [`Credit surcharge (LO/PO 15%): ${rm(sur)}`] : []),
+    ...(lo ? [`Credit surcharge (LO/PO ${lopoPct}%): ${rm(sur)}`] : []),
     `Subtotal: ${rm(gross)}`, ...(disc ? [`Rounding discount: -${rm(disc)}`] : []),
   ] : []
   const storageKey = ['wanstk', s.ctype, s.cat, s.mat, gcol, gfin, ptype, s.lam, opt, app, fin, s.unit, w, h, q, '', '', pct].join('|')
@@ -209,7 +211,7 @@ export function deriveSticker(s: StickerInput) {
   return {
     printed, plot, so, isGS, gcol, gfin, pct, ptypes, ptype, opts, opt, isClr, needLam, fins, fin, apps, app, appNote, design,
     w, valid, unitAb: UNIT_AB[s.unit] ?? '', wi, hi, area, cw, ch, ca, minA: pcx ? 1 : minA, minApplied: ca > 0 && curTA < (pcx ? 1 : minA) - E,
-    rate, rateTxt, rl, rlTxt, error, specDone, auto, manual, pk, pkOk, df, ip, lo, sur, gross, disc, tot, each, ready, payNote, note,
+    rate, rateTxt, rl, rlTxt, error, specDone, auto, manual, pk, pkOk, df, ip, lo, lopoPct, sur, gross, disc, tot, each, ready, payNote, note,
     spec, prices, quoteSpec, matTxt, sizeTxt, storageKey,
   }
 }

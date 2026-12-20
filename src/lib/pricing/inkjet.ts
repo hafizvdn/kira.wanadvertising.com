@@ -9,6 +9,7 @@
 
 import { asObject, localEntry } from '../local-store'
 import type { Prices } from '../prices'
+import { DEFAULT_LOPO_PCT, orderTotal } from './order-total'
 import {
   billedRollWidthIn, calcSheetCapacity, calcStickerRatePerSqft, classifyStickerMode, computePanelSplit,
   DEFAULT_STICKER_MARKUPS, formatStdSheet, getAvailableStdSheets, getStickerFinishings, getStickerMaterialNote,
@@ -346,7 +347,7 @@ export const INKJET_DEFAULT_RATES = {
   'inkjet.mat.syn210': 1.6,
   'inkjet.agent_disc.lo': 0.8,
   'inkjet.agent_disc.hi': 0.5,
-  'inkjet.lopo_pct': 15,
+  'inkjet.lopo_pct': DEFAULT_LOPO_PCT,
   'inkjet.finish.eyelet': 0.4,
   'inkjet.finish.string_ft': 0.105,
   'inkjet.finish.nail_wire': 0.1,
@@ -1671,22 +1672,16 @@ export function deriveInkjet(
   const pkgNum = packagePrice ?? 0
   const sub0 = pkgNum + finishingTotal + designFee + tripodCost + installationCost
   const isLoPo = ctype === 'Retail' && state.paymentTerm === 'lo'
-  const creditSurcharge = isLoPo ? Math.round(sub0 * cfg.lopoPct) / 100 : 0
-  const subtotalGross = sub0 + creditSurcharge
-  const grossCents = Math.round(subtotalGross * 100)
-  const cents = grossCents % 100
   const hasRoundingRule = !isBannerFamily(cat) && !isLoPo
-  const d0 = ctype === 'Retail' && hasRoundingRule && cents < 50 ? cents : 0
-  const d5 = (grossCents - d0) % 10
-  const roundingDiscount = (d0 + d5) / 100
-  const total = +((grossCents - d0 - d5) / 100).toFixed(2)
+  const order = orderTotal({
+    subtotal: sub0, customer: ctype, payment: state.paymentTerm === 'lo' ? 'lo' : 'cash',
+    lopoPct: cfg.lopoPct, ringgitRounding: !isBannerFamily(cat),
+  })
+  const { surcharge: creditSurcharge, roundingDiscount, total } = order
+  const subtotalGross = sub0 + creditSurcharge
   const pricePerPc = qtyValid ? (pkgNum + finishingTotal) / qtyNum : 0
 
-  const paymentNote = ready
-    ? (total < 30
-      ? 'Orders below RM30 require full payment.'
-      : `50% deposit required: ${fmtRM(total / 2)}, balance ${fmtRM(total - total / 2)}.`)
-    : ''
+  const paymentNote = ready ? order.payNote : ''
 
   const leadMatch = `${materialNote} ${stickerSubDesc}`.match(/(\d+-\d+)(?: working)? days/)
   const leadTimeText = ready && leadMatch && effectiveDesign === 'No'

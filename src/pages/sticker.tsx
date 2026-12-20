@@ -8,7 +8,8 @@ import { Stats, TotalCard } from '@/components/calc/total-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n-context'
-import { usePrice } from '@/lib/price-context'
+import { usePrice, usePrices } from '@/lib/price-context'
+import { DEFAULT_LOPO_PCT } from '@/lib/pricing/order-total'
 import {
   CATS, GFIN, LAMS, MATERIALS, PCN, PTNOTE, UNITS, deriveSticker, materialNote, rm,
   type Cat, type PlotType, type StickerInput, type StickerResult,
@@ -67,8 +68,10 @@ export default function StickerPage() {
   const [custom, setCustom] = useState<{ key: string; v: string; msg: string }>({ key: '', v: '', msg: '' })
 
   const markup = usePrice('inkjet.sticker.sheet_retail_mult', DEFAULT_MARKUP)
+  const lp = usePrices().prices['inkjet.lopo_pct'] // 0 is a valid LO/PO %, so not usePrice
+  const lopoPct = typeof lp === 'number' && lp >= 0 ? lp : DEFAULT_LOPO_PCT
   const input = (pkg: number): StickerInput => ({
-    ...f, markup, w: num(f.w), h: num(f.h), q: num(f.q), addf: num(f.addf) || 0, instp: num(f.instp) || 0, custom: pkg,
+    ...f, markup, lopoPct, w: num(f.w), h: num(f.h), q: num(f.q), addf: num(f.addf) || 0, instp: num(f.instp) || 0, custom: pkg,
   })
   // Package key first, so a saved custom price for that exact package can be loaded
   const key = deriveSticker(input(NaN)).storageKey
@@ -149,7 +152,7 @@ export default function StickerPage() {
           {f.ctype === 'Retail' && (
             <Field label="Payment terms" className="col-span-2">
               <div className="grid gap-1.5">
-                {([['cash', 'Cash / Bank Transfer', 'Standard price', '0%'], ['lo', 'LO / PO (Credit Terms)', 'Credit surcharge', '+15%']] as const).map(([k, a, b, pc]) => (
+                {([['cash', 'Cash / Bank Transfer', 'Standard price', '0%'], ['lo', 'LO / PO (Credit Terms)', 'Credit surcharge', `+${lopoPct}%`]] as const).map(([k, a, b, pc]) => (
                   <button key={k} type="button" aria-pressed={f.pay === k} onClick={() => set('pay')(k)}
                     className={cn('flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
                       f.pay === k ? 'border-brand bg-cream text-cream-foreground' : 'border-border/80 bg-card hover:border-brand/50')}>
@@ -192,7 +195,7 @@ export default function StickerPage() {
             ['Price / pc', r.specDone && r.pkOk ? rm(r.each) : '—'],
             ['Design fee', r.design === 'CU' ? rm(r.df) : r.design === 'No' ? 'RM 0.00' : '—'],
             ...(f.inst === 'Yes' ? [['Installation', rm(r.ip)] as [string, string]] : []),
-            ...(r.lo ? [['Credit surcharge (15%)', r.ready ? rm(r.sur) : '—'] as [string, string]] : []),
+            ...(r.lo ? [[`Credit surcharge (${r.lopoPct}%)`, r.ready ? rm(r.sur) : '—'] as [string, string]] : []),
             ...(r.lo && !r.disc ? [] : [['Rounding discount', r.ready ? (r.disc ? '− ' + rm(r.disc) : 'RM 0.00') : '—'] as [string, string]]),
           ]} />
           <p className="col-span-2 text-xs text-muted-foreground">

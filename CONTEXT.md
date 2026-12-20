@@ -19,6 +19,8 @@ Don't copy its tables into another file; when the client sends a new price list,
 
 **Charged area**: sqft we bill after rounding each side up to the size steps and applying the minimum sqft per size.
 
+**Order total**: `src/lib/pricing/order-total.ts`. Turns a subtotal into the total: LO/PO surcharge (Retail only, Admin rate `inkjet.lopo_pct`, shared by Inkjet and the Sticker page), Rounding discount and the deposit note (full payment below RM30, else 50%). Calculators add up their own parts and call it; don't copy these rules into a calculator.
+
 **Rounding discount**: all customers round down to the nearest 10 sen; Retail paying cash also drops totals ending under RM0.50 to the ringgit.
 
 **Package price**: price of the sticker job before design fee, installation and LO/PO surcharge.
