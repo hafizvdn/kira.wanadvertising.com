@@ -48,8 +48,8 @@ staff logins and lets the owner log out staff devices.
 - **Open mode** (no auth): Save only changes prices on this device (`applyPrices` locally). Nothing reaches the Sheet.
 
 ## ⚠️ Temporary switch
-`REQUIRE_ADMIN_AUTH = false` (top of `admin.tsx`) turns the Admin login gate off; set it back to `true` to re-lock.
-Staff login (`REQUIRE_STAFF_AUTH` in `src/App.tsx`) is on: without it devices get no token and never load the Sheet prices. The Sheet itself stays protected by the Apps Script.
+`REQUIRE_ADMIN_AUTH = false` (top of `admin.tsx`) and `REQUIRE_STAFF_AUTH = false` (`src/App.tsx`)
+turn the login gates off. Set both back to `true` to re-lock. While staff login is off, devices get no token and use built-in prices, not the Sheet's. The Sheet itself stays protected by the Apps Script.
 
 ## How to add a new rate
 1. Add an item to `STATIC_CATALOG` in `src/lib/admin-catalog.ts` (id `calculator.key`, EN+MS text, unit, `defaultRate`).
