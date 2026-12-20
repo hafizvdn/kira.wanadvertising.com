@@ -106,10 +106,10 @@ describe('Inkjet Printing Calculator v2 (wan-inkjet-calculator (1).html parity)'
       finishing: 'All Round 6in White Space + 3in Pocket',
       design: 'No',
     })
-    // Gross 410.85 -> 10-sen floor drops 0.05 -> 410.80
-    expect(bb.finishingTotal).toBe(10.85)
-    expect(bb.roundingDiscount).toBe(0.05)
-    expect(bb.total).toBe(410.8)
+    // White space 31 sqft × RM 0.60 (380gsm) × 0.7 Billboard = 13.02; gross 413.02 -> 10-sen floor -> 413.00
+    expect(bb.finishingTotal).toBe(13.02)
+    expect(bb.roundingDiscount).toBe(0.02)
+    expect(bb.total).toBe(413)
   })
 
   it('enforces Poster 2in/6in minimums, 144 sq in total minimum (pLow), Canvas rounding, and lead time', () => {

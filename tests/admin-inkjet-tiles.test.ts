@@ -25,7 +25,7 @@ describe('per-row Inkjet prices (client Admin layout)', () => {
     const prices = { 'inkjet.rate.uv1200.hi': 3.6, 'inkjet.print.uv1200.tarp380.hi.retail': 0, 'inkjet.ws.tarp340.retail': 0 }
     expect(inkjetRateOf('Retail', 'UV Ink 1200 Dpi', 'Tarpaulin 380gsm', 20, prices)).toBe(4)
     expect(resolveInkjetConfig(prices).rows['inkjet.ws.tarp340.retail']).toBe(0)
-    expect(resolveInkjetConfig().rows['inkjet.ws.tarp380.agent']).toBe(0.4)
+    expect(resolveInkjetConfig().rows['inkjet.ws.tarp380.agent']).toBe(0.5) // Along's database
   })
 
   it('every key a tile edits is in the Admin catalog', () => {
@@ -36,9 +36,9 @@ describe('per-row Inkjet prices (client Admin layout)', () => {
 import { INKJET_COST_KEYS, marginOf, marginTone, totalCost } from '../src/lib/admin-costs'
 
 describe('Admin cost columns (staff only)', () => {
-  it('prefills costs from the client README', () => {
-    expect(INKJET_COST_KEYS.get('inkjet.print.uv1200.tarp340.lo.cost.material')).toBe(0.1503)
-    expect(INKJET_COST_KEYS.get('inkjet.print.uv1200.tarp340.lo.cost.transport')).toBe(0.015)
+  it("prefills costs from Along's database", () => {
+    expect(INKJET_COST_KEYS.get('inkjet.print.uv1200.tarp340.lo.cost.material')).toBe(0.1432)
+    expect(INKJET_COST_KEYS.get('inkjet.print.uv1200.tarp340.lo.cost.transport')).toBe(0.0143)
     expect(INKJET_COST_KEYS.get('inkjet.print.solvent720.tarp510.hi.cost.supplier')).toBe(0.82)
     expect(INKJET_COST_KEYS.get('inkjet.magnetic.uv.t1.retail.cost.material')).toBeUndefined()
     expect(INKJET_COST_KEYS.get('inkjet.magnetic.uv.t1.cost.material')).toBe(1.1819)

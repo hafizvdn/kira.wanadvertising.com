@@ -61,7 +61,6 @@ export const MAGNETIC_UV_TIERS = [
   { code: 't2', name: 'Above 4 to 11 sqft' },
   { code: 't3', name: 'Above 11 sqft' },
 ] as const
-const LIGHT_BLANK_MATERIALS = new Set(['Synthetic Paper 180micron', 'Synthetic Paper 210micron', 'Tarpaulin 340gsm'])
 
 export const inkCodeOf: ReadonlyMap<string, string> = new Map(PRINT_INKS.map((i) => [i.name, i.code]))
 export const matCodeOf: ReadonlyMap<string, string> = new Map(PRINT_MATERIALS.map((m) => [m.name, m.code]))
@@ -95,25 +94,20 @@ const printable = (ink: string, mat: string) =>
   (ink === 'UV Ink 1200 Dpi' && mat === 'Canvas 400micron')
   || (mat !== 'Canvas 400micron' && !(ink.startsWith('Solvent') && mat.startsWith('Synthetic')))
 
-// --- Prefilled costs (client README §33-35). shortcut: 4ft rolls are 50in wide (matches Magnet RM 1.1819), 10ft rolls taken
-// as exactly 10ft; Along's live numbers may differ slightly, edit them in Admin.
-const FT_PER_M = 3.28084
-const roll = (price: number, widthFt: number, lengthM: number) => price / (widthFt * lengthM * FT_PER_M)
-const W4 = 50 / 12
+// --- Prefilled costs and white space prices: Along's products database (export 2026-12-20). Material = roll cost per sqft;
+// transport = 10% of it.
 const ROLL_COST: Record<string, number> = {
-  tarp340: roll(345.2, 10, 70),
-  tarp380: roll(367.6, 10, 50),
-  tarp440: roll(445.9, 10, 50),
-  tarp510: roll(646.7, 10, 50),
-  blackback440: roll(471.8, 10, 50),
-  mesh380: roll(629.6, 10, 50),
-  syn180: roll(146.4, W4, 50),
-  syn210: roll(165.2, W4, 50),
-  canvas400: roll(235.9, W4, 30),
+  tarp340: 0.1432, tarp380: 0.2134, tarp440: 0.2589, tarp510: 0.3755, blackback440: 0.2739,
+  mesh380: 0.3656, syn180: 0.2142, syn210: 0.2417, canvas400: 0.5752,
 }
-const MAGNET = roll(484.7, W4, 30)
+const MAGNET = 1.1819
 const r4 = (n: number) => Math.round(n * 10000) / 10000
-const matAndTransport = (m: number | undefined) => (m === undefined ? {} : { material: r4(m), transport: r4(m * 0.1) })
+const matAndTransport = (m: number | undefined) => (m === undefined ? {} : { material: m, transport: r4(m * 0.1) })
+/** White space Retail / Agent per sqft. */
+const WS_PRICE: Record<string, [number, number]> = {
+  tarp340: [0.4, 0.3], tarp380: [0.6, 0.5], tarp440: [0.7, 0.6], tarp510: [1, 0.8], blackback440: [0.6, 0.5],
+  mesh380: [0.5, 0.4], syn180: [0.5, 0.4], syn210: [0.5, 0.4], default: [0.4, 0.3],
+}
 
 // --- The rows ---
 type Extra = Partial<Omit<PriceRow, 'id' | 'label'>>
@@ -146,10 +140,7 @@ const WS_ROWS: PriceRow[] = WS_MATERIALS.map((m) =>
     costs: 'material',
     costDefaults: matAndTransport(ROLL_COST[m.code]),
     allowZero: true,
-    fallback: (cfg) => {
-      const retail = m.code === 'default' || LIGHT_BLANK_MATERIALS.has(m.name) ? cfg.blankLight : cfg.blankStd
-      return { [wsRateKey(m.code, 'Retail')]: retail, [wsRateKey(m.code, 'Agent')]: Math.max(0, +(retail - 0.1).toFixed(2)) }
-    },
+    fallback: () => ({ [wsRateKey(m.code, 'Retail')]: WS_PRICE[m.code][0], [wsRateKey(m.code, 'Agent')]: WS_PRICE[m.code][1] }),
   }))
 
 const WS_FACTOR_ROW = one(WS_BILLBOARD_FACTOR_KEY, t('White space × factor', 'Ruang putih × faktor'), {
