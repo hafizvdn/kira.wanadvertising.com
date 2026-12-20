@@ -32,3 +32,26 @@ describe('per-row Inkjet prices (client Admin layout)', () => {
     for (const t of INKJET_TILES) for (const k of tileKeys(t)) expect(ADMIN_CATALOG_BY_ID.has(k), k).toBe(true)
   })
 })
+
+import { INKJET_COST_KEYS, marginOf, marginTone, totalCost } from '../src/lib/admin-costs'
+
+describe('Admin cost columns (staff only)', () => {
+  it('prefills costs from the client README', () => {
+    expect(INKJET_COST_KEYS.get('inkjet.print.uv1200.tarp340.lo.cost.material')).toBe(0.1503)
+    expect(INKJET_COST_KEYS.get('inkjet.print.uv1200.tarp340.lo.cost.transport')).toBe(0.015)
+    expect(INKJET_COST_KEYS.get('inkjet.print.solvent720.tarp510.hi.cost.supplier')).toBe(0.82)
+    expect(INKJET_COST_KEYS.get('inkjet.magnetic.uv.t1.retail.cost.material')).toBeUndefined()
+    expect(INKJET_COST_KEYS.get('inkjet.magnetic.uv.t1.cost.material')).toBe(1.1819)
+    expect(INKJET_COST_KEYS.get('inkjet.fabric.pongee.cut.cost.material')).toBe(4)
+    expect(INKJET_COST_KEYS.has('inkjet.ws.billboard_factor.cost.material')).toBe(false)
+    for (const k of INKJET_COST_KEYS.keys()) expect(ADMIN_CATALOG_BY_ID.has(k), k).toBe(true)
+  })
+
+  it('works out total, margin and colour like the client', () => {
+    expect(totalCost([null, 0.15, undefined, 0.015])).toBeCloseTo(0.165)
+    expect(totalCost([null, null])).toBeNull()
+    expect(marginOf(3.9, 2)).toBeCloseTo(0.487, 3)
+    expect(marginOf(3.9, null)).toBeNull()
+    expect([0.3, 0.29, 0.09].map(marginTone)).toEqual(['good', 'warn', 'bad'])
+  })
+})

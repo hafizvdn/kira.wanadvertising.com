@@ -10,7 +10,9 @@ import { STICKER_SUB_OPTIONS, STICKER_TYPES } from './pricing/inkjet-sticker'
 type T = { en: string; ms: string }
 export interface TileRow { label: T; retail?: string; agent?: string; /** one value for Retail and Agent */ single?: string; unit?: string }
 export interface TileGroup { head: T; unit: T; rows: TileRow[] }
-export interface TilePanel { id: string; title: T; groups: TileGroup[]; note?: T }
+/** Cost columns (staff only, for margin): full = Supplier, Material, Ink, Transport; material = Material + Transport. */
+export type CostMode = 'full' | 'material' | 'none'
+export interface TilePanel { id: string; title: T; groups: TileGroup[]; note?: T; costs?: CostMode }
 export interface TileTab { id: string; label: T; panels: TilePanel[] }
 export interface InkjetTile { id: string; name: T; sub: T; color: string; tabs: TileTab[] }
 
@@ -75,7 +77,7 @@ const CAP = panel('cap', t('Cap', 'Penutup'), PER_PC, [{ ...pair(t('PVC pipe cap
 const NAIL = panel('nail', t('Nail & Wire', 'Paku & Dawai'), PER_PC, [one(t('Nail & wire', 'Paku & dawai'), 'inkjet.finish.nail_wire')])
 const STRING = panel('string', t('String', 'Tali'), PER_FT, [one(t('String', 'Tali'), 'inkjet.finish.string_ft')])
 const EYELET = panel('eyelet', t('Eyelet', 'Eyelet'), PER_PC, [one(t('Eyelet', 'Eyelet'), 'inkjet.finish.eyelet')])
-const finishTab = (panels: TilePanel[]): TileTab => ({ id: 'finish', label: t('2. Finishing', '2. Kemasan'), panels })
+const finishTab = (panels: TilePanel[]): TileTab => ({ id: 'finish', label: t('2. Finishing', '2. Kemasan'), panels: panels.map((p) => ({ ...p, costs: 'material' })) })
 
 const tile = (id: string, en: string, ms: string, subEn: string, subMs: string, color: string, tabs: TileTab[]): InkjetTile =>
   ({ id, name: t(en, ms), sub: t(subEn, subMs), color, tabs })
@@ -109,10 +111,10 @@ export const INKJET_TILES: readonly InkjetTile[] = [
   tile('fabric', 'Fabric', 'Kain', 'Fabric', 'Kain', '#a16207', [{
     id: 'fabric',
     label: t('Fabric', 'Kain'),
-    panels: FABRIC_ROWS.map((f) => panel(f.code, t(f.name), PER_SQFT, [
+    panels: FABRIC_ROWS.map((f) => ({ costs: 'material' as const, ...panel(f.code, t(f.name), PER_SQFT, [
       one(t('Cut To Size', 'Potong Ikut Saiz'), fabricRateKey(f.code, 'cut')),
       one(t('Other finishing (sewn)', 'Kemasan lain (jahit)'), fabricRateKey(f.code, 'sewn')),
-    ])),
+    ]) })),
   }]),
   tile('magnetic', 'Magnetic Sheet', 'Kepingan Magnet', 'Magnet & UV', 'Magnet & UV', '#475569', [{
     id: 'magnetic',
@@ -120,6 +122,7 @@ export const INKJET_TILES: readonly InkjetTile[] = [
     panels: [
       {
         id: 'magnet',
+        costs: 'none',
         title: t('No Print (Magnet Only)', 'Tanpa Cetak (Magnet Sahaja)'),
         note: t('Price = supplier cost × markup, rounded to 5 sen.', 'Harga = kos pembekal × markup, dibundar 5 sen.'),
         groups: [{
@@ -170,6 +173,10 @@ export const STICKER_TABS = STICKER_TYPES.map((type) => ({
     ? ['inkjet.sticker.mk_retail_mult', 'inkjet.sticker.uv_retail_mult']
     : ['inkjet.sticker.sheet_retail_mult'],
 }))
+
+/** Cost columns a row gets: none for multipliers and percentages. */
+export const rowCostMode = (p: TilePanel, r: TileRow): CostMode =>
+  r.unit === '×' || r.unit === '%' ? 'none' : (p.costs ?? 'full')
 
 /** Every Sheet key a tile edits (for its filled/total and edited badges). */
 export function tileKeys(tileDef: InkjetTile): string[] {

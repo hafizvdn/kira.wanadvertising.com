@@ -1,4 +1,5 @@
 import { parseRateInput, rowFullKey, type AdminRow } from './admin'
+import { INKJET_COST_KEYS } from './admin-costs'
 import { BOARD_THICKNESS } from './pricing/board'
 import { BC_DEFAULT_RATES } from './pricing/business-card'
 import {
@@ -508,12 +509,30 @@ function rowItem(id: string): AdminCatalogItem {
   }
 }
 const INKJET_ROW_CATALOG = Object.keys(ROW_DEFAULTS).map(rowItem)
+function ADMIN_ROW_TITLE(base: string): { en: string; ms: string } {
+  const it = [...STATIC_CATALOG, ...INKJET_ROW_CATALOG].find((i) => i.id === base || i.id === `${base}.retail`)
+  const strip = (t: string) => t.replace(/ · (Retail|Ejen)$| \((Retail|Ejen)\)$/, '')
+  return it ? { en: strip(it.title.en), ms: strip(it.title.ms) } : { en: base, ms: base }
+}
+const COST_LABEL = { supplier: ['Supplier cost', 'Kos pembekal'], material: ['Material cost', 'Kos bahan'], ink: ['Ink / labour', 'Dakwat / upah'], transport: ['Transport cost', 'Kos pengangkutan'] } as const
+// Staff-only costs (Total cost / Margin % in Admin); fallbackOnly keeps them out of the filled/total badges.
+const INKJET_COST_CATALOG: AdminCatalogItem[] = [...INKJET_COST_KEYS].map(([id, d]) => {
+  const field = id.slice(id.lastIndexOf('.') + 1) as keyof typeof COST_LABEL
+  const of = ADMIN_ROW_TITLE(id.slice(0, id.indexOf('.cost.')))
+  const [en, ms] = COST_LABEL[field]
+  return {
+    id, calculator: 'inkjet', key: id.slice('inkjet.'.length), sheetLabel: `${en} · ${of.en}`,
+    title: { en: `${en} · ${of.en}`, ms: `${ms} · ${of.ms}` }, desc: { en: 'Staff only, for margin', ms: 'Staf sahaja, untuk margin' },
+    unit: 'RM', step: '0.0001', defaultRate: d, fallbackOnly: true,
+  }
+})
 // Old formula keys: per-row prices fall back to them, so they still work, but the Admin shows them as legacy.
 const LEGACY_INKJET = /^inkjet\.(rate\.|mat\.|agent_disc\.|finish\.blank_|fabric\.(cut|sewn)$)/
 
 export const ADMIN_CATALOG: readonly AdminCatalogItem[] = [
   ...STATIC_CATALOG.map((item) => (LEGACY_INKJET.test(item.id) ? { ...item, fallbackOnly: true } : item)),
   ...INKJET_ROW_CATALOG,
+  ...INKJET_COST_CATALOG,
   ...BOARD_MATRIX_CATALOG,
 ]
 

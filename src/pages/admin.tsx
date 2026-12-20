@@ -26,7 +26,8 @@ import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL, type Prices } from '@/lib/prices'
 import { findBcPrice, resolveBcConfig } from '@/lib/pricing/business-card'
-import { INKJET_TILES, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel } from '@/lib/admin-inkjet-tiles'
+import { COST_FIELDS, costKey, marginOf, marginTone, rowBase, tileCostKeys, totalCost } from '@/lib/admin-costs'
+import { INKJET_TILES, rowCostMode, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel, type TileRow } from '@/lib/admin-inkjet-tiles'
 import { inkjetRowDefaults, resolveInkjetConfig } from '@/lib/pricing/inkjet'
 import { currentDevice } from '@/lib/staff'
 import { money } from '@/lib/units'
@@ -73,7 +74,7 @@ const TILE_KEYS: Record<string, string[]> = Object.fromEntries(TILES.map((t) => 
   const ink = INKJET_TILE_BY_ID.get(t.id)
   return [t.id, ink ? tileKeys(ink) : catalogItemsFor(t.calc).map((i) => i.id)]
 }))
-const LEGACY_INKJET_IDS = ADMIN_CATALOG.filter((i) => i.fallbackOnly && i.id.startsWith('inkjet.')).map((i) => i.id)
+const LEGACY_INKJET_IDS = ADMIN_CATALOG.filter((i) => i.fallbackOnly && i.id.startsWith('inkjet.') && !i.id.includes('.cost.')).map((i) => i.id)
 
 const CATEGORY_LABELS: Record<string, string> = {
   inkjet: 'Inkjet Printing',
@@ -152,17 +153,20 @@ function InlineRateInput({
         value={val}
         aria-invalid={invalid || undefined}
         aria-label={`${label} (${meta?.unit ?? unit})`}
-        placeholder={ctx.placeholders[id] !== undefined ? String(ctx.placeholders[id]) : hasDefault ? String(meta.defaultRate) : 'Manual'}
+        placeholder={ctx.placeholders[id] !== undefined ? String(ctx.placeholders[id]) : hasDefault ? String(meta.defaultRate) : id.includes('.cost.') ? '—' : 'Manual'}
         onChange={(e) => ctx.onRateChange(id, e.target.value)}
         className={cn(
-          'h-9 bg-background pr-16 text-right text-sm font-bold tabular-nums dark:bg-input/30',
+          'h-9 bg-background text-right text-sm font-bold tabular-nums dark:bg-input/30',
+          unit ? 'pr-16' : 'pr-2.5',
           edited && 'border-amber-500 bg-amber-500/[0.08] ring-2 ring-amber-500/20',
           invalid && 'border-destructive ring-2 ring-destructive/20',
         )}
       />
-      <span className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-muted-foreground">
-        {unit}
-      </span>
+      {unit && (
+        <span className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-muted-foreground">
+          {unit}
+        </span>
+      )}
     </div>
   )
 }
@@ -276,8 +280,54 @@ const ALL_LABEL: Record<string, { en: string; ms: string }> = {
   finish: { en: 'All finishing', ms: 'Semua kemasan' },
 }
 
+/** What a key is worth right now: the typed value, else the live fallback / built-in default. */
+function liveValue(ctx: RowCtx, id: string): number | null {
+  const row = ctx.draftById.get(id)
+  if (row && row.rateText.trim() !== '') return row.rate
+  return ctx.placeholders[id] ?? ADMIN_CATALOG_BY_ID.get(id)?.defaultRate ?? null
+}
+
+const TONE_CLS = {
+  good: 'text-emerald-700 dark:text-emerald-300',
+  warn: 'text-orange-600 dark:text-orange-300',
+  bad: 'text-red-600 dark:text-red-400',
+} as const
+
+function MarginNote({ price, cost }: { price: number | null; cost: number | null }) {
+  const m = marginOf(price, cost)
+  if (m === null) return null
+  return <div className={cn('mt-0.5 text-[10px] font-bold tabular-nums', TONE_CLS[marginTone(m)])}>{(m * 100).toFixed(1)}%</div>
+}
+
+const COST_TAG = {
+  supplier: { en: 'supp.', ms: 'pemb.' },
+  material: { en: 'mat.', ms: 'bahan' },
+  ink: { en: 'ink', ms: 'dakwat' },
+  transport: { en: 'trans.', ms: 'angkut' },
+} as const
+
+const COST_HEAD = {
+  full: [{ en: 'Supplier / Material', ms: 'Pembekal / Bahan' }, { en: 'Ink / Transport', ms: 'Dakwat / Pengangkutan' }],
+  material: [{ en: 'Material', ms: 'Bahan' }, { en: 'Transport', ms: 'Pengangkutan' }],
+} as const
+
 function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
   const en = ctx.lang === 'en'
+  const modes = panel.groups.flatMap((g) => g.rows.map((r) => rowCostMode(panel, r)))
+  const mode = modes.includes('full') ? 'full' : modes.includes('material') ? 'material' : 'none'
+  const cols = mode === 'none' ? 3 : 7
+  const costCell = (r: TileRow, i: number) => {
+    const fields = COST_FIELDS[rowCostMode(panel, r)]
+    // full rows stack 2 boxes per cell (Supplier over Material, Ink over Transport), like the client's Admin
+    const pick = fields.length === 4 ? fields.slice(i * 2, i * 2 + 2) : fields.slice(i, i + 1)
+    return (
+      <td className="px-2 py-2 text-right">
+        <div className="inline-flex flex-col gap-1">
+          {pick.map((f) => <InlineRateInput key={f} id={costKey(rowBase(r), f)} ctx={ctx} unitOverride={COST_TAG[f][ctx.lang]} className="w-32" />)}
+        </div>
+      </td>
+    )
+  }
   return (
     <Panel title={panel.title[ctx.lang]} subtitle={panel.note?.[ctx.lang]} footer={footer}>
       <div className="overflow-x-auto">
@@ -285,20 +335,32 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
           <thead>
             <tr>
               <th className={TH_CLS}>{en ? 'Item' : 'Item'}</th>
+              {mode !== 'none' && (
+                <>
+                  {COST_HEAD[mode].map((h) => <th key={h.en} className={cn(TH_CLS, 'text-right')}>{h[ctx.lang]}</th>)}
+                  <th className={cn(TH_CLS, 'text-right')}>{en ? 'Total cost' : 'Jumlah kos'}</th>
+                </>
+              )}
               <th className={cn(TH_CLS, 'text-right')}>Retail</th>
               <th className={cn(TH_CLS, 'text-right')}>{en ? 'Agent' : 'Ejen'}</th>
+              {mode !== 'none' && <th className={cn(TH_CLS, 'text-right')}>{en ? 'Profit / unit' : 'Untung / unit'}</th>}
             </tr>
           </thead>
           {panel.groups.map((g) => (
             <tbody key={g.head.en}>
               <tr>
-                <td colSpan={3} className="border-b border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-900 uppercase dark:bg-amber-500/15 dark:text-amber-200">
+                <td colSpan={cols} className="border-b border-amber-300/60 bg-amber-100 px-3.5 py-1.5 text-[10px] font-extrabold tracking-wider text-amber-900 uppercase dark:bg-amber-500/15 dark:text-amber-200">
                   {g.head[ctx.lang]} · {g.unit[ctx.lang]}
                 </td>
               </tr>
               {g.rows.map((r) => {
                 const id = r.single ?? r.retail ?? ''
                 const label = r.label.en ? r.label[ctx.lang] : (ADMIN_CATALOG_BY_ID.get(id)?.title[ctx.lang] ?? id)
+                const rowMode = rowCostMode(panel, r)
+                const cost = rowMode === 'none' ? null : totalCost(COST_FIELDS[rowMode].map((f) => liveValue(ctx, costKey(rowBase(r), f))))
+                const retail = liveValue(ctx, r.single ?? r.retail ?? '')
+                const agent = r.single ? retail : r.agent ? liveValue(ctx, r.agent) : null
+                const profit = (p: number | null) => (cost === null || p === null ? '—' : money(p - cost))
                 return (
                   <tr key={id} className={ZEBRA_TR}>
                     <td className="px-3.5 py-2.5">
@@ -307,18 +369,45 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
                         <code className="text-[10px] text-muted-foreground">{[r.single, r.retail, r.agent].filter(Boolean).join(' · ')}</code>
                       )}
                     </td>
+                    {mode !== 'none' && (
+                      rowMode === 'none' ? <td colSpan={3} /> : (
+                        <>
+                          {costCell(r, 0)}
+                          {costCell(r, 1)}
+                          <td className="px-2 py-2 text-right">
+                            <span className="inline-block min-w-16 rounded-md bg-amber-50 px-2 py-1.5 text-sm font-bold tabular-nums dark:bg-amber-500/10">
+                              {cost === null ? '—' : cost.toFixed(4).replace(/0{1,2}$/, '')}
+                            </span>
+                          </td>
+                        </>
+                      )
+                    )}
                     {r.single ? (
                       <td colSpan={2} className="px-3.5 py-2 text-right">
                         <div className="inline-flex items-center gap-2">
                           <span className="text-[10px] text-muted-foreground">{en ? 'Retail & Agent' : 'Retail & Ejen'}</span>
-                          <InlineRateInput id={r.single} ctx={ctx} unitOverride={r.unit} />
+                          <div>
+                            <InlineRateInput id={r.single} ctx={ctx} unitOverride={r.unit} />
+                            <MarginNote price={retail} cost={cost} />
+                          </div>
                         </div>
                       </td>
                     ) : (
                       <>
-                        <td className="px-3.5 py-2 text-right">{r.retail && <InlineRateInput id={r.retail} ctx={ctx} unitOverride={r.unit} />}</td>
-                        <td className="px-3.5 py-2 text-right">{r.agent && <InlineRateInput id={r.agent} ctx={ctx} unitOverride={r.unit} />}</td>
+                        <td className="px-3.5 py-2 text-right">
+                          {r.retail && <InlineRateInput id={r.retail} ctx={ctx} unitOverride={r.unit} />}
+                          <MarginNote price={retail} cost={cost} />
+                        </td>
+                        <td className="px-3.5 py-2 text-right">
+                          {r.agent && <InlineRateInput id={r.agent} ctx={ctx} unitOverride={r.unit} />}
+                          <MarginNote price={agent} cost={cost} />
+                        </td>
                       </>
+                    )}
+                    {mode !== 'none' && (
+                      <td className="px-3.5 py-2 text-right text-xs font-semibold whitespace-nowrap tabular-nums text-muted-foreground">
+                        {rowMode === 'none' ? '' : <>{profit(retail)}<br />{profit(agent)}</>}
+                      </td>
                     )}
                   </tr>
                 )
@@ -379,7 +468,7 @@ function InkjetTileView({ def, ctx, footers }: { def: InkjetTile; ctx: RowCtx; f
           </Select>
         )}
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4">
         {shown.map((p) => <TilePanelView key={p.id} panel={p} ctx={ctx} footer={footers[p.id]} />)}
       </div>
     </div>
@@ -578,6 +667,8 @@ export default function AdminPage() {
         if ((row && row.rateText.trim() !== '') || ADMIN_CATALOG_BY_ID.get(id)?.defaultRate !== undefined) filled++
         if (changedIds.has(id)) edited++
       }
+      const inkTile = INKJET_TILE_BY_ID.get(meta.id)
+      if (inkTile) for (const id of tileCostKeys(inkTile)) if (changedIds.has(id)) edited++
       if (meta.id === 'general') {
         for (const id of LEGACY_INKJET_IDS) if (changedIds.has(id)) edited++
       }

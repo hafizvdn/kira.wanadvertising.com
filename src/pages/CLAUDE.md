@@ -24,6 +24,10 @@ staff logins and lets the owner log out staff devices.
      An empty per-row price falls back to the old formula keys (`inkjet.rate.*`, `inkjet.mat.*`, `inkjet.agent_disc.*`,
      `inkjet.finish.blank_*`, `inkjet.fabric.cut/sewn`), which are legacy now: shown under General with "Show keys & notes".
      Empty inputs show that live fallback as the placeholder (`inkjetRowDefaults`).
+     Staff-only cost columns (client Admin): Supplier / Material / Ink / Transport (Finishing + Fabric: Material + Transport),
+     read-only Total cost, Margin % under each price (green ≥30%, orange 10–30%, red <10%) and Profit / unit.
+     Keys `<row base>.cost.<supplier|material|ink|transport>` (`src/lib/admin-costs.ts`), prefilled from the client README §33–35.
+     No calculator reads them.
    - **Sticker**: the client's sticker types as tabs, view only, plus the editable markups. Other sticker prices live in `src/lib/pricing/sticker-cost.ts`; the old `sticker.*` roll rates are legacy (`fallbackOnly`).
    - **Board**: UV add-on + Material × Thickness grid (`BOARD_MATRIX_*`).
    - **Signboard**: bases + lightboard/minimum.
