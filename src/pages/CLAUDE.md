@@ -15,7 +15,8 @@ staff logins and lets the owner log out staff devices.
    the **Show keys & notes** switch (`advanced`: shows Sheet keys, notes, delete buttons, "Add custom key" form).
 3. Price List: tiles in the client's order: Bunting, Banner, Backdrop, Billboard, Zigzag Banner, Poster,
    Sticker, Fabric, Magnetic Sheet, General (layout in `src/lib/admin-inkjet-tiles.ts`, `INKJET_TILES`), then
-   Board, Signboard, Business Essentials, Quotation. Each tile has a filled/total badge (`categoryProgress`).
+   Board, Signboard, Business Essentials, Quotation. Every Inkjet price row (keys, labels, fallback, cost mode, prefilled
+   costs) is declared once in `src/lib/pricing/inkjet-price-list.ts`; the tiles pick rows by id. Each tile has a filled/total badge (`categoryProgress`).
 4. Panels for the chosen tile:
    - **Inkjet tiles** (`InkjetTileView`): numbered tabs, an "All materials / All finishing" panel picker, one table
      per panel with yellow unit header rows and Retail + Agent inputs. A row in two tiles is the same Sheet key.
@@ -23,10 +24,11 @@ staff logins and lets the owner log out staff devices.
      `inkjet.ws.billboard_factor`, `inkjet.fabric.<pongee|polymesh|trafela>.<cut|sewn>`, `inkjet.magnetic.uv.<t1-t3>.<retail|agent>`.
      An empty per-row price falls back to the old formula keys (`inkjet.rate.*`, `inkjet.mat.*`, `inkjet.agent_disc.*`,
      `inkjet.finish.blank_*`, `inkjet.fabric.cut/sewn`), which are legacy now: shown under General with "Show keys & notes".
-     Empty inputs show that live fallback as the placeholder (`inkjetRowDefaults`).
+     Empty inputs show that live fallback as the placeholder (`inkjetRowDefaults`, in the price list).
      Staff-only cost columns (client Admin): Supplier / Material / Ink / Transport (Finishing + Fabric: Material + Transport),
      read-only Total cost, Margin % under each price (green ≥30%, orange 10–30%, red <10%) and Profit / unit.
-     Keys `<row base>.cost.<supplier|material|ink|transport>` (`src/lib/admin-costs.ts`), prefilled from the client README §33–35.
+     Keys `<row id>.cost.<supplier|material|ink|transport>` (`src/lib/admin-costs.ts`); each row's cost mode and prefilled costs
+     (client README §33–35) live on its price list row.
      No calculator reads them.
    - **Sticker**: the client's sticker types as tabs, view only, plus the editable markups. Other sticker prices live in `src/lib/pricing/sticker-cost.ts`; the old `sticker.*` roll rates are legacy (`fallbackOnly`).
    - **Board**: UV add-on + Material × Thickness grid (`BOARD_MATRIX_*`).
@@ -63,9 +65,10 @@ turn the login gates off. Set both back to `true` to re-lock. While staff login 
 ## How to add a new rate
 1. Add an item to `STATIC_CATALOG` in `src/lib/admin-catalog.ts` (id `calculator.key`, EN+MS text, unit, `defaultRate`).
 2. Put the default value in the pricing module (e.g. `INKJET_DEFAULT_RATES` in `src/lib/pricing/inkjet.ts`) and read it in the calculator.
-3. Show it on the page: for Inkjet add a row to the tile in `src/lib/admin-inkjet-tiles.ts`; elsewhere add `<RateRow id="calculator.key" ctx={rowCtx} />` inside the right `<Panel>` in `admin.tsx`.
+3. Show it on the page: for Inkjet declare the row in `src/lib/pricing/inkjet-price-list.ts` (a per-row price with `catalog` +
+   `fallback` needs no STATIC_CATALOG item) and place its id in a tile in `src/lib/admin-inkjet-tiles.ts`; elsewhere add `<RateRow id="calculator.key" ctx={rowCtx} />` inside the right `<Panel>` in `admin.tsx`.
    Rates not placed in a panel still appear in search results.
-4. Run `npm test` and `npx tsc -b`. Tests: `tests/admin.test.ts`, `tests/admin-logins.test.ts`, `tests/apps-script.test.ts`.
+4. Run `npm test` and `npx tsc -b`. Tests: `tests/inkjet-price-list.test.ts`, `tests/admin.test.ts`, `tests/admin-logins.test.ts`, `tests/apps-script.test.ts`.
 
 ## Rules
 - All visible text is bilingual: use `en ? '...' : '...'` (EN and Bahasa Melayu).

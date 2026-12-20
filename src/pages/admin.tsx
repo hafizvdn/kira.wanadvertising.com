@@ -26,9 +26,10 @@ import { useI18n } from '@/lib/i18n-context'
 import { usePrices } from '@/lib/price-context'
 import { PRICES_URL, type Prices } from '@/lib/prices'
 import { findBcPrice, resolveBcConfig } from '@/lib/pricing/business-card'
-import { COST_FIELDS, costKey, marginOf, marginTone, rowBase, tileCostKeys, totalCost } from '@/lib/admin-costs'
-import { INKJET_TILES, rowCostMode, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel, type TileRow } from '@/lib/admin-inkjet-tiles'
-import { inkjetRowDefaults, resolveInkjetConfig } from '@/lib/pricing/inkjet'
+import { COST_FIELDS, costKey, marginOf, marginTone, tileCostKeys, totalCost } from '@/lib/admin-costs'
+import { INKJET_TILES, STICKER_TABS, tileKeys, type InkjetTile, type TilePanel, type TileRow } from '@/lib/admin-inkjet-tiles'
+import { resolveInkjetConfig } from '@/lib/pricing/inkjet'
+import { inkjetRowDefaults } from '@/lib/pricing/inkjet-price-list'
 import { currentDevice } from '@/lib/staff'
 import { money } from '@/lib/units'
 import { cn } from '@/lib/utils'
@@ -313,17 +314,17 @@ const COST_HEAD = {
 
 function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
   const en = ctx.lang === 'en'
-  const modes = panel.groups.flatMap((g) => g.rows.map((r) => rowCostMode(panel, r)))
+  const modes = panel.groups.flatMap((g) => g.rows.map((r) => r.costs))
   const mode = modes.includes('full') ? 'full' : modes.includes('material') ? 'material' : 'none'
   const cols = mode === 'none' ? 3 : 7
   const costCell = (r: TileRow, i: number) => {
-    const fields = COST_FIELDS[rowCostMode(panel, r)]
+    const fields = COST_FIELDS[r.costs]
     // full rows stack 2 boxes per cell (Supplier over Material, Ink over Transport), like the client's Admin
     const pick = fields.length === 4 ? fields.slice(i * 2, i * 2 + 2) : fields.slice(i, i + 1)
     return (
       <td className="px-2 py-2 text-right">
         <div className="inline-flex flex-col gap-1">
-          {pick.map((f) => <InlineRateInput key={f} id={costKey(rowBase(r), f)} ctx={ctx} unitOverride={COST_TAG[f][ctx.lang]} className="w-32" />)}
+          {pick.map((f) => <InlineRateInput key={f} id={costKey(r.id, f)} ctx={ctx} unitOverride={COST_TAG[f][ctx.lang]} className="w-32" />)}
         </div>
       </td>
     )
@@ -356,8 +357,8 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
               {g.rows.map((r) => {
                 const id = r.single ?? r.retail ?? ''
                 const label = r.label.en ? r.label[ctx.lang] : (ADMIN_CATALOG_BY_ID.get(id)?.title[ctx.lang] ?? id)
-                const rowMode = rowCostMode(panel, r)
-                const cost = rowMode === 'none' ? null : totalCost(COST_FIELDS[rowMode].map((f) => liveValue(ctx, costKey(rowBase(r), f))))
+                const rowMode = r.costs
+                const cost = rowMode === 'none' ? null : totalCost(COST_FIELDS[rowMode].map((f) => liveValue(ctx, costKey(r.id, f))))
                 const retail = liveValue(ctx, r.single ?? r.retail ?? '')
                 const agent = r.single ? retail : r.agent ? liveValue(ctx, r.agent) : null
                 const profit = (p: number | null) => (cost === null || p === null ? '—' : money(p - cost))

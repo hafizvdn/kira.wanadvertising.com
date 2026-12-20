@@ -23,12 +23,13 @@ import { usePrices } from '@/lib/price-context'
 import {
   clearInkjetDraft, defaultInkjetState, deleteInkjetSavedPrice, deriveInkjet, DESIGN_BY_CODE, DESIGN_TIERS,
   formatStdSheet, getInkjetCategoryBySlug, INKJET_CATEGORIES, INKJET_LABEL_SHEETS, INKJET_UNITS,
-  fabricRateKey, FABRIC_ROWS, inkjetRateOf, loadInkjetDraft, loadInkjetSavedPrice, POSTER_READY_SIZES, PRINT_TYPE_NOTES, resolveInkjetConfig,
+  inkjetRateOf, loadInkjetDraft, loadInkjetSavedPrice, POSTER_READY_SIZES, PRINT_TYPE_NOTES, resolveInkjetConfig,
   saveInkjetDraft, saveInkjetSavedPrice, STICKER_LEVEL3_OPTIONS, STICKER_SUB_OPTIONS, STICKER_TYPES,
   UV_PRINT_OPTIONS,
   type InkjetCategoryDef, type InkjetCustomerType, type InkjetDesignCode, type InkjetOrientation,
   type InkjetPaymentTerm, type InkjetSpecState, type MkLaminate, type PosterReadySizeCode, type StickerTypeName,
 } from '@/lib/pricing/inkjet'
+import { fabricRateKey, FABRIC_ROWS } from '@/lib/pricing/inkjet-price-list'
 import type { QuoteLine } from '@/lib/quote'
 import { go, useLocation } from '@/lib/router'
 import { money } from '@/lib/units'

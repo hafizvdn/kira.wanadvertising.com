@@ -14,7 +14,7 @@ export type StickerTypeName =
   | 'Vehicle Sticker'
   | 'Roadtax Sticker'
 
-import { AGENT_MARKUP, plainRate, printedRate } from './sticker-cost'
+import { AGENT_MARKUP, plainRate, printedRate, tierOf } from './sticker-cost'
 
 /** Inkjet print option labels -> the Sticker cost module's (client) names. */
 function clientOption(material: string, o: string): string {
@@ -806,7 +806,7 @@ export function calcStickerRatePerSqft(p: StickerRateParams): number | null {
   const sheetMult = isAgent ? AGENT_MARKUP : markups.sheetRetail
   const uvMult = isAgent ? LABEL_AGENT.mult : markups.uvRetail
   const mkMult = isAgent ? MK_AGENT_MULT : markups.mkRetail
-  const uvTier = TA > 11 + 1e-9 ? 2 : TA > 4 + 1e-9 ? 1 : 0
+  const uvTier = tierOf(TA)
 
   // Cut-to-size prices shared with the Sticker page (Sticker cost module)
   const shared = (option: string) =>

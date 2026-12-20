@@ -102,7 +102,7 @@ type Tiers = Record<Who, Tier>
 const T = (retail: Tier, agent: Tier): Tiers => ({ retail, agent })
 const plus = (t: Tiers, r: number, a: number): Tiers => T(t.retail.map((x) => x + r) as Tier, t.agent.map((x) => x + a) as Tier)
 /** Area tier: up to 4 sqft, 4 to 11 sqft, over 11 sqft. */
-const tierOf = (area: number) => area > 11 + E ? 2 : area > 4 + E ? 1 : 0
+export const tierOf = (area: number): 0 | 1 | 2 => area > 11 + E ? 2 : area > 4 + E ? 1 : 0
 const CLB: Record<string, Tiers> = {
   N: T([5.5, 5.5, 5], [3.6, 3.6, 3.5]), WL: T([6.75, 6.75, 6.25], [4.65, 4.65, 4.55]),
   L2: T([7, 7, 6.5], [4.85, 4.85, 4.75]), L3: T([8.5, 8.5, 8], [6.1, 6.1, 6]),

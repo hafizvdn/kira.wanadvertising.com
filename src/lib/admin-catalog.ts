@@ -2,9 +2,8 @@ import { parseRateInput, rowFullKey, type AdminRow } from './admin'
 import { INKJET_COST_KEYS } from './admin-costs'
 import { BOARD_THICKNESS } from './pricing/board'
 import { BC_DEFAULT_RATES } from './pricing/business-card'
-import {
-  FABRIC_ROWS, INKJET_DEFAULT_RATES, MAGNETIC_UV_TIERS, PRINT_INKS, PRINT_MATERIALS, resolveInkjetConfig, WS_MATERIALS,
-} from './pricing/inkjet'
+import { INKJET_DEFAULT_RATES, resolveInkjetConfig } from './pricing/inkjet'
+import { INKJET_PRICE_ROWS, priceRow, type PriceRow } from './pricing/inkjet-price-list'
 
 export type AdminCategoryId = 'inkjet' | 'sticker' | 'board' | 'signboard' | 'essentials' | 'quote'
 
@@ -477,48 +476,29 @@ const BOARD_MATRIX_CATALOG: AdminCatalogItem[] = BOARD_MATRIX_MATERIALS.flatMap(
 
 // Per-row Inkjet prices (client Admin layout). Defaults = what the old formula gives, so prices don't move.
 const ROW_DEFAULTS = resolveInkjetConfig().rows
-const RA = { retail: { en: 'Retail', ms: 'Retail' }, agent: { en: 'Agent', ms: 'Ejen' } } as const
-function rowItem(id: string): AdminCatalogItem {
-  const p = id.split('.') // inkjet.<group>.<a>.<b>[.<c>]
-  const who = RA[p[p.length - 1] as 'retail' | 'agent']
-  const nameOf = (list: readonly { code: string; name: string }[], code: string) => list.find((x) => x.code === code)?.name ?? code
-  let en = id, ms = id, unit = 'RM/sqft'
-  if (p[1] === 'print') {
-    const tier = p[4] === 'lo' ? ['Below 11 sqft', 'Bawah 11 kps'] : ['11 sqft and above', '11 kps dan ke atas']
-    const head = `${nameOf(PRINT_MATERIALS, p[3])} · ${nameOf(PRINT_INKS, p[2])}`
-    en = `${head} · ${tier[0]} · ${who.en}`
-    ms = `${head} · ${tier[1]} · ${who.ms}`
-  } else if (id.endsWith('billboard_factor')) {
-    en = 'Billboard White Space Factor'; ms = 'Faktor Ruang Putih Billboard'; unit = 'x'
-  } else if (p[1] === 'ws') {
-    const m = p[2] === 'default' ? 'Default' : nameOf(WS_MATERIALS, p[2])
-    en = `White Space · ${m} · ${who.en}`
-    ms = `Ruang Putih · ${m} · ${who.ms}`
-  } else if (p[1] === 'fabric') {
-    const f = nameOf(FABRIC_ROWS, p[2])
-    en = `${f} · ${p[3] === 'cut' ? 'Cut To Size' : 'Other finishing'}`
-    ms = `${f} · ${p[3] === 'cut' ? 'Potong Ikut Saiz' : 'Kemasan lain'}`
-  } else if (p[1] === 'magnetic') {
-    const tier = nameOf(MAGNETIC_UV_TIERS, p[3])
-    en = `Magnetic UV Add-on · ${tier} · ${who.en}`
-    ms = `Tambahan UV Magnet · ${tier} · ${who.ms}`
-  }
-  return {
-    id, calculator: 'inkjet', key: id.slice('inkjet.'.length), sheetLabel: en,
-    title: { en, ms }, desc: { en: '', ms: '' }, unit, defaultRate: ROW_DEFAULTS[id],
-  }
-}
-const INKJET_ROW_CATALOG = Object.keys(ROW_DEFAULTS).map(rowItem)
-function ADMIN_ROW_TITLE(base: string): { en: string; ms: string } {
-  const it = [...STATIC_CATALOG, ...INKJET_ROW_CATALOG].find((i) => i.id === base || i.id === `${base}.retail`)
+// Generated from the Inkjet price list: one item per Sheet key of each row with a catalog entry.
+const INKJET_ROW_CATALOG: AdminCatalogItem[] = INKJET_PRICE_ROWS.flatMap((r) => {
+  if (!r.catalog) return []
+  const { title, unit } = r.catalog
+  const keys: [string | undefined, string, string][] = [[r.single, '', ''], [r.retail, ' · Retail', ' · Retail'], [r.agent, ' · Agent', ' · Ejen']]
+  return keys.filter(([id]) => id).map(([id, en, ms]): AdminCatalogItem => ({
+    id: id!, calculator: 'inkjet', key: id!.slice('inkjet.'.length), sheetLabel: title.en + en,
+    title: { en: title.en + en, ms: title.ms + ms }, desc: { en: '', ms: '' }, unit, defaultRate: ROW_DEFAULTS[id!],
+  }))
+})
+const STATIC_BY_ID = new Map(STATIC_CATALOG.map((i) => [i.id, i]))
+/** Row title for its cost items: the list's catalog title, or the hand-written item's title without Retail. */
+function rowTitle(r: PriceRow): { en: string; ms: string } {
+  if (r.catalog) return r.catalog.title
+  const it = STATIC_BY_ID.get(r.single ?? r.retail!)
   const strip = (t: string) => t.replace(/ · (Retail|Ejen)$| \((Retail|Ejen)\)$/, '')
-  return it ? { en: strip(it.title.en), ms: strip(it.title.ms) } : { en: base, ms: base }
+  return it ? { en: strip(it.title.en), ms: strip(it.title.ms) } : { en: r.id, ms: r.id }
 }
 const COST_LABEL = { supplier: ['Supplier cost', 'Kos pembekal'], material: ['Material cost', 'Kos bahan'], ink: ['Ink / labour', 'Dakwat / upah'], transport: ['Transport cost', 'Kos pengangkutan'] } as const
 // Staff-only costs (Total cost / Margin % in Admin); fallbackOnly keeps them out of the filled/total badges.
 const INKJET_COST_CATALOG: AdminCatalogItem[] = [...INKJET_COST_KEYS].map(([id, d]) => {
   const field = id.slice(id.lastIndexOf('.') + 1) as keyof typeof COST_LABEL
-  const of = ADMIN_ROW_TITLE(id.slice(0, id.indexOf('.cost.')))
+  const of = rowTitle(priceRow(id.slice(0, id.indexOf('.cost.'))))
   const [en, ms] = COST_LABEL[field]
   return {
     id, calculator: 'inkjet', key: id.slice('inkjet.'.length), sheetLabel: `${en} · ${of.en}`,
