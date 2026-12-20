@@ -361,8 +361,8 @@ const COST_TAG = {
 } as const
 
 const COST_HEAD = {
-  full: [{ en: 'Supplier / Material', ms: 'Pembekal / Bahan' }, { en: 'Ink / Transport', ms: 'Dakwat / Pengangkutan' }],
-  material: [{ en: 'Material', ms: 'Bahan' }, { en: 'Transport', ms: 'Pengangkutan' }],
+  full: [{ en: 'Supplier / Material (RM)', ms: 'Pembekal / Bahan (RM)' }, { en: 'Ink / Transport (RM)', ms: 'Dakwat / Pengangkutan (RM)' }],
+  material: [{ en: 'Material (RM)', ms: 'Bahan (RM)' }, { en: 'Transport (RM)', ms: 'Pengangkutan (RM)' }],
 } as const
 
 function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; footer?: ReactNode }) {
@@ -392,7 +392,7 @@ function TilePanelView({ panel, ctx, footer }: { panel: TilePanel; ctx: RowCtx; 
               {mode !== 'none' && (
                 <>
                   {COST_HEAD[mode].map((h) => <th key={h.en} className={cn(TH_CLS, 'text-right')}>{h[ctx.lang]}</th>)}
-                  <th className={cn(TH_CLS, 'text-right')}>{en ? 'Total cost' : 'Jumlah kos'}</th>
+                  <th className={cn(TH_CLS, 'text-right')}>{en ? 'Total cost (RM)' : 'Jumlah kos (RM)'}</th>
                 </>
               )}
               <th className={cn(TH_CLS, 'text-right')}>Retail</th>
